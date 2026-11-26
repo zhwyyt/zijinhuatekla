@@ -4,6 +4,12 @@ Tekla 深化模型的构件角色、构件复杂度与零件特征识别。2026-
 
 ## 正式识别入口
 
+2026-11-17新增独立OCP几何内核试验：5个平面直边样例及45个剖面对照通过；用户随后要求处理曲线/曲面，现已有3个带来源重建候选及8项专项测试，曲面全域验收仍待完成。尚未接入正式识别或解决原124件形态缺口。见[平面验证](docs/verification/2026-11-17-planar-cad-kernel-trial.md)及[曲面验证](docs/verification/2026-11-17-curved-geometry-trial.md)。
+
+2026-11新增独立R1快照几何试跑入口：`python -m zijinhua_tekla.classifiers.native_section_trial --batch <R1目录> --assembly-id <实例ID> --output <新JSON路径>`。输出候选轴、逐件真实截面和组合内外环；不生成主材确认标签，不接入下述正式GUI/Excel链。数据范围、0.1 mm与建模间隙的区别、测试及当前未决项见[试跑记录](docs/verification/2026-11-16-t3-native-section-trial.md)。
+
+第①步方向分组当前**未验收**：T3-P-4918局部识别已通过，局部段分组接入草稿已有基础测试；三个选定构件共511件中仍有124件几何未解释，须先补齐当前样本，不能只推进已支持的部分。见[三构件审计](docs/verification/2026-11-17-selected-sample-geometry-audit.md)。单件核验入口：`python tools/run_local_plate_geometry.py --batch <R1目录> --part-id <实例ID> --output <新JSON路径>`；仅输出局部几何事实，不生成主材或工艺结论。此前单件范围见[局部几何验证](docs/verification/2026-11-16-local-plate-geometry-step1.md)。
+
 安装与验证：
 
 ```powershell
@@ -48,6 +54,28 @@ python -m zijinhua_tekla.cli export-excel --root <导出目录> --project-name <
 单构件兼容入口仍保留 `emit-excel`、`analyze`、`compare`；真实加工清单只作对照，不反馈修改模型识别标签。默认不生成图纸。
 
 ## 工作区与项目路标
+
+分阶段的全批角色识别入口为 `recognize-part-roles`。使用冻结的 R1 快照、逐件几何、主材与附属关系，输出零件角色明细及本批夹板现场发运清单。命令及已验证范围见[全批试跑记录](docs/verification/2026-11-19-t3-assembly-part-roles.md)。
+
+逐件复核可生成一个离线网页。打开后按构件、角色、状态或实例编号查找，选中零件即可旋转、缩放，并看它在整根构件上的位置。以下命令在仓库根目录运行，后续批次替换两个同批次输入文件即可。
+
+```powershell
+$env:PYTHONPATH='src'
+python -m zijinhua_tekla.cli part-role-review --roles outputs/all-part-roles-20261119/零件角色.json --geometry outputs/instance-geometry-20261118/实例几何证据.json --out outputs/t3-role-review-20261119/零件角色三维复核.html
+```
+
+打开网页后点「牛腿复核」可按单元查看同组成员、根部宿主及外部接口。「待核分支」单列尚需确认用途的零件组，两处均可按成员编号查找。
+
+复核梁身或柱身主材可用同批主材清单生成独立网页。默认整组显示，点左侧任一实例即可查看成品外形、孔数及尺寸、基本形态、剖口和依据。可按剖口状态筛选，剖口实体面以玫红色显示，绿色实线描出实体孔口。提供同批 R1 目录后，浅蓝虚线在当前零件表面标出仅由螺栓组确认的孔位，同时可按孔轴对账并核查焊接对侧。
+
+```powershell
+python -m zijinhua_tekla.cli main-material-review --batch I:/zijinhuatekla/outputs/recognition-validation-20261114/t3-03 --ledgers outputs/main-material-20261118 --geometry outputs/instance-geometry-20261118/实例几何证据.json --out outputs/t3-main-material-review-20261120/构件主材三维复核.html
+node tools/export_part_feature_workbook.mjs outputs/t3-main-material-review-20261120/构件主材三维复核.html outputs/t3-part-feature-review-20261120/T3零件特征清单.xlsx
+```
+
+配套的带图 Excel 可用 `node tools/export_role_review_workbook.mjs <复核页.html> <交付表.xlsx>` 从网页生成。生成端需要 Node.js、`playwright`、`@oai/artifact-tool`、`jszip`，以及 Playwright 的 Chromium 或用 `REVIEW_BROWSER` 指定的本机 Edge/Chrome。接收人可直接打开 HTML 或 Excel。
+
+上游主材清单由 `tools/run_section_main_material.py` 读取同批几何、方向、空间候选和构件切片生成。拼板 H 或箱形主体沿用 `--system H` 或 `--system BOX`，自动检查相邻整体型材段。已确认整根以型材为主体时可用 `--system PROFILE`。清单按实例保留型材接续证据及实材截面站位。
 
 - `src/zijinhua_tekla/`、`tests/`：正式识别代码及回归。
 - `docs/design/`：当前设计与验收要求；`docs/verification/`：验证证据与历史记录。
