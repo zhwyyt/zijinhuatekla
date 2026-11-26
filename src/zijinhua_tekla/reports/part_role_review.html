@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>零件角色复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172e38;background:#eff3f4;font:14px/1.5 "Inter","Microsoft YaHei",sans-serif}
+header{background:#12323d;color:white;padding:17px 3vw;display:flex;align-items:baseline;gap:20px}h1,h2,p{margin:0}h1{font-size:23px}header span{color:#c1dae0}
+main{display:grid;grid-template-columns:minmax(285px,31%) 1fr;gap:16px;padding:18px 2vw;max-width:1800px;margin:auto}
+aside,article{background:white;border:1px solid #cfdbdd;border-radius:9px;min-width:0}aside{display:flex;flex-direction:column;align-self:start}
+.filters,.info,.ident{padding:14px 18px}.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f8fafb}.wide{grid-column:1/-1}
+input,select,button{font:inherit;color:inherit;border:1px solid #b7c7ca;background:white;border-radius:5px;padding:6px 8px;min-width:0}button{cursor:pointer}button:hover{background:#eaf5f3}button:disabled{opacity:.45;cursor:default}
+#count{padding:7px 16px;color:#526970;font-size:13px}#parts{overflow:auto;max-height:calc(100vh - 280px);min-height:120px}#parts button{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;border:0;border-radius:0;border-top:1px solid #e5eced;padding:8px 16px;gap:9px}
+#parts button[aria-current=true]{background:#d9efeb;box-shadow:inset 4px 0 #08796e}.mark{font-size:14px;font-weight:650}.sub{display:block;color:#49636c;font-size:12px;font-variant-numeric:tabular-nums}
+.tag{font-weight:600;color:#116854;background:#e5f4ee;padding:2px 8px;border-radius:4px;white-space:nowrap}.pending{color:#894b08;background:#fff0d8}
+.ident{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dbe4e6;gap:10px}.ident h2{font-size:22px}.toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.toolbar button{font-size:13px}
+.scene{position:relative;background:#f6f9fa;overflow:hidden}.scene canvas{display:block;width:100%;height:clamp(280px,46vh,530px);touch-action:none;cursor:grab}.scene canvas:active{cursor:grabbing}
+.locator{position:absolute;bottom:10px;right:10px;width:24%;min-width:112px;background:#fff;border:1px solid #bbcdd0;border-radius:5px;overflow:hidden}.locator canvas{height:90px;cursor:default}.locator span{padding:2px 6px;display:block;font-size:11px;color:#536c76}
+.hint{padding:7px 16px;background:#f4f8f8;color:#49616b;font-size:12px;border-top:1px solid #dae3e5}.info{display:grid;grid-template-columns:96px 1fr;gap:9px 14px;margin:0}.info dt{color:#586f77}.info dd{margin:0;overflow-wrap:anywhere}.warning{color:#874b0d}.empty{padding:24px;color:#607780}
+@media(max-width:790px){main{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.filters .wide{grid-column:auto}#parts{max-height:150px}.scene canvas{height:320px}.locator canvas{height:70px}header{flex-wrap:wrap;gap:4px 14px}.ident{flex-wrap:wrap}}
+.views{display:flex;gap:4px;padding:10px;flex-wrap:wrap}.views button[aria-pressed=true]{background:#175d59;color:white;border-color:#175d59}.info dd{white-space:pre-line}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1>零件角色复核</h1><span id="summary"></span></header>
+<main><aside><nav class="views" aria-label="复核范围"><button id="partView">逐件复核</button><button id="unitView">牛腿复核</button><button id="candidateView">待核分支</button></nav><div class="filters"><select class="wide" id="assembly" aria-label="筛选构件"></select>
+<select id="status" aria-label="筛选判定状态"><option value="">全部状态</option><option value="pending">待复核</option><option value="assigned">已有角色</option></select>
+<select hidden class="wide" id="bevelFilter" aria-label="筛选剖口"><option value="">全部剖口状态</option><option value="有剖口">只看有剖口</option><option value="待复核">只看剖口待复核</option><option value="无剖口">只看无剖口</option></select><select id="role" aria-label="筛选角色"></select><input class="wide" type="search" id="query" aria-label="查找编号或实例 ID" placeholder="查找零件编号或实例 ID"></div>
+<div id="count" aria-live="polite"></div><div id="parts" aria-label="零件实例列表"></div></aside>
+<article id="detail"><div class="ident"><div><h2 id="mark"></h2><span class="sub" id="subtitle"></span></div><div class="toolbar">
+<button id="prev">上一件</button><button id="next">下一件</button><button id="fit">复位视图</button></div></div>
+<div class="views" id="materialTools" hidden><button id="bodyView">整组主材</button><label><input type="checkbox" id="isolate"> 隐藏背景零件</label></div>
+<div class="scene"><canvas id="local" aria-label="选中零件三维视图"></canvas><div class="locator"><span>构件位置</span><canvas id="whole" aria-label="整件定位图"></canvas></div></div>
+<p class="hint" id="legend"></p><dl class="info" id="facts"></dl></article>
+<div id="empty" class="empty" hidden>当前筛选没有结果。</div></main>
+<script type="application/json" id="source">__REVIEW_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("source").textContent), parts = data.parts;
+const materialPage=Boolean(data.systems);
+const assemblies = new Map();
+for (const p of parts) {
+  if (!assemblies.has(p.assembly)) assemblies.set(p.assembly, []);
+  assemblies.get(p.assembly).push(p);
+}
+function options(id, title, values) {
+  $(id).add(new Option(title, ""));
+  for (const value of values) $(id).add(new Option(value === "待核" ? "角色待定" : value, value));
+}
+options("assembly","全部构件",assemblies.keys());
+options("role","全部角色",[...new Set(parts.map(p=>p.role))].sort());
+const pending = parts.filter(p=>p.role==="待核").length;
+const byId=new Map(parts.map(p=>[p.id,p]));
+const label=id=>byId.has(id)?byId.get(id).mark+" / "+id:id;
+function groupRow(unit,candidate){
+  const core=byId.get(unit.core), members=unit.members??unit.memberIds??[unit.core];
+  return {id:unit.unitId??unit.assembly+"/review/"+unit.core, assembly:core.assembly,
+    mark:(candidate?"待核分支":unit.type)+" · "+core.mark, role:candidate?"待核":unit.section,
+    unit,members,mainIds:unit.mainMaterialIds??[],candidate};
+}
+const units=(data.corbelUnits??[]).map(u=>groupRow(u,false));
+const candidates=(data.corbelReview??[]).map(u=>groupRow(u,true));
+let view="partView";
+$("unitView").textContent+=" ("+units.length+")";
+$("candidateView").textContent+=" ("+candidates.length+")";
+$("summary").textContent=assemblies.size+" 个构件 · "+parts.length+" 件 · "+pending+" 件待复核";
+let active, visible=[], yaw=-0.66, pitch=0.53, zoom=1, projection=null, redraw=0;
+const nodes=new Map(), dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+// Start oblique to a broad face so thin plates, webs and their openings stay legible.
+function resetCamera(p) {
+  let largest=0, normal=[0,0,1];
+  for(const [n,loops] of p.faces) {
+    const ring=loops[0], start=p.vertices[ring[0]];
+    let twiceArea=0;
+    for(let i=1;i<ring.length-1;i++) {
+      const a=p.vertices[ring[i]].map((v,k)=>v-start[k]), b=p.vertices[ring[i+1]].map((v,k)=>v-start[k]);
+      twiceArea+=dot(n,[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]);
+    }
+    if(Math.abs(twiceArea)>largest){largest=Math.abs(twiceArea);normal=n}
+  }
+  const n=normal[2]<-.01?normal.map(v=>-v):normal;
+  yaw=Math.hypot(n[0],n[1])<.1?-.66:Math.round((Math.atan2(n[0],-n[1])+.30)*12/Math.PI)*Math.PI/12;
+  pitch=Math.min(1.08,Math.max(.36,Math.asin(Math.min(1,Math.abs(n[2])))+.20));
+  zoom=1;
+}
+function project() {
+  const key=[active.assembly,yaw,pitch].join("/");
+  if(projection?.key===key) return projection;
+  const c=Math.cos(yaw),s=Math.sin(yaw),h=Math.cos(pitch),v=Math.sin(pitch);
+  const right=[c,s,0], up=[-s*v,c*v,h], depth=[s*h,-c*h,v];
+  const scene=[],all=[Infinity,Infinity,-Infinity,-Infinity];
+  for(const part of assemblies.get(active.assembly)) {
+    const xy=part.vertices.map(pt=>[dot(pt,right),-dot(pt,up),dot(pt,depth)]);
+    const box=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const [x,y] of xy){box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y)}
+    for(let i=0;i<4;i++) all[i]=i<2?Math.min(box[i],all[i]):Math.max(box[i],all[i]);
+    const faces=part.faces.map(([normal,loops],index)=>{
+      const path=new Path2D();
+      for(const ring of loops){ring.forEach((j,i)=>{const [x,y]=xy[j];if(i) path.lineTo(x,y);else path.moveTo(x,y)});path.closePath()}
+      const ring=loops[0],z=ring.reduce((sum,i)=>sum+xy[i][2],0)/ring.length;
+      const light=.56+.37*Math.abs(dot(normal,depth))+.07*Math.abs(dot(normal,up));
+      return {path,z,light,index};
+    }).sort((a,b)=>a.z-b.z);
+    scene.push({id:part.id,box,faces});
+  }
+  return projection={key,scene,all,right,up};
+}
+function projectHoleMarks(part, camera){
+  const marks=new Map(), features=part.features?.holeMarkers;
+  if(!features)return marks;
+  const xy=p=>[dot(p,camera.right),-dot(p,camera.up)];
+  function add(face,mark){
+    if(!marks.has(face))marks.set(face,[]);
+    marks.get(face).push(mark);
+  }
+  for(const [face,loop] of features.rims){
+    const path=new Path2D();
+    part.faces[face][1][loop].forEach((v,i)=>{
+      const p=xy(part.vertices[v]);
+      if(i)path.lineTo(...p);else path.moveTo(...p);
+    });
+    path.closePath();add(face,{path,solid:true});
+  }
+  for(const site of features.bolts)for(const hit of site){
+    const center=xy(hit.center);
+    if(!hit.radii){add(hit.face,{center});continue}
+    const [a,b]=hit.radii.map(xy),circle=new Path2D(), path=new Path2D();
+    circle.arc(0,0,1,0,2*Math.PI);
+    path.addPath(circle,new DOMMatrix([...a,...b,...center]));
+    add(hit.face,{path});
+  }
+  return marks;
+}
+function paint(canvas, overview) {
+  const rect=canvas.getBoundingClientRect(), ratio=Math.min(devicePixelRatio||1,2);
+  const w=Math.round(rect.width*ratio), h=Math.round(rect.height*ratio);
+  if(w<1||h<1)return;
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  const ctx=canvas.getContext("2d"), {scene,all}=project(), ids=new Set(active.members??[active.id]);
+  const selected=scene.filter(p=>ids.has(p.id));
+  const focus=[...(selected[0]?.box??all)];
+  for(const p of selected.slice(1))for(let i=0;i<4;i++)focus[i]=(i<2?Math.min:Math.max)(focus[i],p.box[i]);
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=overview?"#ffffff":"#f6f9fa";ctx.fillRect(0,0,w,h);
+  const box=overview?all:focus, dx=box[2]-box[0],dy=box[3]-box[1];
+  const turn=overview && dy>dx && w>h;
+  const scale=Math.min(w/Math.max(1,turn?dy:dx),h/Math.max(1,turn?dx:dy))*(overview?.83:.70*zoom);
+  ctx.translate(w/2,h/2);if(turn)ctx.rotate(-Math.PI/2);ctx.scale(scale,scale);ctx.translate(-(box[0]+box[2])/2,-(box[1]+box[3])/2);
+  const vx=(turn?h:w)/scale/2,vy=(turn?w:h)/scale/2,mx=(box[0]+box[2])/2,my=(box[1]+box[3])/2;
+  const others=scene.filter(p=>!ids.has(p.id)&&p.box[0]<=mx+vx&&p.box[2]>=mx-vx&&p.box[1]<=my+vy&&p.box[3]>=my-vy);
+  const holeMarks=materialPage&&!overview&&active.id?projectHoleMarks(active,project()):new Map();
+  const draw=(face,color)=>{
+    const l=face.light;
+    ctx.fillStyle=color?"rgb("+color.map(x=>Math.round(x*l)).join(",")+")":"rgb("+[216,226,229].map(x=>Math.round(x*(.96+.04*l))).join(",")+")";
+    ctx.fill(face.path,"evenodd");
+    ctx.lineWidth=(color?.85:.48)*ratio/scale;ctx.strokeStyle=color?"#394c51":"#bfccd0";ctx.stroke(face.path);
+    if(color && holeMarks.has(face.index)){
+      const unit=ratio/scale;
+      ctx.save();
+      for(const mark of holeMarks.get(face.index)){
+        ctx.save();
+        ctx.strokeStyle=mark.solid?"#005948":"#12497c";
+        ctx.lineWidth=1.8*unit;
+        if(mark.solid)ctx.stroke(mark.path);
+        else{
+          ctx.clip(face.path,"evenodd");
+          if(mark.path){
+            ctx.fillStyle="#cfecff";ctx.fill(mark.path);
+            ctx.setLineDash([4*unit,2*unit]);ctx.stroke(mark.path);
+          }else{
+            const [x,y]=mark.center;
+            ctx.beginPath();ctx.moveTo(x-4*unit,y);ctx.lineTo(x+4*unit,y);
+            ctx.moveTo(x,y-4*unit);ctx.lineTo(x,y+4*unit);ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  };
+  if(overview || !materialPage || !$("isolate").checked)
+    others.flatMap(p=>p.faces).sort((a,b)=>a.z-b.z).forEach(f=>draw(f,false));
+  selected.flatMap(p=>{
+    let color=active.unit && !active.mainIds.includes(p.id)?[224,157,58]:[16,152,139];
+    if(materialPage){
+      const part=byId.get(p.id);
+      if(part.state!=="MAIN")color=[215,141,49];
+      else if(part.role==="腹板")color=[65,126,186];
+      else if(part.role==="下翼缘")color=[120,101,167];
+    }
+    return p.faces.map(f=>({f,color:active.id===p.id && active.features?.bevelFaceIndices?.includes(f.index)?[248,66,111]:color}));
+  }).sort((a,b)=>a.f.z-b.f.z).forEach(({f,color})=>draw(f,color));
+  if(overview && Math.min(focus[2]-focus[0],focus[3]-focus[1])*scale<5*ratio){
+    ctx.beginPath();ctx.arc((focus[0]+focus[2])/2,(focus[1]+focus[3])/2,5*ratio/scale,0,2*Math.PI);
+    ctx.strokeStyle="#c46322";ctx.lineWidth=1.2*ratio/scale;ctx.stroke();
+  }
+}
+function render(){if(active){paint($("local"),false);paint($("whole"),true)}}
+function queue(){cancelAnimationFrame(redraw);redraw=requestAnimationFrame(render)}
+function field(label,value,cls){
+  if(!value)return;const key=document.createElement("dt"),val=document.createElement("dd");
+  key.textContent=label;val.textContent=value;if(cls)val.className=cls;$("facts").append(key,val);
+}
+function groupFacts(p){
+  const u=p.unit, roles=u.roles??{};
+  if(p.candidate)field("待核原因",u.reason,"warning");
+  else {
+    field("识别结果",u.type+" · "+(u.section==="待核"?"截面待核":u.section));
+    field("牛腿主材",p.mainIds.map(label).join("\n")||"待核");
+  }
+  field("根部宿主",(u.rootHosts??[]).map(label).join("\n"));
+  field("根部依据",u.rootState);
+  const connections=[];
+  for(const id of p.members){
+    const joints=u.externalJoints?.[id]??roles[id]?.externalJoints??{};
+    for(const [other,refs] of Object.entries(joints))
+      connections.push(label(id)+" → "+label(other)+"　连接记录 "+refs.join("、"));
+  }
+  field("外部连接",connections.join("\n")||"本条记录未列出外部连接");
+  field(p.candidate?"候选成员":"单元成员",p.members.map(id=>label(id)+"　"+(roles[id]?.role??"用途待核")).join("\n"));
+  field("邻接待核",(u.adjacentCandidates??[]).map(label).join("\n"),"warning");
+}
+function resetSelection(p){resetCamera(p.unit?byId.get(p.unit.core):p)}
+function select(p,scroll=false){
+  if(active)nodes.get(active.id)?.removeAttribute("aria-current");
+  active=p;$("detail").hidden=!p;$("empty").hidden=!!p;if(!p)return;
+  nodes.get(p.id).setAttribute("aria-current","true");
+  if(scroll)nodes.get(p.id).scrollIntoView({block:"nearest"});
+  $("detail").dataset.instance=p.id;$("mark").textContent=p.mark;$("subtitle").textContent=p.assembly+(p.unit?"　·　参照实例 "+p.unit.core+"　·　"+p.members.length+" 件":"　·　实例 "+p.id);
+  $("facts").replaceChildren();
+  $("legend").textContent=(p.candidate?"橙色为待核分支候选成员":p.unit?"蓝绿色为牛腿主材，橙色为其他成员":"蓝绿色为当前零件")+"，浅灰为同构件其余件。拖动旋转，滚轮缩放。";
+  if(p.unit)groupFacts(p);
+  else {
+  field("角色",p.role==="待核"?"角色待定 · 待复核":p.role+(p.orientation?" · "+p.orientation:"")+(p.main?" · 构件主材":""));
+  field("几何 / 规格",[p.family,p.profile,p.material].filter(Boolean).join(" · "));
+  field("判定依据 / 线索",p.clues);field("附加作用",p.secondary);field("待复核原因",p.reason,"warning");field("建议核对",p.check);
+  }
+  const i=visible.indexOf(p);$("prev").disabled=i===0;$("next").disabled=i===visible.length-1;
+  resetSelection(p);render();
+}
+function filter(){
+  const q=$("query").value.trim().toLowerCase(), a=$("assembly").value, r=$("role").value, st=$("status").value;
+  const single=view==="partView", source=single?parts:view==="unitView"?units:candidates;
+  visible=source.filter(p=>(!a||p.assembly===a)&&(!single||!r||p.role===r)&&(!single||!st||(p.role==="待核")===(st==="pending"))&&(!q||[p.mark,p.id,...(p.members??[]).map(label)].join(" ").toLowerCase().includes(q)));
+  const list=$("parts");list.replaceChildren();nodes.clear();
+  for(const p of visible){const b=document.createElement("button"),name=document.createElement("span"),id=document.createElement("small"),tag=document.createElement("span");
+    name.className="mark";name.textContent=p.mark;id.className="sub";id.textContent=p.assembly+" · "+(p.unit?p.unit.core+" · "+p.members.length+" 件":p.id);name.append(id);
+    tag.className="tag"+(p.role==="待核"?" pending":"");tag.textContent=p.role==="待核"?(p.unit&&!p.candidate?"截面待核":"待复核"):p.role;b.append(name,tag);
+    b.dataset.id=p.id;b.onclick=()=>select(p);nodes.set(p.id,b);list.append(b)}
+  $("count").textContent="显示 "+visible.length+" / "+source.length+(single?" 件":" 组");select(visible.includes(active)?active:visible[0]);
+}
+function switchView(id){
+  view=id;
+  for(const b of document.querySelectorAll(".views button"))b.setAttribute("aria-pressed",String(b.id===view));
+  const single=view==="partView";
+  $("role").hidden=$("status").hidden=!single;
+  $("prev").textContent=single?"上一件":"上一组";$("next").textContent=single?"下一件":"下一组";
+  $("query").value="";$("query").placeholder=single?"查找零件编号或实例 ID":"查找组内任一零件编号或实例 ID";
+  filter();
+}
+for(const b of document.querySelectorAll(".views button"))b.onclick=()=>switchView(b.id);
+for(const k of ["assembly","status","role","query"])$(k).addEventListener("input",filter);
+$("prev").onclick=()=>select(visible[visible.indexOf(active)-1],true);$("next").onclick=()=>select(visible[visible.indexOf(active)+1],true);
+$("fit").onclick=()=>{resetSelection(active);render()};
+let drag=null;const local=$("local");
+local.onpointerdown=e=>{drag=[e.clientX,e.clientY];local.setPointerCapture(e.pointerId)};
+local.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.009;pitch=Math.max(-1.5,Math.min(1.5,pitch+(e.clientY-drag[1])*.009));drag=[e.clientX,e.clientY];queue()};
+local.onlostpointercapture=()=>{drag=null};
+local.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.min(8,Math.max(.12,zoom*Math.exp(-e.deltaY*.0015)));queue()},{passive:false});
+function initMaterialPage(){
+  const states={MAIN:"主材",OUTSIDE_BODY:"主体之外",REVIEW:"待核"};
+  const mainParts=parts.filter(p=>p.state==="MAIN");
+  document.title=document.querySelector("h1").textContent="构件主材与零件特征复核";
+  $("summary").textContent=assemblies.size+" 个构件 · "+parts.length+" 件 · "+mainParts.length+" 件主材";
+  document.querySelector("nav.views").hidden=true;
+  $("materialTools").hidden=false;
+  $("prev").hidden=$("next").hidden=$("role").hidden=true;
+  $("status").classList.add("wide");
+  const usedStates=new Set(parts.map(p=>p.state));
+  $("status").replaceChildren(new Option("全部零件",""),...Object.entries(states).filter(([k])=>usedStates.has(k)).map(([k,v])=>new Option(v,k)));
+  $("status").value="";
+  $("bevelFilter").hidden=false;
+  for(const key of ["assembly","status","role","query"])$(key).removeEventListener("input",filter);
+  function show(part){
+    const name=part?.assembly||$("assembly").value||active?.assembly||assemblies.keys().next().value, rows=assemblies.get(name), main=rows.filter(p=>p.state==="MAIN");
+    active=part??{assembly:name,members:main.map(p=>p.id)};
+    for(const [id,b] of nodes)b.setAttribute("aria-current",String(part?.id===id));
+    $("bodyView").setAttribute("aria-pressed",String(!part));
+    $("detail").dataset.instance=part?.id??name;
+    $("mark").textContent=part?.mark??name;
+    const section=({BOX:"箱形",H:"H 形",PROFILE:"整体型材"})[data.systems[name]]??data.systems[name];
+    $("subtitle").textContent=part?name+" · 实例 "+part.id:section+"主体 · "+main.length+" 件主材 / "+rows.length+" 件";
+    $("facts").replaceChildren();
+    if(part){
+      field("主材判定",[states[part.state],part.role].filter(Boolean).join(" · "));
+      field("外形",part.features.shape);
+      field("孔",part.features.holes);
+      if(part.features.holeMarkers?.unlocated)field("孔位待定位",part.features.holeMarkers.unlocated+" 个，缺孔轴或与当前实体面无交点","warning");
+      field("基本形态",part.features.form);
+      field("剖口",part.features.bevel,part.features.bevel==="待复核"?"warning":"");
+      field("剖口依据",part.features.bevelReason);
+      field("原生规格",part.profile);field("清单依据",part.reason);
+      field("截面命中",part.scans.map(s=>(s.axis?"局部轴 "+s.axis:"主轴")+" · "+s.count+" 站 · 首末站 "+s.lo.toFixed(1)+" 至 "+s.hi.toFixed(1)+" mm").join("\n"));
+    }else{
+      const roles=new Map();
+      for(const p of main)roles.set(p.role,(roles.get(p.role)??0)+1);
+      field("主材组成",[...roles].map(([r,n])=>r+" "+n+" 件").join(" · ")||"清单未确认主材");
+      const segments=data.bodySegments?.[name]??[];
+      if(segments.length){
+        const marks=new Map(rows.map(p=>[p.id,p.mark]));
+        const sectionName=k=>({BOX:"箱形",H:"H 形"})[k]??k;
+        field("主轴实测区段",segments.map(s=>s.startMm.toFixed(1)+" 至 "+s.endMm.toFixed(1)+" mm · "+sectionName(s.sectionType)+" · "+s.partIds.length+" 件\n"+s.partIds.map(id=>marks.get(id)+" ["+id+"]").join("、")).join("\n\n"));
+      }
+    }
+    $("legend").textContent=(part&&part.state!=="MAIN"?"橙色为选中的"+states[part.state]:section==="H 形"?"蓝绿为上翼缘，蓝色为腹板，紫色为下翼缘":"蓝绿色为主材")+"。拖动旋转，滚轮缩放。";
+    if(part?.features.bevelFaceIndices?.length)$("legend").textContent+=" 玫红色为判定有剖口的实体面。";
+    if(part?.features.holes && part.features.holes!=="无孔")
+      $("legend").textContent+=" 绿色实线为实体孔口。浅蓝虚线为螺栓组孔位，按基准孔径示意；孔径未知时用十字标记。";
+    if(part)resetCamera(part);else {yaw=-.66;pitch=.53;zoom=1}
+    render();
+  }
+  function materialFilter(){
+    const rows=assemblies.get($("assembly").value)??parts, q=$("query").value.trim().toLowerCase();
+    const bevel=$("bevelFilter").value;
+    const matches=rows.filter(p=>(!$("status").value||p.state===$("status").value)&&(!bevel||p.features.bevel===bevel)&&(p.mark+" "+p.id).toLowerCase().includes(q));
+    nodes.clear();$("parts").replaceChildren();
+    for(const p of matches){
+      const b=document.createElement("button"), name=document.createElement("span"), id=document.createElement("small"), tag=document.createElement("span");
+      name.className="mark";name.textContent=p.mark;id.className="sub";id.textContent=p.assembly+" · "+p.id;name.append(id);
+      tag.className="tag";tag.textContent=p.role||states[p.state];b.append(name,tag);b.dataset.id=p.id;
+      b.onclick=()=>show(p);nodes.set(p.id,b);$("parts").append(b);
+    }
+    $("count").textContent="当前列表 "+matches.length+" 件 / 当前范围 "+rows.length+" 件";
+    $("empty").hidden=matches.length>0;
+    $("detail").hidden=!matches.length;
+    if(matches.length)show(bevel||q||$("status").value?matches[0]:undefined);
+    else active=null;
+  }
+  $("bodyView").onclick=()=>show();$("isolate").onchange=render;
+  $("fit").onclick=()=>show(active.members?undefined:active);
+  for(const key of ["assembly","status","query","bevelFilter"])$(key).addEventListener("input",materialFilter);
+  materialFilter();
+}
+new ResizeObserver(queue).observe(local);
+if(materialPage)initMaterialPage();else switchView(location.hash==="#corbels"?"unitView":"partView");
+</script></body></html>

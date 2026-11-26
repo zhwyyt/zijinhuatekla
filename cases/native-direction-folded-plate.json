@@ -1,0 +1,26 @@
+{
+  "case_id": "R1:T3-5GKZ-10:T3-P-4918:local-fold-directions",
+  "batch_id": "799a507e-6cde-4dad-8021-265e10789e90",
+  "assembly_id": "72805757",
+  "part_id": "72806741",
+  "part_position": "T3-P-4918",
+  "human_confirmed_fact": "用户确认该件为折板；零件局部方向必须依据几何事实保留",
+  "issue_category": "FEATURE",
+  "cause": "Derived local geometry features and segment direction contract missing; whole-part PCA descriptor was used before resolving folded geometry",
+  "source_file": "parts/72806741.json",
+  "evidence_fields": [
+    "evidence.value.finalSolid.value.faces",
+    "F1/F2: first opposed broad-face pair, separation approximately 30 mm",
+    "F3/F5: second opposed broad-face pair, separation approximately 30 mm",
+    "F1/F3 normal direction difference approximately 9.835918784 degrees",
+    "runtimeType=PolyBeam and modelingContour are corroboration only"
+  ],
+  "expected": "Preserve folded-plate geometry and local segment directions; whole-part average direction is only a summary, not a substitute for local directions",
+  "previous_actual": "One whole-part direction assigned to a single direction neighborhood; local folding/segments not analyzed",
+  "actual": "Final-solid local analysis yields two plate panels, thickness 30 mm, width 900 mm, direction change 9.835918751 degrees; original face regions and shared parent identity preserved. Assembly grouping integration remains pending.",
+  "status": "LOCAL_GEOMETRY_VERIFIED_GROUPING_PENDING",
+  "regression_fixture": "tests/fixtures/local_plate_geometry/t3-p-4918.json",
+  "regression_test": "tests/test_local_plate_geometry.py",
+  "verification": "docs/verification/2026-11-16-local-plate-geometry-step1.md",
+  "prohibited_fix": "Do not exclude or relabel by part number, PolyBeam type alone, or a tweaked grouping angle"
+}

@@ -1,0 +1,34 @@
+import unittest
+
+from zijinhua_tekla.reports.part_role_review import review_data
+
+
+class PartRoleReviewTest(unittest.TestCase):
+    def setUp(self):
+        role = dict(assembly="A", position="P-1", role="待核", main=False,
+                    evidence=dict(reason="缺少可追溯的对侧接口", candidate="连接板"))
+        outer = [[0, 0, 0], [5, 0, 0], [0, 5, 0]]
+        hole = [[1, 1, 0], [2, 1, 0], [1, 2, 0]]
+        face = dict(normal=[0, 0, 1], loops=[dict(vertices=v) for v in (outer, hole)])
+        part = dict(assembly="A", part="P-1", family="轮廓板", material="钢",
+                    native=dict(profile="PL8"), finalFaces=[face])
+        self.roles = dict(batchId="b", parts=[dict(role, id=i) for i in ("111", "222")])
+        self.geo = dict(batchId="b", units="mm", coordinateSpace="GLOBAL",
+                        parts=[dict(part, id=i) for i in ("222", "111")])
+
+    def test_same_mark_keeps_both_instances_hole_and_unconfirmed_role(self):
+        rows = review_data(self.roles, self.geo)["parts"]
+        self.assertEqual([r["id"] for r in rows], ["111", "222"])
+        self.assertEqual(rows[0]["faces"][0][1], [[0, 1, 2], [3, 4, 5]])
+        self.assertEqual(rows[0]["role"], "待核")
+        self.assertIn("对侧", rows[0]["check"])
+        self.assertIn("候选", rows[0]["clues"])
+
+    def test_mismatched_or_duplicate_instance_and_batch_rejected(self):
+        for key, value in [("batchId", "other"), ("coordinateSpace", "LOCAL"),
+                           ("parts", self.geo["parts"][:1] * 2)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                review_data(self.roles, dict(self.geo, **{key: value}))
+        self.geo["parts"][0]["assembly"] = "B"
+        with self.assertRaisesRegex(ValueError, "222"):
+            review_data(self.roles, self.geo)

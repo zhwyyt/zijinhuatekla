@@ -28,6 +28,24 @@ def build_parser():
     analyze_parser.add_argument("--truth-root", default="")
     analyze_parser.add_argument("--draw", action="store_true", help="Also write BOX drawing steps DXF.")
     sub.add_parser("gui", help="Open the combined Tekla export Excel GUI.")
+    corbel_parser = sub.add_parser("recognize-corbels", help="Recognize outward corbel units from staged Tekla evidence.")
+    corbel_parser.add_argument("--sections", type=Path, help="Body-axis evidence for older attachment snapshots")
+    corbel_parser.add_argument("--geometry", type=Path, required=True)
+    corbel_parser.add_argument("--attachments", type=Path, required=True)
+    corbel_parser.add_argument("--host-types", type=Path, required=True)
+    corbel_parser.add_argument("--out", type=Path, required=True)
+    roles_parser = sub.add_parser("recognize-part-roles", help="Recognize staged assembly part roles and list site splice plates.")
+    for flag in ("batch","geometry","sections","ledgers","attachments","host-types","out"):
+        roles_parser.add_argument("--"+flag, type=Path, required=True)
+    roles_parser.add_argument("--lifting-template", type=Path, help="Project-approved lifting lug geometry")
+    roles_parser.add_argument("--joint-context", type=Path, help="Verified global final solids of adjacent joint members")
+    review_parser = sub.add_parser("part-role-review", help="Generate the offline 3D part-role review page.")
+    material_parser = sub.add_parser("main-material-review", help="Review assembly main materials in 3D.")
+    material_parser.add_argument("--batch", type=Path, help="Matching R1 snapshot for bolt axes and stud groups")
+    for flag in ("ledgers", "geometry", "out"):
+        material_parser.add_argument("--" + flag, type=Path, required=True)
+    for flag in ("roles", "geometry", "out"):
+        review_parser.add_argument("--" + flag, type=Path, required=True)
     batch_parser = sub.add_parser("export-excel", help="Export member roles, complexity and part features for a bundle.")
     batch_parser.add_argument("--root", required=True)
     batch_parser.add_argument("--project-name", required=True)
@@ -45,6 +63,35 @@ def _add_model_args(parser: argparse.ArgumentParser) -> None:
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+
+    if args.command == "main-material-review":
+        from .reports.main_material_review import export_main_material_review
+
+        count = export_main_material_review(args.ledgers, args.geometry, args.out, args.batch)
+        print(f"Parts={count} Output={args.out}")
+        return
+
+    if args.command == "part-role-review":
+        from .reports.part_role_review import export_role_review
+
+        count = export_role_review(args.roles, args.geometry, args.out)
+        print(f"Parts={count} Output={args.out}")
+        return
+
+    if args.command == "recognize-part-roles":
+        from .reports.assembly_part_roles import export_part_roles
+
+        result = export_part_roles(args.batch, args.geometry, args.sections, args.ledgers,
+                                   args.attachments, args.host_types, args.lifting_template, args.out, args.joint_context)
+        print(f"Parts={len(result['parts'])} Review={result['counts'].get('待核',0)} Output={args.out}")
+        return
+
+    if args.command == "recognize-corbels":
+        from .reports.profile_corbels import export_profile_corbels
+
+        result = export_profile_corbels(args.geometry, args.attachments, args.host_types, args.out, args.sections)
+        print(f"Corbels={result['unitCount']} Parts={result['uniquePartCount']} Output={args.out}")
+        return
 
     if args.command == "gui":
         from .gui.report_gui import main as run_gui

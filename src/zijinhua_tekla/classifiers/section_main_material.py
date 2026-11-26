@@ -1,0 +1,176 @@
+"""Recognise box walls or H plates on a measured section of a known candidate body."""
+from itertools import combinations, product
+
+import numpy as np
+from shapely.geometry import MultiPoint, Point, shape
+
+
+def trace_body_sections(frames, anchored, options):
+    """Follow a web and flange, or three box walls, through a change of section."""
+    def pairs(match):
+        roles = match[1]
+        if "腹板" not in roles.values():
+            return list(combinations(sorted(roles), 3))
+        web = next(pid for pid, role in roles.items() if role == "腹板")
+        return [(web, pid, role) for pid, role in roles.items() if pid != web]
+
+    # Measure continuous witnessed length, not number of densely spaced probes.
+    support = {}
+    previous = set()
+    for frame, matches in zip(frames, anchored):
+        keys = set(pairs(matches[0])) if matches else set()
+        station = frame["stationMm"]
+        if previous:
+            for key in keys & previous:
+                support[key] = support.get(key, 0.) + station - last
+        previous, last = keys, station
+    result = []
+    for anchored_here, candidates in zip(anchored, options):
+        scores = [(max((support.get(key, 0.) for key in pairs(m)), default=0.), m) for m in candidates]
+        best = max((score for score, _ in scores), default=0.)
+        original = anchored_here[0] if anchored_here else None
+        if best <= .1 or (original and max(support.get(k, 0.) for k in pairs(original)) >= best):
+            result.append(anchored_here)
+            continue
+        selected = [m for score, m in scores if score == best]
+        result.append(selected + [m for m in anchored_here if m[1] not in [s[1] for s in selected]])
+    return result
+
+
+def follow_shared_wall_cells(frames, samples, proposals, links, tracked, raw):
+    """Keep the established box when a finite side cell shares one of its walls."""
+    primary = [(f,m[0]) for f,m in zip(frames,proposals) if f["scan"] == 0 and m]
+    hosts = {frozenset(m[1]) for _,m in primary}
+    if len(hosts) != 1 or len(primary) < 2:
+        return {}
+    host, = hosts
+    first = next(i for i,f in enumerate(frames) if f is primary[0][0])
+    widths = {s["pid"]:s["width"] for s in samples[first][0]}
+    observations = {}
+    for i,(frame,matches) in enumerate(zip(frames,proposals)):
+        if frame["scan"] and matches:
+            cell = frozenset(matches[0][1])
+            if len(cell & host) == 1:
+                observations.setdefault((frame["scan"],cell),[]).append(i)
+    evidence = {}
+    for (scan,cell),indices in observations.items():
+        extra = cell-host
+        if len(indices)<2 or not any(extra.isdisjoint(f["participating"]) for f,_ in primary):
+            continue
+        local = [i for i,f in enumerate(frames) if f["scan"]==scan and extra.intersection(f["participating"])]
+        if local != indices:
+            continue
+        replacements = []
+        shared, = cell & host
+        for i in indices:
+            strips,_,up = samples[i]
+            host_strips = [s for s in strips if s["pid"] in host]
+            closed = match_section(host_strips,"BOX",links,None,up,tracked)
+            if not closed:
+                # Local cuts can interrupt the strip outline. Recheck the four
+                # established corner pairs on the actual section polygons.
+                measured = raw[i]["sections"]
+                if not host.issubset(measured) or host.intersection(raw[i]["issues"]):
+                    break
+                geoms = {p:shape(measured[p]) for p in host}
+                joints = []
+                for joint in primary[0][1][2]:
+                    a,b = joint["parts"]
+                    gap = geoms[a].distance(geoms[b])
+                    if gap > min(widths[a],widths[b])/2:
+                        break
+                    joints.append(dict(joint,gapMm=gap,priorGeometryPair=True))
+                if len(joints)!=4:
+                    break
+                closed = [(0,primary[0][1][1],joints)]
+            by_id = {s["pid"]:s for s in strips}
+            wall = by_id[shared]
+            normal = np.array([-wall["axis"][1],wall["axis"][0]])
+            def offsets(ids):
+                return [(np.asarray(shape(raw[i]["sections"][p]).centroid.coords[0])-wall["center"]) @ normal for p in ids]
+            a,b = offsets(host-cell),offsets(extra)
+            if not (max(a)<0<min(b) or max(b)<0<min(a)):
+                break
+            replacements.append(closed[0])
+        if len(replacements) == len(indices):
+            fact = dict(scan=scan,hostIds=sorted(host),sharedId=shared,sideIds=sorted(extra),
+                        stations=[frames[i]["stationMm"] for i in indices])
+            for i,match in zip(indices,replacements):
+                proposals[i] = [match, *[m for m in proposals[i] if m[1].keys() not in (cell,host)]]
+            evidence.update({p:fact for p in extra})
+    return evidence
+
+
+def strip(pid, geometry):
+    bounds = np.array(geometry.minimum_rotated_rectangle.exterior.coords)[:4]
+    edges = np.roll(bounds,-1,axis=0)-bounds
+    lengths = np.linalg.norm(edges,axis=1)
+    length, width = max(lengths), min(lengths)
+    if width <= 0 or length < 2*width or geometry.area < .9*width*length:
+        return None
+    axis = edges[np.argmax(lengths)]/length
+    center = bounds.mean(axis=0)
+    return dict(pid=pid, geometry=geometry, axis=axis, center=center,
+                length=length, width=width, ends=[center-axis*length/2,center+axis*length/2])
+
+
+def match_section(strips, system, links, reference, up, tracked=()):
+    # The section may be oblique at a transition. The 5-degree neighbourhood
+    # is the candidate search window; distances below are measured independently.
+    corners, flange_links = {}, {}
+    for a,b in combinations(strips,2):
+        if abs(a["axis"]@b["axis"]) > np.sin(np.radians(5)):
+            continue
+        key = frozenset((a["pid"],b["pid"]))
+        dist = a["geometry"].distance(b["geometry"])
+        if dist > .1 and ((key not in links and key not in tracked) or dist > min(a["width"],b["width"])/2):
+            continue
+        evidence=dict(parts=sorted(key),gapMm=dist,connectionIds=links.get(key,[]),
+                      priorGeometryPair=key in tracked)
+        # Centre-line intersection locates the contact relative to the two ends.
+        ta,tb=np.linalg.solve(np.column_stack([a["axis"],-b["axis"]]),b["center"]-a["center"])
+        ea,eb=abs(ta)-a["length"]/2,abs(tb)-b["length"]/2
+        allowance_a=b["width"]+dist+.1
+        allowance_b=a["width"]+dist+.1
+        if abs(ea)<=allowance_a and abs(eb)<=allowance_b:
+            corners[key]=evidence
+        for web,flange,t,remaining,allow,other,end_tol in [
+                (a,b,ta,ea,allowance_a,eb,a["width"]/2),
+                (b,a,tb,eb,allowance_b,ea,b["width"]/2)]:
+            if abs(remaining)<=allow and other < -end_tol:
+                flange_links.setdefault(web["pid"],[[],[]])[int(t>0)].append((flange,evidence))
+    options=[]
+    if system=="BOX":
+        # Two opposite walls and two common neighbours define a four-wall cycle.
+        neighbours={s["pid"]:set() for s in strips}
+        by_id={s["pid"]:s for s in strips}
+        for key in corners:
+            a,b=key
+            neighbours[a].add(b)
+            neighbours[b].add(a)
+        found=set()
+        for a,b in combinations(neighbours,2):
+            for c,d in combinations(sorted(neighbours[a]&neighbours[b]),2):
+                key=tuple(sorted((a,b,c,d)))
+                if key in found:
+                    continue
+                found.add(key)
+                env=MultiPoint([p for i in key for p in by_id[i]["ends"]]).convex_hull
+                if reference is not None and not env.covers(Point(reference)):
+                    continue
+                pairs=[corners[frozenset((x,y))] for x,y in product((a,b),(c,d))]
+                options.append((env.area,{i:"箱体外壁" for i in key},pairs))
+    elif system=="H":
+        for web,(left,right) in flange_links.items():
+            w=next(s for s in strips if s["pid"]==web)
+            for (a,ea),(b,eb) in product(left,right):
+                if a["pid"]==b["pid"]:
+                    continue
+                envelope=MultiPoint([p for s in (w,a,b) for p in s["ends"]]).convex_hull
+                if reference is not None and not envelope.covers(Point(reference)):
+                    continue
+                upper,lower=sorted([a,b],key=lambda s:s["center"]@up,reverse=True)
+                options.append((envelope.area,{web:"腹板",upper["pid"]:"上翼缘",lower["pid"]:"下翼缘"},[ea,eb]))
+    else:
+        raise ValueError("Unsupported body system")
+    return sorted(options,key=lambda item:-item[0])

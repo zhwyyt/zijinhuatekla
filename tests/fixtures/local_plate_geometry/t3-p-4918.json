@@ -1,0 +1,923 @@
+{
+  "source": {
+    "relativePath": "parts/72806741.json",
+    "batchId": "799a507e-6cde-4dad-8021-265e10789e90",
+    "sha256": "3aa2b042904a6a564efdb4adadce97f54bf9c694f08fae69300798397bbcc65d",
+    "note": "Frozen final faces and required preparation metadata; no expected label supplied to classifier"
+  },
+  "partId": 72806741,
+  "evidence": {
+    "status": "READ",
+    "value": {
+      "runtimeType": "Tekla.Structures.Model.PolyBeam",
+      "profile": {
+        "source": "parts/72806741/profile",
+        "status": "READ",
+        "value": "PL30*900"
+      },
+      "reports": {
+        "PART_POS": {
+          "source": "parts/72806741/reports/PART_POS",
+          "status": "READ",
+          "value": "T3-P-4918"
+        }
+      },
+      "finalSolid": {
+        "source": "parts/72806741/finalSolid",
+        "status": "READ",
+        "value": {
+          "bounds": {
+            "source": "parts/72806741/finalSolid/bounds",
+            "status": "READ",
+            "value": {
+              "max": [
+                30700.44452732124,
+                55093.48065044882,
+                37031.50090249306
+              ],
+              "min": [
+                29800.436793658613,
+                54750.35073392251,
+                34033.508127752044
+              ]
+            }
+          },
+          "edges": {
+            "source": "parts/72806741/finalSolid/edges",
+            "status": "READ",
+            "value": [
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/0",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.444527627278,
+                  54779.93673562406,
+                  34033.508127752044
+                ],
+                "id": "E0",
+                "start": [
+                  30700.44452732124,
+                  54779.913699196564,
+                  34033.51262129267
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/1",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.443745459,
+                  54750.37377035001,
+                  34038.610194352295
+                ],
+                "id": "E1",
+                "start": [
+                  29800.444527627278,
+                  54779.93673562406,
+                  34033.508127752044
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/2",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.443745152963,
+                  54750.35073392251,
+                  34038.61468789292
+                ],
+                "id": "E2",
+                "start": [
+                  29800.443745459,
+                  54750.37377035001,
+                  34038.610194352295
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/3",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.44452732124,
+                  54779.913699196564,
+                  34033.51262129267
+                ],
+                "id": "E3",
+                "start": [
+                  30700.443745152963,
+                  54750.35073392251,
+                  34038.61468789292
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/4",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.44348198379,
+                  55093.45761402068,
+                  35850.28386151112
+                ],
+                "id": "E4",
+                "start": [
+                  29800.44348228983,
+                  55093.48065044882,
+                  35850.279367974275
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/5",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.444527627278,
+                  54779.93673562406,
+                  34033.508127752044
+                ],
+                "id": "E5",
+                "start": [
+                  29800.44348228983,
+                  55093.48065044882,
+                  35850.279367974275
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/6",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.442701585194,
+                  55063.47867272865,
+                  35852.83765952895
+                ],
+                "id": "E6",
+                "start": [
+                  30700.442701279153,
+                  55063.455636300496,
+                  35852.842153065794
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/7",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.443745459,
+                  54750.37377035001,
+                  34038.610194352295
+                ],
+                "id": "E7",
+                "start": [
+                  29800.442701585194,
+                  55063.47867272865,
+                  35852.83765952895
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/8",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.443745152963,
+                  54750.35073392251,
+                  34038.61468789292
+                ],
+                "id": "E8",
+                "start": [
+                  30700.442701279153,
+                  55063.455636300496,
+                  35852.842153065794
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/9",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.44452732124,
+                  54779.913699196564,
+                  34033.51262129267
+                ],
+                "id": "E9",
+                "start": [
+                  30700.44348198379,
+                  55093.45761402068,
+                  35850.28386151112
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/10",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.437561117993,
+                  55092.548556450805,
+                  37031.50090249306
+                ],
+                "id": "E10",
+                "start": [
+                  29800.43756142403,
+                  55092.57159287826,
+                  37031.49640895985
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/11",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.43756142403,
+                  55092.57159287826,
+                  37031.49640895985
+                ],
+                "id": "E11",
+                "start": [
+                  29800.436793658613,
+                  55062.57160177221,
+                  37031.47332114227
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/12",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.44348228983,
+                  55093.48065044882,
+                  35850.279367974275
+                ],
+                "id": "E12",
+                "start": [
+                  29800.43756142403,
+                  55092.57159287826,
+                  37031.49640895985
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/13",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.436793658613,
+                  55062.57160177221,
+                  37031.47332114227
+                ],
+                "id": "E13",
+                "start": [
+                  30700.436793352575,
+                  55062.548565344754,
+                  37031.47781467548
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/14",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  29800.442701585194,
+                  55063.47867272865,
+                  35852.83765952895
+                ],
+                "id": "E14",
+                "start": [
+                  29800.436793658613,
+                  55062.57160177221,
+                  37031.47332114227
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/15",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.436793352575,
+                  55062.548565344754,
+                  37031.47781467548
+                ],
+                "id": "E15",
+                "start": [
+                  30700.437561117993,
+                  55092.548556450805,
+                  37031.50090249306
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/16",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.442701279153,
+                  55063.455636300496,
+                  35852.842153065794
+                ],
+                "id": "E16",
+                "start": [
+                  30700.436793352575,
+                  55062.548565344754,
+                  37031.47781467548
+                ]
+              },
+              {
+                "apiType": "EDGE_TYPE_NORMAL",
+                "apiTypeCode": 0,
+                "curveParameters": {
+                  "reason": "reader R1 has no proven native curve parameters",
+                  "source": "parts/72806741/finalSolid/edges/17",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                },
+                "end": [
+                  30700.44348198379,
+                  55093.45761402068,
+                  35850.28386151112
+                ],
+                "id": "E17",
+                "start": [
+                  30700.437561117993,
+                  55092.548556450805,
+                  37031.50090249306
+                ]
+              }
+            ]
+          },
+          "faces": {
+            "source": "parts/72806741/finalSolid/faces",
+            "status": "READ",
+            "value": [
+              {
+                "id": "F0",
+                "loops": {
+                  "source": "parts/72806741/finalSolid/faces/0/loops",
+                  "status": "READ",
+                  "value": [
+                    {
+                      "id": "L0",
+                      "vertices": {
+                        "source": "parts/72806741/finalSolid/faces/0/loops/0/vertices",
+                        "status": "READ",
+                        "value": [
+                          [
+                            30700.44452732124,
+                            54779.913699196564,
+                            34033.51262129267
+                          ],
+                          [
+                            29800.444527627278,
+                            54779.93673562406,
+                            34033.508127752044
+                          ],
+                          [
+                            29800.443745459,
+                            54750.37377035001,
+                            34038.610194352295
+                          ],
+                          [
+                            30700.443745152963,
+                            54750.35073392251,
+                            34038.61468789292
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "normal": {
+                  "source": "parts/72806741/finalSolid/faces/0/normal",
+                  "status": "READ",
+                  "value": [
+                    5.66999937985797e-07,
+                    -0.1700688867473265,
+                    -0.9854321761340065
+                  ]
+                },
+                "originPartId": {
+                  "source": "parts/72806741/finalSolid/faces/0/originPartId",
+                  "status": "READ",
+                  "value": 72806741
+                },
+                "surfaceType": {
+                  "reason": "surface class not exposed by this reader",
+                  "source": "parts/72806741/finalSolid/faces/0/surfaceType",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                }
+              },
+              {
+                "id": "F1",
+                "loops": {
+                  "source": "parts/72806741/finalSolid/faces/1/loops",
+                  "status": "READ",
+                  "value": [
+                    {
+                      "id": "L0",
+                      "vertices": {
+                        "source": "parts/72806741/finalSolid/faces/1/loops/0/vertices",
+                        "status": "READ",
+                        "value": [
+                          [
+                            30700.44348198379,
+                            55093.45761402068,
+                            35850.28386151112
+                          ],
+                          [
+                            29800.44348228983,
+                            55093.48065044882,
+                            35850.279367974275
+                          ],
+                          [
+                            29800.444527627278,
+                            54779.93673562406,
+                            34033.508127752044
+                          ],
+                          [
+                            30700.44452732124,
+                            54779.913699196564,
+                            34033.51262129267
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "normal": {
+                  "source": "parts/72806741/finalSolid/faces/1/normal",
+                  "status": "READ",
+                  "value": [
+                    2.6072275921243363e-05,
+                    0.9854321758017314,
+                    -0.17006888667508238
+                  ]
+                },
+                "originPartId": {
+                  "source": "parts/72806741/finalSolid/faces/1/originPartId",
+                  "status": "READ",
+                  "value": 72806741
+                },
+                "surfaceType": {
+                  "reason": "surface class not exposed by this reader",
+                  "source": "parts/72806741/finalSolid/faces/1/surfaceType",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                }
+              },
+              {
+                "id": "F2",
+                "loops": {
+                  "source": "parts/72806741/finalSolid/faces/2/loops",
+                  "status": "READ",
+                  "value": [
+                    {
+                      "id": "L0",
+                      "vertices": {
+                        "source": "parts/72806741/finalSolid/faces/2/loops/0/vertices",
+                        "status": "READ",
+                        "value": [
+                          [
+                            29800.442701585194,
+                            55063.47867272865,
+                            35852.83765952895
+                          ],
+                          [
+                            30700.442701279153,
+                            55063.455636300496,
+                            35852.842153065794
+                          ],
+                          [
+                            30700.443745152963,
+                            54750.35073392251,
+                            34038.61468789292
+                          ],
+                          [
+                            29800.443745459,
+                            54750.37377035001,
+                            34038.610194352295
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "normal": {
+                  "source": "parts/72806741/finalSolid/faces/2/normal",
+                  "status": "READ",
+                  "value": [
+                    -2.6072275924167412e-05,
+                    -0.9854321758017314,
+                    0.17006888667508266
+                  ]
+                },
+                "originPartId": {
+                  "source": "parts/72806741/finalSolid/faces/2/originPartId",
+                  "status": "READ",
+                  "value": 72806741
+                },
+                "surfaceType": {
+                  "reason": "surface class not exposed by this reader",
+                  "source": "parts/72806741/finalSolid/faces/2/surfaceType",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                }
+              },
+              {
+                "id": "F3",
+                "loops": {
+                  "source": "parts/72806741/finalSolid/faces/3/loops",
+                  "status": "READ",
+                  "value": [
+                    {
+                      "id": "L0",
+                      "vertices": {
+                        "source": "parts/72806741/finalSolid/faces/3/loops/0/vertices",
+                        "status": "READ",
+                        "value": [
+                          [
+                            30700.437561117993,
+                            55092.548556450805,
+                            37031.50090249306
+                          ],
+                          [
+                            29800.43756142403,
+                            55092.57159287826,
+                            37031.49640895985
+                          ],
+                          [
+                            29800.44348228983,
+                            55093.48065044882,
+                            35850.279367974275
+                          ],
+                          [
+                            30700.44348198379,
+                            55093.45761402068,
+                            35850.28386151112
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "normal": {
+                  "source": "parts/72806741/finalSolid/faces/3/normal",
+                  "status": "READ",
+                  "value": [
+                    2.5592180867374387e-05,
+                    0.999999703535076,
+                    0.0007695939194104933
+                  ]
+                },
+                "originPartId": {
+                  "source": "parts/72806741/finalSolid/faces/3/originPartId",
+                  "status": "READ",
+                  "value": 72806741
+                },
+                "surfaceType": {
+                  "reason": "surface class not exposed by this reader",
+                  "source": "parts/72806741/finalSolid/faces/3/surfaceType",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                }
+              },
+              {
+                "id": "F4",
+                "loops": {
+                  "source": "parts/72806741/finalSolid/faces/4/loops",
+                  "status": "READ",
+                  "value": [
+                    {
+                      "id": "L0",
+                      "vertices": {
+                        "source": "parts/72806741/finalSolid/faces/4/loops/0/vertices",
+                        "status": "READ",
+                        "value": [
+                          [
+                            29800.43756142403,
+                            55092.57159287826,
+                            37031.49640895985
+                          ],
+                          [
+                            29800.436793658613,
+                            55062.57160177221,
+                            37031.47332114227
+                          ],
+                          [
+                            29800.442701585194,
+                            55063.47867272865,
+                            35852.83765952895
+                          ],
+                          [
+                            29800.443745459,
+                            54750.37377035001,
+                            34038.610194352295
+                          ],
+                          [
+                            29800.444527627278,
+                            54779.93673562406,
+                            34033.508127752044
+                          ],
+                          [
+                            29800.44348228983,
+                            55093.48065044882,
+                            35850.279367974275
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "normal": {
+                  "source": "parts/72806741/finalSolid/faces/4/normal",
+                  "status": "READ",
+                  "value": [
+                    -0.9999999996599576,
+                    2.5596030816910063e-05,
+                    -4.992819610093897e-06
+                  ]
+                },
+                "originPartId": {
+                  "source": "parts/72806741/finalSolid/faces/4/originPartId",
+                  "status": "READ",
+                  "value": 72806741
+                },
+                "surfaceType": {
+                  "reason": "surface class not exposed by this reader",
+                  "source": "parts/72806741/finalSolid/faces/4/surfaceType",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                }
+              },
+              {
+                "id": "F5",
+                "loops": {
+                  "source": "parts/72806741/finalSolid/faces/5/loops",
+                  "status": "READ",
+                  "value": [
+                    {
+                      "id": "L0",
+                      "vertices": {
+                        "source": "parts/72806741/finalSolid/faces/5/loops/0/vertices",
+                        "status": "READ",
+                        "value": [
+                          [
+                            29800.436793658613,
+                            55062.57160177221,
+                            37031.47332114227
+                          ],
+                          [
+                            30700.436793352575,
+                            55062.548565344754,
+                            37031.47781467548
+                          ],
+                          [
+                            30700.442701279153,
+                            55063.455636300496,
+                            35852.842153065794
+                          ],
+                          [
+                            29800.442701585194,
+                            55063.47867272865,
+                            35852.83765952895
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "normal": {
+                  "source": "parts/72806741/finalSolid/faces/5/normal",
+                  "status": "READ",
+                  "value": [
+                    -2.5592180871408523e-05,
+                    -0.9999997035350757,
+                    -0.0007695939194100461
+                  ]
+                },
+                "originPartId": {
+                  "source": "parts/72806741/finalSolid/faces/5/originPartId",
+                  "status": "READ",
+                  "value": 72806741
+                },
+                "surfaceType": {
+                  "reason": "surface class not exposed by this reader",
+                  "source": "parts/72806741/finalSolid/faces/5/surfaceType",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                }
+              },
+              {
+                "id": "F6",
+                "loops": {
+                  "source": "parts/72806741/finalSolid/faces/6/loops",
+                  "status": "READ",
+                  "value": [
+                    {
+                      "id": "L0",
+                      "vertices": {
+                        "source": "parts/72806741/finalSolid/faces/6/loops/0/vertices",
+                        "status": "READ",
+                        "value": [
+                          [
+                            30700.436793352575,
+                            55062.548565344754,
+                            37031.47781467548
+                          ],
+                          [
+                            30700.437561117993,
+                            55092.548556450805,
+                            37031.50090249306
+                          ],
+                          [
+                            30700.44348198379,
+                            55093.45761402068,
+                            35850.28386151112
+                          ],
+                          [
+                            30700.44452732124,
+                            54779.913699196564,
+                            34033.51262129267
+                          ],
+                          [
+                            30700.443745152963,
+                            54750.35073392251,
+                            34038.61468789292
+                          ],
+                          [
+                            30700.442701279153,
+                            55063.455636300496,
+                            35852.842153065794
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "normal": {
+                  "source": "parts/72806741/finalSolid/faces/6/normal",
+                  "status": "READ",
+                  "value": [
+                    0.9999999996599576,
+                    -2.55960307347967e-05,
+                    4.992819616370028e-06
+                  ]
+                },
+                "originPartId": {
+                  "source": "parts/72806741/finalSolid/faces/6/originPartId",
+                  "status": "READ",
+                  "value": 72806741
+                },
+                "surfaceType": {
+                  "reason": "surface class not exposed by this reader",
+                  "source": "parts/72806741/finalSolid/faces/6/surfaceType",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                }
+              },
+              {
+                "id": "F7",
+                "loops": {
+                  "source": "parts/72806741/finalSolid/faces/7/loops",
+                  "status": "READ",
+                  "value": [
+                    {
+                      "id": "L0",
+                      "vertices": {
+                        "source": "parts/72806741/finalSolid/faces/7/loops/0/vertices",
+                        "status": "READ",
+                        "value": [
+                          [
+                            29800.43756142403,
+                            55092.57159287826,
+                            37031.49640895985
+                          ],
+                          [
+                            30700.437561117993,
+                            55092.548556450805,
+                            37031.50090249306
+                          ],
+                          [
+                            30700.436793352575,
+                            55062.548565344754,
+                            37031.47781467548
+                          ],
+                          [
+                            29800.436793658613,
+                            55062.57160177221,
+                            37031.47332114227
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "normal": {
+                  "source": "parts/72806741/finalSolid/faces/7/normal",
+                  "status": "READ",
+                  "value": [
+                    -5.012511752367653e-06,
+                    -0.0007695937912587389,
+                    0.9999997038500917
+                  ]
+                },
+                "originPartId": {
+                  "source": "parts/72806741/finalSolid/faces/7/originPartId",
+                  "status": "READ",
+                  "value": 72806741
+                },
+                "surfaceType": {
+                  "reason": "surface class not exposed by this reader",
+                  "source": "parts/72806741/finalSolid/faces/7/surfaceType",
+                  "status": "UNAVAILABLE",
+                  "value": null
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
