@@ -11,6 +11,7 @@ from shapely.geometry import MultiPoint, Polygon, shape
 from zijinhua_tekla.classifiers.section_main_material import follow_shared_wall_cells, match_section, strip, trace_body_sections
 from zijinhua_tekla.classifiers.body_membership import flat_spine_roles, longitudinal_body
 from zijinhua_tekla.classifiers.native_section_trial import basis
+from zijinhua_tekla import tolerances as tol
 from zijinhua_tekla.classifiers.profile_body_sections import profile_body_sections, end_face_contact, scan_group
 
 
@@ -79,15 +80,15 @@ def attachment_evidence(part, main, normals, links):
     if len(normals[part["id"]])!=1 or len(normals[main["id"]])!=1:
         return None
     n=np.asarray(normals[part["id"]][0])
-    if abs(n@normals[main["id"]][0])<np.cos(np.radians(.01)):
+    if abs(n@normals[main["id"]][0])<tol.PARALLEL_COS:
         return None
     uv=basis(n)
     for f in part["finalFaces"]:
-        if abs(n@f["normal"])<np.cos(np.radians(.01)):
+        if abs(n@f["normal"])<tol.PARALLEL_COS:
             continue
         a=np.array(f["loops"][0]["vertices"])
         for g in main["finalFaces"]:
-            if np.dot(f["normal"],g["normal"])>-np.cos(np.radians(.01)):
+            if np.dot(f["normal"],g["normal"])>-tol.PARALLEL_COS:
                 continue
             b=np.array(g["loops"][0]["vertices"])
             if max(abs((b-a[0])@n))>.1 or len(f["loops"])!=1 or len(g["loops"])!=1:

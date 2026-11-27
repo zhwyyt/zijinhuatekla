@@ -6,6 +6,7 @@ import numpy as np
 
 from .direction_groups import _interval_union
 from .instance_directions import COS, unit
+from .. import tolerances as tol
 
 
 def shared(a, b):
@@ -42,7 +43,7 @@ def opposing_boundaries(part, edge, reference_axis):
              np.linalg.norm(np.cross(p-p[0],np.roll(p-p[0],-1,axis=0)).sum(axis=0)))
     normal=unit(face["normal"])
     axis=np.asarray(reference_axis)
-    if abs(normal@axis)>np.sin(np.radians(.01)):
+    if abs(normal@axis)>tol.PARALLEL_SIN:
         return []
     axis=unit(axis-normal*(normal@axis))
     lateral=unit(np.cross(normal,axis))

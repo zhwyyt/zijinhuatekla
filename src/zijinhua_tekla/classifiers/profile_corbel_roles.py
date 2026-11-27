@@ -7,10 +7,11 @@ from shapely.geometry import Polygon
 
 from .attachment_regions import attachment_clusters, end_witnesses, face_cache
 from ..rules import norm_spec
+from .. import tolerances as tol
 
 
 TOL_MM = 0.1
-PARALLEL = np.cos(np.deg2rad(0.01))
+PARALLEL = tol.PARALLEL_COS
 DIM = r"(\d+(?:\.\d+)?)"
 H_SECTION = re.compile(r"(?:BH|H)" + r"\*".join([DIM] * 4))
 

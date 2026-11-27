@@ -9,6 +9,7 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
 from .native_section_trial import basis
+from .. import tolerances as tol
 
 
 def connection_context(batch, geometry, parts):
@@ -96,7 +97,7 @@ def _holes(part, axes, stud_ids=frozenset()):
             for index, (origin, direction, specs) in enumerate(sites):
                 delta = point - origin
                 same_axis = (axis is not None and direction is not None
-                             and abs(axis @ direction) >= np.cos(np.deg2rad(.01)))
+                             and abs(axis @ direction) >= tol.PARALLEL_COS)
                 if (same_axis and np.linalg.norm(np.cross(delta, axis)) <= .1
                         or (direction is None or axis is None) and np.linalg.norm(delta) <= .1):
                     specs.add(_dimension(g))
@@ -198,7 +199,7 @@ def _unit(vector):
 
 
 _MM = 0.1
-_ANGLE = np.sin(np.deg2rad(.01))
+_ANGLE = tol.PARALLEL_SIN
 
 
 def _points(face):
@@ -286,7 +287,7 @@ def _folded_bevel(part):
         along = _unit(path[j] - path[i])
         axis = _unit(np.cross(along, width))
         walls = [faces[k] for k in segment["parallelFacesAtControlMidstation"]]
-        lands = [f for f in walls if abs(_unit(f["normal"]) @ axis) > 1 - _ANGLE]
+        lands = [f for f in walls if abs(_unit(f["normal"]) @ axis) > tol.PARALLEL_COS]
         if len(lands) != 2:
             return _result([], ["折段两侧板面"])
         axis = _unit(lands[0]["normal"])

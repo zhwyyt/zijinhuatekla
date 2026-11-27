@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from run_native_model_representation_audit import value, bolt_group_fact
+from zijinhua_tekla import tolerances as tol
 
 
 def unpack(field):
@@ -88,7 +89,7 @@ def measure_opening(points):
     p = np.array(points)
     origin = p.mean(axis=0)
     side = np.roll(p, -1, axis=0) - p
-    if len(p) == 4 and all(abs(angle(v, w)-90) <= .01 for v, w in zip(side, np.roll(side, 1, axis=0))):
+    if len(p) == 4 and all(abs(angle(v, w)-90) <= tol.RIGHT_ANGLE_DEG for v, w in zip(side, np.roll(side, 1, axis=0))):
         lengths = np.linalg.norm(side, axis=1)
         return f"{fmt(min(lengths))} × {fmt(max(lengths))} 矩形", origin.tolist()
     _, _, basis = np.linalg.svd(p-origin, full_matrices=False)
@@ -169,7 +170,7 @@ def base_form(row):
         kind = "弧形板带"
         desc = f"{profile}，" + "、".join("三点圆弧 R"+fmt(s["radiusMm"]) for s in arc_segments)
     else:
-        kind = "折板" if any(t>.01 for t in turns) else "直板"
+        kind = "折板" if any(t>=tol.FOLD_TURN_DEG for t in turns) else "直板"
         if row["kind"] == "PolyBeam" and not profile.startswith("PL"):
             kind = "弯折箱型材" if profile.startswith("BOX") else "折线型材"
         desc = f"{profile}，控制段长 " + "/".join(fmt(np.linalg.norm(v)) for v in vectors)
@@ -192,7 +193,7 @@ def plane_cuts(row):
         plane = op["plane"]
         normal = unit(np.cross(plane["axisX"],plane["axisY"]))
         candidates = [(plane_support(f,np.array(plane["origin"]),normal),f["id"]) for f in row["faces"]]
-        matches = [fid for (d,a),fid in candidates if d<=.1 and a<=.01]
+        matches = [fid for (d,a),fid in candidates if d<=.1 and a<=tol.CUT_FACE_DEG]
         nearest, fid = min(candidates)
         result.append(dict(id=op["id"], kind=op["runtimeType"].split(".")[-1],
                            faces=matches, nearestFace=fid, distanceMm=nearest[0], angleDeg=nearest[1]))
@@ -225,7 +226,7 @@ def short_round(row, chain):
                 continue
             for f in fs:
                 d, ang = plane_support(f,verts[0],unit(np.array(cf["normal"])))
-                if d<=.1 and ang<=.01:
+                if d<=.1 and ang<=tol.CUT_FACE_DEG:
                     p=np.array(f["loops"][0]["vertices"])
                     sides=np.roll(verts,-1,axis=0)-verts
                     inward=np.cross(np.array(cf["normal"]),sides)
@@ -275,7 +276,7 @@ def boundary_description(face):
     lengths = np.linalg.norm(sides,axis=1)
     if len(p)==4:
         angles = [angle(a,b) for a,b in zip(sides,np.roll(sides,1,axis=0))]
-        if max(abs(v-90) for v in angles)<=.01:
+        if max(abs(v-90) for v in angles)<=tol.RIGHT_ANGLE_DEG:
             return f"矩形 {fmt(min(lengths))}×{fmt(max(lengths))}"
     return f"{len(p)} 点外边界"
 
@@ -301,7 +302,7 @@ def local_segments(row, segments):
                 continue
             v=np.array(face["loops"][0]["vertices"])
             interval=(v-start)@axis
-            if interval.min()<=mid<=interval.max() and abs(unit(np.array(face["normal"]))@axis)<=np.sin(np.radians(.01)):
+            if interval.min()<=mid<=interval.max() and abs(unit(np.array(face["normal"]))@axis)<=tol.PARALLEL_SIN:
                 support.append(face["id"])
         seg["parallelFacesAtControlMidstation"]=support
 
@@ -328,7 +329,7 @@ def face_roles(row, holes, planes, curved):
         else:
             key = frozenset(edge_keys(face["loops"][0]))
             p = np.array(face["loops"][0]["vertices"])
-            same_normal = (normals @ unit(np.array(face["normal"]))) >= np.cos(np.radians(.01))
+            same_normal = (normals @ unit(np.array(face["normal"]))) >= tol.PARALLEL_COS
             distances = np.max(abs(np.einsum("vfc,fc->vf",p[:,None,:]-origins,normals)),axis=0)
             matches = [raw[i]["id"] for i in np.flatnonzero(same_normal & (distances<=.1))]
             if key in fingerprints or matches:

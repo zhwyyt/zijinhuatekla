@@ -2,8 +2,10 @@
 import numpy as np
 from shapely.geometry import LineString, Polygon
 
+from .. import tolerances as tol
 
-COS = np.cos(np.radians(.01))
+
+COS = tol.PARALLEL_COS
 
 
 def unit(vector):

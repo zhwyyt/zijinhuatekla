@@ -4,9 +4,10 @@ from collections import defaultdict
 import numpy as np
 
 from .native_section_trial import NUM, PLANE_TOL, basis
+from .. import tolerances as tol
 
 CURVED_EDGE = "EDGE_TYPE_CURVED_SURFACE"
-AXIS_SINE_TOL = np.sin(np.deg2rad(0.01))
+AXIS_SINE_TOL = tol.PARALLEL_SIN
 
 
 def _value(field):

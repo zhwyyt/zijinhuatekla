@@ -7,6 +7,7 @@ from shapely.ops import unary_union
 
 from .native_section_trial import basis
 from .direction_groups import _interval_union
+from .. import tolerances as tol
 
 
 def stable_sections(pid, part, scan, *, intervals=None):
@@ -64,7 +65,7 @@ def angle_dimensions(section):
         return None
     unit = edges / lengths[:,None]
     before = np.roll(unit, 1, axis=0)
-    if max(abs(np.sum(before * unit, axis=1))) > np.sin(np.radians(.01)):
+    if max(abs(np.sum(before * unit, axis=1))) > tol.PARALLEL_SIN:
         return None
     turns = before[:,0]*unit[:,1] - before[:,1]*unit[:,0]
     inner = np.flatnonzero(turns * np.sign(sum(turns)) < 0)
@@ -124,7 +125,7 @@ def end_face_contact(profile, host, forward, *, full_face=False):
             continue
         overlaps, faces = [], []
         for b in host["finalFaces"]:
-            if n @ b["normal"] > -np.cos(np.radians(.01)):
+            if n @ b["normal"] > -tol.PARALLEL_COS:
                 continue
             if max(abs((np.asarray(b["loops"][0]["vertices"])-origin) @ n)) > .1:
                 continue

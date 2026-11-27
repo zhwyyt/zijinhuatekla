@@ -6,6 +6,7 @@ from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 
 from .native_section_trial import basis
+from .. import tolerances as tol
 from ..spatial_features import _collect_appendage_clusters
 
 
@@ -23,7 +24,7 @@ def finite_contacts(left,right,tol=.1):
     hits=[]
     for aid,n,ap,al,ah in left:
         for bid,m,bp,bl,bh in right:
-            if np.any(al>bh+tol) or np.any(bl>ah+tol) or n@m>-np.cos(np.radians(.01)):
+            if np.any(al>bh+tol) or np.any(bl>ah+tol) or n@m>-tol.PARALLEL_COS:
                 continue
             origin=ap[0][0]
             residual=max(np.abs((ring-origin)@n).max() for ring in bp)
