@@ -11,7 +11,9 @@
 
 面平行、同向用 `PARALLEL_COS` / `PARALLEL_SIN`（0.1°）；矩形直角用 `RIGHT_ANGLE_DEG`（90° ± 0.1°）；切割平面与最终面对应用 `CUT_FACE_DEG`（0.1°）；折板判定由“转向 > 0.01°”改为“转向 ≥ `FOLD_TURN_DEG`（0.1°）”。
 
-改完后 `src` 与 `tools` 中没有残留的 0.01° 门槛。`tools/curved_cad_trial.py` 是 OCP 试验脚本，不在批跑链上，本批不改。长度门槛（0.1 mm）留到下一批。
+改完后批跑链上没有残留的 0.01° 门槛。链外仍有两处，本批不改：`tools/curved_cad_trial.py` 是 OCP 试验脚本；`src/zijinhua_tekla/classifiers/local_plate_geometry.py:9` 的 `ANGLE = 0.01` 只经 `analyze_local_direction_groups` 被审计脚本 `run_local_direction_group_audit.py`、`run_local_plate_geometry.py`、`planar_cad_trial.py` 调用，批跑用的 `group_instance_candidates` 不经过它。首轮搜索只匹配内联写法，漏掉了这类裸常量，已补查。
+
+补查时还查到一批余弦写法的角度门槛，本批同样不改：`plate_joint_roles.py`、`section_plate_roles.py:201`、`reports/assembly_part_roles.py:156` 中的 `abs(dot) > .9999` / `< .9999`（约 0.81°），以及 `plate_joint_roles.py:378` 的 `abs(up@n) > .001`（约 0.057°）。这三个模块只经 `cli.py` 的 `export_part_roles` 调用，不在批跑链上，也没有引用 `tolerances.py`。`1e-6` 一类常量是防数值退化的保护，不属于工程判定容差。长度门槛（0.1 mm）留到下一批。
 
 ## 单测
 
