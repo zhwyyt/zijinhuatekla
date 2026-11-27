@@ -51,5 +51,8 @@
 ## 已知问题
 
 - **站点覆盖长度**：`run_section_main_material.py:406/412` 用首末站点位置作主体段起止和段长，`run_frozen_main_material.py:140` 把段长相加作成员长度。段交界的一个站距和两端内缩都不计入。T3-4GL-34 改前为 12800（站距 100 mm），改后为 12996（交界加密到约 2 mm），实际整长约 13000 mm。改容差前就存在，属于报告口径，不影响判定，留待第 4 节第 3 步处理。
-- **46190131 区段 5 法向翻转**：改后区段 5 的板法向由 -z 变为 +z，并带 0.016° 偏斜，与区段 1 朝向不再一致。在 0.1° 门槛内，不影响判定。原因另查。
+- **46190131 区段 5 法向翻转**：改后区段 5 的板法向由 -z 变为 +z，并带 0.016° 偏斜，与区段 1 朝向不再一致。在 0.1° 门槛内，不影响判定。
+  - 原因：区段 5 上表面 F4 法向为 `[0.000347, -0.000283, 1.0]`，偏斜约 0.016°。旧门槛 0.01° 下 F4 不在 `parallelFacesAtControlMidstation` 里，区段只有底面 F7；新门槛 0.1° 下 F4 进入候选。F4、F7 的厚度偏差为 0.113384 / 0.113385 mm，只差 1e-6 mm，实为并列。`instance_directions.plate_normal` 取偏差最小者，选中 F4，并直接返回该面自身的法向（含正负号和偏斜），没有统一朝向。
+  - 0.113 mm 来自 F4 的倾斜：区段实测厚 22.113，profile 为 22。按 1.2 节“厚度吻合 ≤ max(1 mm, 5% t)”应直接通过；代码中仍是 `error <= .1`（`instance_directions.py:77`），属于长度门槛批次。
+  - 下游核实：`spatial_axis_candidates.py:130`、`run_section_main_material.py:83/308`、`run_frozen_main_material.py:79` 均对点积取绝对值；`run_section_main_material.py:80/484/510/521` 只看法向个数或有无；`member_structural_role.py:552/657` 读的是另一套 `plateNormal`。正负号不参与判定。
 - **旧代码静默导入**：本机 Python 以可编辑方式安装了旧目录 `I:\tmp\zijinhuatekla-part-drawing-engine` 的 `zijinhua_tekla`。不设 `PYTHONPATH=src` 时会运行旧代码且不报错。本批起各模块导入 `tolerances`，旧目录没有该模块，漏设时会直接报导入错误。
