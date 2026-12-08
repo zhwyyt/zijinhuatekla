@@ -17,20 +17,44 @@ def _explain(row):
     elif e.get("jointSource") and "rootGapMm" in e and len(hosts)>=2:
         clues.append(f"{e['jointSource']}。本侧母材 {hosts[0]}，对侧母材 {hosts[1]}，"
                      f"背衬覆盖缝根 {e['rootLengthMm']:.1f} mm，根部开口 {e['rootGapMm']:.1f} mm。")
+    elif e.get("hostOuterEdgeRuns"):
+        clues.extend(f"母材 {w['host']} 面 {w['hostFace']}，本板面 {w['rootFace']} 沿边覆盖 {w['rootLengthMm']:.1f} mm"
+                     for w in e["hostOuterEdgeRuns"])
+    elif e.get("rootEndpoints") and hosts:
+        clues.append(f"{e['jointSource']}。母材 {hosts[0]} 的 {e['hostFace']} 面，"
+                     f"小板 {e['rootFace']} 面沿边覆盖 {e['rootLengthMm']:.1f} mm。")
     elif e.get("jointSource"):
         clues.append(e["jointSource"])
     elif e.get("supports"):
-        clues.extend(f"{s['role']} {host}：{s['kind']}" for host, s in e["supports"].items())
+        for host,support in e["supports"].items():
+            regions = support.get("regionIds", [[],[]])[1]
+            line = f"{support['role']} {host} {support['kind']}"
+            if regions:
+                line += "，母材段 " + _ids(regions)
+            if "supportedLengthMm" in support:
+                line += f"，覆盖 {support['supportedLengthMm']:.1f} mm"
+            clues.append(line)
         if "angleToAxisDeg" in e:
             clues.append(f"板面与梁轴夹角 {e['angleToAxisDeg']:.1f}°")
     elif hosts:
         clues.append("涉及主体实例 " + _ids(hosts))
+    if e.get("plateGroup"):
+        group = e["plateGroup"]
+        clues.append(f"腹板 {group['web']}，上翼板 {group['upper']['other']}，下翼板 {group['lower']['other']}")
+        if row["id"] == group["web"]:
+            clues.append("腹板兼对外螺栓连接，对侧 " + _ids(group["boltGroupsByCounterpart"]))
+    if e.get("memberRole"):
+        clues.append(e["memberRole"])
     if e.get("candidate"):
         clues.append("候选用途为" + e["candidate"])
     if e.get("competing"):
         clues.append("存在多种用途依据：" + _ids(e["competing"]))
     if e.get("source"):
         clues.append(e["source"])
+    if e.get("rootConnection"):
+        joint=e["rootConnection"]
+        lo,hi=joint["signedOffsetsMm"]
+        clues.append(f"{joint['method']}，端面对着 {joint['host']}，间隙 {lo:.2f}～{hi:.2f} mm")
     if e.get("unitRoles"):
         clues.extend(f"牛腿 {unit.split('/')[-1]} · {role}" for unit, role in e["unitRoles"].items())
     for joint in e.get("joints", []):

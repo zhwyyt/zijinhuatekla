@@ -12,7 +12,6 @@ class ToleranceTableTest(unittest.TestCase):
         self.assertEqual(tol.PARALLEL_DEG, 0.1)
         self.assertEqual(tol.COPLANAR_MM, 1.0)
         self.assertEqual(tol.CONTACT_GAP_MM, 3.0)
-        self.assertEqual(tol.BEVEL_MIN_MM, 1.0)
         self.assertEqual(tol.ARC_STRIP_FLAT_MM, 1.0)
         self.assertEqual(tol.FOLD_TURN_DEG, 0.1)
         self.assertEqual(tol.RIGHT_ANGLE_DEG, 0.1)

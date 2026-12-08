@@ -1,11 +1,12 @@
 """Present the frozen main-material ledger alongside the same instances' solids."""
 import json
 
-from ..classifiers.review_features import connection_context, part_features
+from ..classifiers.review_features import verify_feature_batch, part_features
 from .part_role_review import _mesh, write_review_page
 
 
-def export_main_material_review(ledgers_dir, geometry_file, out, batch_dir=None):
+def export_main_material_review(ledgers_dir, geometry_file, out, batch_dir=None, *, features=None,
+                                prepare_page=None):
     geometry = json.loads(geometry_file.read_bytes())
     batch = geometry.get("batchId")
     if not batch or (geometry.get("units"), geometry.get("coordinateSpace")) != ("mm", "GLOBAL"):
@@ -13,8 +14,9 @@ def export_main_material_review(ledgers_dir, geometry_file, out, batch_dir=None)
     parts = {p["id"]: p for p in geometry["parts"]}
     if not parts or len(parts) != len(geometry["parts"]):
         raise ValueError("几何清单为空或存在重复实例")
-    axes, studs = connection_context(batch_dir, geometry, parts)
+    verify_feature_batch(batch_dir, geometry, parts)
     result, systems, segments, seen = [], {}, {}, set()
+    forms = {}
     for ledger_file in sorted(ledgers_dir.glob("*.json")):
         ledger = json.loads(ledger_file.read_bytes())
         name = ledger_file.stem
@@ -22,6 +24,8 @@ def export_main_material_review(ledgers_dir, geometry_file, out, batch_dir=None)
         if (ledger["assembly"], ledger["batchId"]) != (name, batch):
             raise ValueError(f"{name} 主材清单批次或构件不一致")
         systems[name] = ledger["system"]
+        if ledger.get("bodyForm"):
+            forms[name] = ledger["bodyForm"]
         if ledger.get("bodySegments"):
             segments[name] = ledger["bodySegments"]
         for row in ledger["parts"]:
@@ -36,10 +40,13 @@ def export_main_material_review(ledgers_dir, geometry_file, out, batch_dir=None)
             for hit in row["hits"]:
                 hits.setdefault(hit["scan"], []).append(hit["stationMm"])
             result.append(dict(assembly=name, id=pid, mark=row["position"], state=row["state"],
-                               features=part_features(part, axes, studs),
+                               features=features[pid] if features is not None else part_features(part),
                                role=row["role"], reason=row.get("reason",""), profile=row["profile"],
                                scans=[dict(axis=i,count=len(xs),lo=min(xs),hi=max(xs))
                                       for i,xs in sorted(hits.items())], vertices=vertices, faces=faces))
     if seen != parts.keys():
         raise ValueError("主材清单缺少实体实例")
-    return write_review_page(dict(batch=batch, systems=systems, bodySegments=segments, parts=result), out)
+    payload = dict(batch=batch, systems=systems, bodySegments=segments, bodyForms=forms, parts=result)
+    if prepare_page is not None:
+        payload = prepare_page(payload)
+    return write_review_page(payload, out)

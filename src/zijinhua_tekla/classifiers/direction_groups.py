@@ -38,18 +38,7 @@ def surface_moments(part):
     return reference+mean, covariance, float(area)
 
 
-def _interval_union(intervals):
-    result = []
-    for low, high in sorted(intervals):
-        if result and low <= result[-1][1]:
-            result[-1][1] = max(result[-1][1], high)
-        else:
-            result.append([float(low), float(high)])
-    return result
-
-
-def _angle(a, b):
-    return float(np.rad2deg(np.arccos(np.clip(abs(np.dot(a, b)), 0, 1))))
+from ..geometry_facts.directions import _interval_union, _angle
 
 
 def analyze_direction_groups(parts, window_deg=5.0):

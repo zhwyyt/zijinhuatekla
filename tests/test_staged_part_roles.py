@@ -6,13 +6,39 @@ import numpy as np
 from shapely.geometry import box, mapping
 
 from zijinhua_tekla.classifiers.plate_joint_roles import (
-    backing_seam, diaphragm_joint_backing, internal_splice, lifting_match, open_root_backing, plate_data, terminal_plate,
-    transverse_h_rib, solid_points, welded_edge_backing,
+    lifting_match, plate_data,
+    transverse_h_rib, solid_points,
 )
 from zijinhua_tekla.classifiers.section_plate_roles import (
     section_findings, sustained,
 )
 from zijinhua_tekla.classifiers.splice_plates import bolt_stack, splice_joints
+
+
+from zijinhua_tekla.geometry_facts.joint_lands import adjacent_cut_root, coplanar_land_pairs, opposing_cut_root
+from zijinhua_tekla.interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint
+
+
+def supply_plate_facts(part):
+    from zijinhua_tekla.geometry_facts.face_measurements import face_area_facts
+
+    part["faceAreaFacts"] = face_area_facts(part["finalFaces"])
+    # Supply the designated outward normal and thickness for these fixture slabs.
+    face = next(f for f in part["finalFaces"] if f["id"]==part["largestFace"])
+    n = np.asarray(face["normal"])
+    points = np.concatenate([f["loops"][0]["vertices"] for f in part["finalFaces"]])
+    part["localGeometry"] = dict(regions=[dict(regionId="panel",finalFaceIds=[f["id"] for f in part["finalFaces"]],
+                                              plateNormal=n.tolist(),broadFaceIds=[face["id"]],
+                                              thicknessMm=float(np.ptp(points@n)))])
+    from zijinhua_tekla.geometry_facts.instance_geometry_facts import opposing_edge_faces
+    panel = part["localGeometry"]["regions"][0]
+    from zijinhua_tekla.geometry_facts.material_boundary import material_support, panel_boundaries
+    faces = {f["id"]: f for f in part["finalFaces"]}
+    part["localGeometry"].update(material_support(points),
+        facePlanes={fid:dict(normal=f["normal"], point=f["loops"][0]["vertices"][0]) for fid,f in faces.items()})
+    panel["broadSurfaces"] = panel_boundaries(panel,faces)
+    panel["opposedEdgeFaceIds"] = opposing_edge_faces(panel,part["finalFaces"])
+    return part
 
 
 def slab(x0,x1,y0,y1,z0,z1):
@@ -23,7 +49,7 @@ def slab(x0,x1,y0,y1,z0,z1):
                           ("left",[0,3,7,4],[-1,0,0]),("right",[1,2,6,5],[1,0,0]),
                           ("front",[0,1,5,4],[0,-1,0]),("back",[2,3,7,6],[0,1,0])):
         faces.append(dict(id=fid,normal=n,loops=[dict(vertices=corners[indices].tolist())]))
-    return dict(finalFaces=faces,largestFace="top",family="直板")
+    return supply_plate_facts(dict(finalFaces=faces,largestFace="top",family="直板"))
 
 
 class StagedPartRoleTests(unittest.TestCase):
@@ -38,32 +64,65 @@ class StagedPartRoleTests(unittest.TestCase):
                         p[1] = -8
                     elif face["id"] == "back":
                         p[2] = 2
+        local["geometryFeatures"] = dict(thicknessCuts=dict(faces=[dict(faceId="bevel")]))
         local["finalFaces"].append(dict(id="bevel",normal=[0,.707,.707],loops=[
             dict(vertices=[[-85,0,2],[85,0,2],[85,-8,10],[-85,-8,10]])]))
-        contacts = [("a","top","bottom",{})]
+        contacts = [("a","top","bottom",{"areaMm2":2550})]
         welds = {frozenset(("a","b")): [17]}
         def recognize(other, relations=welds):
             geo = {"a":local,"b":other}
             bounds = {i:(solid_points(p).min(0),solid_points(p).max(0)) for i,p in geo.items()}
-            return open_root_backing("strip", backing,contacts,geo,bounds,relations)
+            bounds["strip"] = backing["points"].min(0), backing["points"].max(0)
+            hit = opposing_cut_root("strip", backing, contacts, geo, bounds)
+            return backed_joint("strip", {"opposingCutRoot":hit}, relations)
         proof = recognize(slab(-110,110,5,90,0,20))
         self.assertEqual(proof["hosts"],["a","b"])
+        contacts[0][3]["areaMm2"] = 0
+        self.assertIsNone(recognize(slab(-110,110,5,90,0,20)))
+        contacts[0][3]["areaMm2"] = 2550
         self.assertAlmostEqual(proof["rootGapMm"],5)
         self.assertAlmostEqual(proof["rootLengthMm"],170)
         self.assertEqual(proof["weldIds"],[17])
-        self.assertIsNone(recognize(slab(-110,110,5,90,0,20),{}))
-        self.assertIsNone(recognize(slab(30,110,5,90,0,20)))
+        self.assertEqual(recognize(slab(-110,110,5,90,0,20),{})["weldIds"],[])
+        partial = recognize(slab(30,110,5,90,0,20))
+        self.assertAlmostEqual(partial["rootLengthMm"],55,delta=.2)
+        self.assertIsNone(recognize(slab(100,110,5,90,0,20)))
         self.assertIsNone(recognize(slab(-110,110,5,90,8,20)))
         local["finalFaces"].pop()
         self.assertIsNone(recognize(slab(-110,110,5,90,0,20)))
 
-    def test_skew_stiffener_has_a_welded_long_edge_on_a_finite_web(self):
-        hosts = {"w":dict(slab(-200,200,-5,5,0,100), largestFace="back"),
+    def evaluate_rib(self, p, hosts, *, missing_web=False, welds=(), external=None):
+        from zijinhua_tekla.classifiers.part_relations import build_relations
+        from tools.run_attachment_units import evidence
+
+        p["id"] = "r"
+        parts = dict(hosts, r=p)
+        for part in parts.values():
+            supply_plate_facts(part)
+        p["localGeometry"]["regions"][0].update(
+            broadFaceIds=["left","right"],
+            candidates=[dict(source="轮廓直边",axis=[0,0,1],spanMm=60)])
+        from zijinhua_tekla.geometry_facts.panel_support import panel_supports
+        from zijinhua_tekla.geometry_facts.material_boundary import panel_boundaries
+        region = p["localGeometry"]["regions"][0]
+        region["broadSurfaces"] = panel_boundaries(region, {f["id"]:f for f in p["finalFaces"]})
+        graph = build_relations(parts, {"r"}, welds)
+        roots = evidence(parts,set(hosts),graph["relations"],{},dict.fromkeys(parts,"beam"))[1]["r"]
+        if missing_web:
+            roots = [r for r in roots if r["host"] != "w"]
+        supports = panel_supports(p, [1.,0,0], roots, hosts)
+        if external is not None:
+            from zijinhua_tekla.reports.assembly_part_roles import _joint_candidates
+
+            p["boltGroups"] = []
+            return _joint_candidates("r",plate_data(p),p,dict(roots=roots,externalRelations=[external], panelSupports=supports),
+                {"w":"腹板","f":"下翼缘"},
+                {"primary":{"direction":[1.,0,0]}},{},"H",hosts,{},None,{},{},[])
+        return transverse_h_rib(supports, {"w":"腹板","f":"下翼缘"})
+
+    def test_skew_stiffener_has_a_long_edge_on_a_finite_web(self):
+        hosts = {"w": dict(slab(-200,200,-5,5,0,100), largestFace="back"),
                  "f":slab(-200,200,-100,100,-10,0)}
-        body = {"w":"腹板","f":"下翼缘"}
-        roots = [dict(host="w",relations=[dict(kind="模型焊缝",id=17)]),
-                 dict(host="f",relations=[])]
-        flange = [("f","bottom","top",{})]
         p = dict(slab(0,10,0,90,0,60), largestFace="right")
         c = np.sqrt(.5)
         rotation = np.array([[c,-c,0],[c,c,0],[0,0,1]])
@@ -71,35 +130,42 @@ class StagedPartRoleTests(unittest.TestCase):
             face["normal"] = rotation @ face["normal"]
             loop = face["loops"][0]
             loop["vertices"] = (np.asarray(loop["vertices"]) @ rotation.T + [0,5,0]).tolist()
-        def evaluate():
-            return transverse_h_rib(p,plate_data(p),np.array([1,0,0]),roots,flange,body,hosts)
-        result = evaluate()
+        result = self.evaluate_rib(p,hosts)
         self.assertAlmostEqual(result["angleToAxisDeg"],45)
         self.assertAlmostEqual(result["supports"]["w"]["supportedLengthMm"],60)
-        # The weld still references the web, but the edge is now above an opening.
         for face in hosts["w"]["finalFaces"]:
             if face["id"] in ("back","front"):
                 y = face["loops"][0]["vertices"][0][1]
                 face["loops"].append(dict(vertices=[[x,y,z] for x,z in
                                           ((-20,1),(20,1),(20,59),(-20,59))]))
-        self.assertFalse(evaluate())
+        self.assertFalse(self.evaluate_rib(p,hosts))
 
     def test_transverse_rib_uses_two_local_supports_with_gap_or_overlap(self):
-        axis = np.array([1.,0,0])
         hosts = {"w": dict(slab(-200,200,-5,5,0,100), largestFace="back"),
                  "f": slab(-200,200,-100,100,-10,0)}
-        body = {"w":"腹板", "f":"下翼缘"}
-        welded = [dict(kind="模型焊缝", id=1)]
-        roots = [dict(host="w",relations=welded), dict(host="f",relations=[])]
-        flange = [("f","bottom","top",{})]
         for start, stop in [(6,95),(4,102)]:
             p = dict(slab(0,10,start,stop,0,60), largestFace="right")
-            result = transverse_h_rib(p,plate_data(p),axis,roots,flange,body,hosts)
-            self.assertEqual(result["supports"]["w"]["weldIds"], [1])
+            result = self.evaluate_rib(p,hosts)
             self.assertEqual(result["supports"]["f"]["kind"], "板边与板面贴合")
-            self.assertFalse(transverse_h_rib(p,plate_data(p),axis,roots[1:],flange,body,hosts))
+            self.assertIn("regionIds",result["supports"]["w"])
+            self.assertFalse(self.evaluate_rib(p,hosts,missing_web=True))
+            wrong = dict(identity=dict(id=1),mainObject=dict(value=dict(id="r")),
+                         secondaryObject=dict(value=dict(id="wrong")))
+            self.assertEqual(self.evaluate_rib(p,hosts,welds=[wrong]),result)
         remote = dict(slab(0,10,65,95,0,60), largestFace="right")
-        self.assertFalse(transverse_h_rib(remote,plate_data(remote),axis,roots,flange,body,hosts))
+        self.assertFalse(self.evaluate_rib(remote,hosts))
+
+    def test_external_bolt_on_a_stiffener_retains_both_roles(self):
+        p = dict(slab(0,10,6,95,0,60),largestFace="right")
+        hosts = {"w":dict(slab(-200,200,-5,5,0,100),largestFace="back"),
+                 "f":slab(-200,200,-100,100,-10,0)}
+        other = dict(other="out",contacts=[],boltWitnesses=[])
+        self.assertEqual(self.evaluate_rib(p,hosts,external=other)[0],"加劲板")
+        other["boltWitnesses"] = [dict(id=19,points=[[0,30,30]])]
+        role, proof = self.evaluate_rib(p,hosts,external=other)
+        self.assertEqual(role,"连接板")
+        self.assertEqual(proof["boltGroupsByCounterpart"],{"out":[19]})
+        self.assertIn("w",proof["局部加劲"]["supports"])
 
     def test_two_bolt_zones_both_clamps_and_separate_ears(self):
         groups = {1:({"a","left","right"},np.array([0,0,1]),np.array([[0,3,0]])),
@@ -117,42 +183,40 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertIsNone(bolt_stack({"properties":{"Bolt":{"value":False}}}))
 
     def test_end_plate_requires_host_to_terminate(self):
-        p = plate_data(slab(-11,11,-12,12,0,2))
+        from zijinhua_tekla.geometry_facts.material_boundary import end_position
+        from zijinhua_tekla.interpretation.terminal_plate import terminal_hosts
+        p = slab(-11,11,-12,12,0,2)
         hosts = {str(i):np.array([[i,0,-100],[i,0,0]]) for i in range(3)}
         contacts = [(h,"bottom","tip",{}) for h in hosts]
-        self.assertEqual(terminal_plate(p,hosts,contacts,"H",[0,0,1]),sorted(hosts))
+        self.assertEqual(terminal_hosts(end_position(p, hosts, [0,0,1]), contacts, "H"),sorted(hosts))
         hosts["2"][1,2] = 30
-        self.assertFalse(terminal_plate(p,hosts,contacts,"H",[0,0,1]))
+        self.assertFalse(terminal_hosts(end_position(p, hosts, [0,0,1]), contacts, "H"))
 
-    def test_backing_requires_host_weld_and_root_on_the_backed_side(self):
+    def test_backing_uses_cut_root_on_the_backed_side(self):
         backing = plate_data(slab(-100,100,-10,10,-2,0))
         hosts = {"a":slab(-110,110,-100,0,0,10),"b":slab(-110,110,0,100,0,10)}
-        contacts = [(h,"top","bottom",{}) for h in hosts]
+        contacts = [(h,"top","bottom",{"areaMm2":2000}) for h in hosts]
         welded = {frozenset(hosts):[12]}
-        self.assertFalse(backing_seam(backing,contacts,hosts,welded))
-        self.assertIsNotNone(internal_splice(backing,contacts,hosts,{"a":[1],"b":[2]}))
+        def observed(welds):
+            hit = adjacent_cut_root(backing, contacts, hosts)
+            return backed_joint("strip", {"adjacentCutRoot":hit}, welds)
+        self.assertFalse(observed(welded))
+        self.assertIsNotNone(lap_joint({"coplanarLandPairs":coplanar_land_pairs(backing,contacts,hosts)}, {"a":[1],"b":[2]}))
+        hosts["a"]["geometryFeatures"] = dict(thicknessCuts=dict(faces=[dict(faceId="bevel")]))
         hosts["a"]["finalFaces"].append(dict(id="bevel",normal=[0,.707,.707],loops=[
             dict(vertices=[[-110,0,0],[110,0,0],[110,-10,10],[-110,-10,10]])]))
-        self.assertFalse(backing_seam(backing,contacts,hosts,{}))
-        self.assertEqual(backing_seam(backing,contacts,hosts,welded)["weldIds"],[12])
+        self.assertEqual(observed({})["weldIds"],[])
+        self.assertEqual(observed(welded)["weldIds"],[12])
 
-    def test_one_sided_welded_backing_does_not_require_a_bevel_or_second_host(self):
+    def test_single_host_edge_has_no_localized_opposing_root(self):
         backing = plate_data(slab(-100,100,-10,10,-2,0))
         host = slab(-110,110,0,100,0,10)
         contacts = [("host","top","bottom",{})]
-        welds = {frozenset(("strip","host")): [31]}
-        proof = welded_edge_backing("strip",backing,contacts,{"host":host},welds)
-        self.assertEqual(proof["hosts"],["host"])
-        self.assertEqual(proof["weldIds"],[31])
-        self.assertGreaterEqual(proof["rootLengthMm"],200)
-        self.assertIsNone(welded_edge_backing("strip",backing,contacts,{"host":host},{}))
-
-    def test_welded_strip_on_host_interior_is_not_root_backing(self):
-        backing = plate_data(slab(-100,100,20,40,-2,0))
-        host = slab(-110,110,0,100,0,10)
-        contacts = [("host","top","bottom",{})]
-        welds = {frozenset(("strip","host")): [31]}
-        self.assertIsNone(welded_edge_backing("strip",backing,contacts,{"host":host},welds))
+        bounds = {"host":(solid_points(host).min(0),solid_points(host).max(0))}
+        bounds["strip"] = backing["points"].min(0), backing["points"].max(0)
+        hit = opposing_cut_root("strip", backing, contacts, {"host":host}, bounds)
+        for welds in ({},{frozenset(("strip","host")):[31]}):
+            self.assertIsNone(backed_joint("strip", {"opposingCutRoot":hit}, welds))
 
     def test_keyhole_lug_needs_two_fixed_feet_and_clear_opening(self):
         template = json.loads((Path(__file__).resolve().parents[1]/"cases/t3-lifting-lug.json").read_bytes())
@@ -165,7 +229,7 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertIsNotNone(lifting_match(plate,row,contacts,template,[]))
         self.assertIsNone(lifting_match(plate,row,contacts[:1],template,[]))
         self.assertIsNone(lifting_match(plate,row,contacts,template,[(np.array([40,-2,30]),np.array([50,2,50]))]))
-        self.assertIsNone(lifting_match(plate,dict(roots=[]),contacts,template,[]))
+        self.assertIsNotNone(lifting_match(plate,dict(roots=[]),contacts,template,[]))
 
     def test_partition_rib_and_diaphragm_in_same_box(self):
         walls = dict(left=box(-11,-10,-10,10),right=box(10,-10,11,10),
@@ -201,20 +265,41 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertNotIn("横向内隔板",findings.get("horizontal",{}))
         findings = section_findings(isolated,dict(primary=inset_scan,local=[]),inset_parts,
                                     weld_hosts={"horizontal":{"top"}})
-        self.assertEqual(["top"],findings["horizontal"]["横向内隔板"][0]["weldedWallIds"])
+        self.assertNotIn("横向内隔板",findings.get("horizontal",{}))
 
     def test_backing_of_diaphragm_joint(self):
-        plate = plate_data(slab(-50,50,39,51,0,2))
-        plates = {"panel":plate_data(slab(-50,50,-50,50,-5,0))}
-        hosts = {"wall":slab(-75,75,52,55,-80,80)}
-        evidence = [("panel","bottom","top",{})]
-        panels = {"panel":{"hosts":["wall"]}}
-        def classify(welds):
-            return diaphragm_joint_backing("strip",plate,evidence,panels,plates,hosts,welds)
-        self.assertEqual("wall",classify({frozenset(("wall","strip")):[19]})["seamWall"])
-        self.assertIsNone(classify({}))
-        plate = plate_data(slab(-50,50,-6,6,0,2))
-        self.assertIsNone(classify({frozenset(("wall","strip")):[19]}))
+        from tools.run_attachment_units import evidence
+        from zijinhua_tekla.geometry_facts.part_relations import build_relations
+        from zijinhua_tekla.geometry_facts.joint_lands import perimeter_wall_lands
+
+        def classify(plate, wall, welds):
+            parts = dict(strip=plate, panel=slab(-50,50,-50,50,-5,0), wall=wall)
+            for pid, part in parts.items():
+                part.update(id=pid, assemblyId="box")
+                region = part["localGeometry"]["regions"][0]
+                region["broadFaceIds"] = ["top","bottom"]
+                from zijinhua_tekla.geometry_facts.material_boundary import panel_boundaries
+                region["broadSurfaces"] = panel_boundaries(region,{f["id"]:f for f in part["finalFaces"]})
+            graph = build_relations(parts,set(parts),[])
+            contacts,roots,_,_ = evidence(parts,{"wall"},graph["relations"],{},dict.fromkeys(parts,"box"))
+            neighbours = [("panel",h["faces"][1],h["faces"][0],h) for h in contacts.get(("panel","strip"),[])]
+            lands = perimeter_wall_lands(plate, neighbours, parts, roots)
+            return diaphragm_joint_backing("strip",lands,{"panel":{"hosts":["wall"]}},welds)
+
+        y_wall = slab(-75,75,52,55,-80,80)
+        for welds in ({},{frozenset(("wall","strip")):[19]},{frozenset(("other","panel")):[19]}):
+            for p,wall in ((slab(-50,50,39,51,0,2),y_wall),
+                           (slab(-10,10,40,60,0,2),y_wall),
+                           (slab(40,60,-10,10,0,2),slab(52,55,-75,75,-80,80))):
+                proof = classify(p,wall,welds)
+                self.assertEqual(proof["seamWall"], "wall")
+                self.assertGreater(proof["perimeterLands"][0]["rootLengthMm"],0)
+        distant_wall = slab(-75,75,65,70,-80,80)
+        bridge = classify(slab(-20,20,38,65,0,2), distant_wall, {})
+        self.assertEqual(bridge["perimeterLands"][0]["openingGapMm"], [15,15])
+        self.assertIsNone(classify(slab(-20,20,38,56,0,2), distant_wall, {}))
+        self.assertIsNone(classify(slab(-40,40,-40,40,0,2),y_wall,{}))
+        self.assertIsNone(diaphragm_joint_backing("strip",[],{"panel":{"hosts":["wall"]}},{}))
 
     def test_longitudinal_tee_requires_wall_stem_and_cap_over_observed_intervals(self):
         walls = dict(left=box(-100,-100,-90,100),right=box(90,-100,100,100),
@@ -225,7 +310,7 @@ class StagedPartRoleTests(unittest.TestCase):
             x,y,X,Y = cut.bounds
             plate = slab(x,X,y,Y,-50,50)
             plate["largestFace"] = "front" if pid=="stem" else "left"
-            parts[pid] = plate_data(plate)
+            parts[pid] = plate_data(supply_plate_facts(plate))
         frames,roles = [],[]
         for s in (-50,-30,0,10,45):
             frames.append(dict(stationMm=s,sections={k:mapping(v) for k,v in (walls|cuts).items()}))

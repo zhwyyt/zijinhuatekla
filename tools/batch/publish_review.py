@@ -3,22 +3,20 @@ from collections import Counter
 from pathlib import Path
 import re
 
-from run_batch import digest, read, write
-from zijinhua_tekla.classifiers.review_features import connection_context, part_features
+from zijinhua_tekla.frozen_io import digest, read, write
+from zijinhua_tekla.classifiers.review_features import verify_feature_batch, part_features
 from zijinhua_tekla.reports import main_material_review
 
 
 def collect_features(root, geometry_file, output):
     geometry = read(geometry_file)
     parts = {part["id"]: part for part in geometry["parts"]}
-    missing = empty_solids(root)
-    axes, studs = connection_context(root / "batch", geometry, parts | missing)
+    missing = unavailable_parts(geometry)
+    verify_feature_batch(root / "batch", geometry, parts | missing)
     results, issues = {}, []
     for index, (identity, part) in enumerate(parts.items(), 1):
         try:
-            result = part_features(part, axes, studs)
-            if part["family"] == "弯折箱型材":
-                result["form"] = "型材（弯折箱型材 " + part["native"]["profile"] + "）"
+            result = part_features(part)
         except Exception as error:
             reason = type(error).__name__ + " " + str(error)
             issues.append(dict(id=identity, part=part["part"], assembly=part["assembly"], reason=reason))
@@ -29,15 +27,17 @@ def collect_features(root, geometry_file, output):
             print("Part features", index, flush=True)
     for pid,p in missing.items():
         results[pid] = dict(shape="待复核",holes="待复核",form="型材（原生规格 "+p["profile"]+"）",bevel="待复核",
-                            bevelReason="本批最终实体无面，无法核对加工边界",bevelFaceIndices=[])
-        issues.append(dict(id=pid,part=p["partPosition"],reason=results[pid]["bevelReason"]))
+                            bevelReason=p["reason"],bevelFaceIndices=[])
+        issues.append(dict(id=pid,part=p["part"],reason=results[pid]["bevelReason"]))
     write(output, dict(geometrySha256=digest(geometry_file), features=results))
     write(root / "feature-issues.json", issues)
     print("Features", len(results), "issues", len(issues), flush=True)
 
 
-def empty_solids(root):
-    return {p["partId"]:p for p in read(root/"native.json")["parts"] if p["finalFaceCount"]==0}
+def unavailable_parts(geometry):
+    if "unavailableParts" not in geometry:
+        raise ValueError("缺少不可测实例清单，请重跑单件几何")
+    return {p["id"]:p for p in geometry["unavailableParts"]}
 
 
 def publish(root, geometry_file, cache):
@@ -45,9 +45,8 @@ def publish(root, geometry_file, cache):
     if source["geometrySha256"] != digest(geometry_file):
         raise ValueError("零件特征与几何批次不一致")
     features = source["features"]
-    main_material_review.part_features = lambda part, *_: features[part["id"]]
     page = root / "构件主材与零件特征复核.html"
-    count = main_material_review.export_main_material_review(root / "ledgers", geometry_file, page, root / "batch")
+    count = main_material_review.export_main_material_review(root / "ledgers", geometry_file, page, root / "batch", features=features)
     payload = re.search(r'<script type="application/json" id="source">(.*?)</script>',
                         page.read_text(encoding="utf-8"), re.S)
     import json

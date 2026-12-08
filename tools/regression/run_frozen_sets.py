@@ -1,79 +1,67 @@
-"""Rerun the frozen main-material regression sets and compare per instance.
-
-Usage: python -X utf8 tools/regression/run_frozen_sets.py <output-dir>
-
-Inputs are pinned by the digests recorded in the frozen ledgers:
-- 99 parts, 11-23 batch: T3-3GL-241 (H), two T3-2YPGL-5 (BOX)
-- 37 main parts, 11-18 batch: T3-5GKZ-10, T3-5GKZ-2 (BOX), T3-6GL-199 (H)
-"""
+"""Replay accepted main-material ledgers from frozen snapshots through the T3 relation stage."""
+import argparse
 import json
-import os
-import subprocess
-import sys
-from collections import Counter
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
-O23 = ROOT / "outputs/selected-review-20261123"
-SETS = [
-    dict(
-        name="99",
-        geometry=O23 / "geometry/实例分组.json",
-        directions=O23 / "directions/方向候选与实际跨度.json",
-        candidates=O23 / "candidates.json",
-        sections=O23 / "sections",
-        reference=O23 / "body-membership/ledgers",
-        systems={"T3-3GL-241": "H", "T3-2YPGL-5 [63763426]": "BOX", "T3-2YPGL-5 [63788682]": "BOX"},
-    ),
-    dict(
-        name="37",
-        geometry=ROOT / "outputs/instance-geometry-20261118/实例几何证据.json",
-        directions=ROOT / "outputs/instance-directions-20261118/方向候选与实际跨度.json",
-        candidates=ROOT / "outputs/spatial-axis-20261118/候选证据.json",
-        sections=ROOT / "outputs/candidate-sections-20261118",
-        reference=O23 / "body-membership/regression",
-        accepted=ROOT / "outputs/main-material-20261118",
-        systems={"T3-5GKZ-10": "BOX", "T3-5GKZ-2": "BOX", "T3-6GL-199": "H"},
-    ),
-]
+sys.path[:0] = [str(ROOT/"tools"), str(ROOT/"src")]
+from audit_instance_geometry import generate
+from run_candidate_sections import run as sections
+from run_section_main_material import run as material
+from run_spatial_axis_trial import run as axes
+from zijinhua_tekla.frozen_io import digest, read
+from zijinhua_tekla.classifiers.instance_directions import instance_directions
+from zijinhua_tekla.classifiers.local_direction_groups import group_instance_candidates
+from zijinhua_tekla.geometry_facts.part_relations import export_relations
 
 
-def roles(path):
-    data = json.loads(Path(path).read_text(encoding="utf8"))
-    return {str(p["partId"]): (p.get("state"), p.get("role")) for p in data.get("parts", [])}
+def write(path, data):
+    path.write_text(json.dumps(data,ensure_ascii=False,allow_nan=False),encoding="utf8")
 
 
-def compare(label, new, ref):
-    diff = sorted(k for k in set(new) | set(ref) if new.get(k) != ref.get(k))
-    print(f"    vs {label}: parts {len(new)}/{len(ref)} | diff {len(diff)}")
-    for k in diff[:20]:
-        print(f"      {k}: {label}={ref.get(k)!r} new={new.get(k)!r}")
-    return bool(diff)
+def replay(batch, native, reference, out, other_reference=None):
+    generate(batch,native,out)
+    geometry = out/"实例几何证据.json"
+    relations = out/"relations.json"
+    export_relations(batch,geometry,relations)
+    facts = read(geometry)
+    rows = list(map(instance_directions,facts["parts"]))
+    directions,groups,candidates = (out/f for f in ("directions.json","groups.json","axes.json"))
+    write(directions,dict(batchId=facts["batchId"],sourceSha256=digest(geometry),parts=rows))
+    groups_by_assembly = []
+    for name in sorted({p["assembly"] for p in rows}):
+        parts = [p for p in facts["parts"] if p["assembly"]==name]
+        groups_by_assembly.append(group_instance_candidates(parts,[r for r in rows if r["assembly"]==name]))
+    write(groups,dict(batchId=facts["batchId"],directionReportSha256=digest(directions),assemblies=groups_by_assembly))
+    axes(SimpleNamespace(batch=batch,geometry=geometry,interface=relations,directions=directions,groups=groups,output=candidates))
+    sections(batch,candidates,geometry,out/"sections")
+    def labels(data):
+        return {p["partId"]:(p["state"],p["role"]) for p in data["parts"]}
+    differences = []
+    for assembly in groups_by_assembly:
+        f = assembly["assembly"]+".json"
+        material(SimpleNamespace(geometry=geometry,directions=directions,candidates=candidates,
+                                 section=out/"sections"/f,output=out/"ledgers",system="BODY"))
+        actual = labels(read(out/"ledgers"/f))
+        for directory in [reference] + ([other_reference] if other_reference else []):
+            expected = labels(read(directory/f))
+            changes = [dict(id=p,expected=expected.get(p),actual=actual.get(p),reference=str(directory))
+                       for p in sorted(expected.keys()|actual.keys()) if expected.get(p)!=actual.get(p)]
+            print(f,len(expected),"instances,",len(changes),"differences",flush=True)
+            differences.extend(changes)
+    write(out/"main-material-comparison.json",differences)
+    return differences
 
 
-def main(out):
-    out = Path(out)
-    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
-    failed = False
-    for s in SETS:
-        target = out / s["name"]
-        for name, system in s["systems"].items():
-            cmd = [sys.executable, "-X", "utf8", str(ROOT / "tools/run_section_main_material.py"),
-                   str(s["geometry"]), str(s["directions"]), str(s["candidates"]),
-                   str(s["sections"] / f"{name}.json"), str(target), "--system", system]
-            r = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf8")
-            if r.returncode:
-                failed = True
-                print(f"[{s['name']}] {name}: rc={r.returncode}\n{r.stderr[-2000:]}")
-                continue
-            new = roles(target / f"{name}.json")
-            print(f"[{s['name']}] {name} {system}: {dict(Counter(new.values()))}")
-            failed |= compare("frozen", new, roles(s["reference"] / f"{name}.json"))
-            if "accepted" in s:
-                failed |= compare("accepted-1118", new, roles(s["accepted"] / f"{name}.json"))
-    print("RESULT", "FAIL" if failed else "PASS")
-    return 1 if failed else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+if __name__=="__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("out",type=Path)
+    parser.add_argument("--batch-511", type=Path, default=ROOT/"outputs/recognition-validation-20261114/t3-03")
+    args = parser.parse_args()
+    sample = ROOT/"outputs/selected-review-20261123"
+    diffs = replay(sample/"batch",sample/"native.json",sample/"body-membership/ledgers",args.out/"99")
+    diffs += replay(args.batch_511,ROOT/"outputs/final-arc-audit-20261118/t3-03-cut-scope.json",
+                    ROOT/"outputs/main-material-20261118",args.out/"511",sample/"body-membership/regression")
+    sys.exit(int(bool(diffs)))

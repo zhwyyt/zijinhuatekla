@@ -1,68 +1,15 @@
 """Finite face contact and relative section position for assembly attachments."""
 from collections import defaultdict
+from itertools import combinations
 
 import numpy as np
-from shapely.geometry import Polygon, shape
-from shapely.ops import unary_union
+from shapely.geometry import Polygon
+from ..geometry_facts.sections import positions
 
-from .native_section_trial import basis
 from .. import tolerances as tol
+from .native_section_trial import basis
+from ..geometry_facts.contacts import face_cache, finite_contacts, edge_bearings
 from ..spatial_features import _collect_appendage_clusters
-
-
-def face_cache(row):
-    faces=[]
-    for f in row["finalFaces"]:
-        rings=[np.asarray(r["vertices"]) for r in f["loops"]]
-        pts=np.concatenate(rings)
-        faces.append((f["id"],np.asarray(f["normal"]),rings,pts.min(0),pts.max(0)))
-    return faces
-
-
-def finite_contacts(left,right,tol=.1):
-    """Opposed, nearly parallel finite faces. Use actual hole rings in the overlap."""
-    hits=[]
-    for aid,n,ap,al,ah in left:
-        for bid,m,bp,bl,bh in right:
-            if np.any(al>bh+tol) or np.any(bl>ah+tol) or n@m>-tol.PARALLEL_COS:
-                continue
-            origin=ap[0][0]
-            residual=max(np.abs((ring-origin)@n).max() for ring in bp)
-            if residual>tol:
-                continue
-            uv=basis(n)
-            def region(rings):
-                result=Polygon()
-                for ring in rings:
-                    result=result.symmetric_difference(Polygon((ring-origin)@uv))
-                return result
-            overlap=region(ap).intersection(region(bp))
-            if overlap.area>.01:
-                pt=overlap.representative_point()
-                hits.append(dict(faces=[aid,bid],areaMm2=overlap.area,maxPlaneOffsetMm=residual,
-                                 point=(origin+uv@np.array(pt.coords[0])).tolist()))
-    return hits
-
-
-def positions(ledger,sections):
-    samples=defaultdict(list)
-    scans=[sections["primary"],*sections["local"]]
-    for frame in ledger["frames"]:
-        roles=frame["roles"]
-        if not roles:
-            continue
-        i=frame["scan"]
-        # Frame lookup is indexed by the caller for each scan.
-        source=scans[i]["framesByStation"][frame["stationMm"]]
-        outer=unary_union([shape(source["sections"][pid]) for pid in roles]).convex_hull
-        for pid,geometry in source["sections"].items():
-            if pid in roles:
-                continue
-            poly=shape(geometry)
-            outside=poly.difference(outer).area
-            samples[pid].append(dict(scan=i,stationMm=frame["stationMm"],areaMm2=poly.area,
-                                     outsideMm2=outside))
-    return samples
 
 
 def spatial_state(samples):
@@ -116,7 +63,16 @@ def attachment_clusters(members, edges):
     return _collect_appendage_clusters(allowed,graph)
 
 
-def profile_branch(part, axis_origin, body_axis, hosts, roots, state):
+def root_interfaces(pid, roots):
+    for root in roots:
+        side = int(pid > root["host"])
+        for h in root["interfaces"]:
+            yield dict(host=root["host"], faces=[h["faces"][side],h["faces"][1-side]],
+                       overlapMm2=h["areaMm2"], signedOffsetsMm=h["signedOffsetsMm"],
+                       point=h["point"], kind=h["kind"])
+
+
+def profile_branch(part, axis_origin, body_axis, roots, state, end_roots=()):
     """Orient a lateral profile using the actual body interface and finished extents."""
     if state not in ("主体外侧", "跨主体包络") or part["family"] not in ("直型材", "整体 H 型钢"):
         return None
@@ -127,9 +83,17 @@ def profile_branch(part, axis_origin, body_axis, hosts, roots, state):
     if abs(axis @ body_axis) >= np.cos(np.radians(30)):
         return None
     ends = np.array([np.mean(points, axis=0) for points in extremes])
-    witnesses = end_witnesses(face_cache(part), hosts, axis)
-    joint_contacts = [h for r in roots if r["relations"] for h in r["contacts"]]
-    if witnesses:
+    normals = {f["id"]:f["normal"] for f in part["finalFaces"]}
+    witnesses = sorted((h for h in root_interfaces(part["id"],roots)
+                        if h["overlapMm2"]>0 and abs(np.dot(normals[h["faces"][0]],axis))>=.9),
+                       key=lambda h:-h["overlapMm2"])
+    joint_contacts = [h for r in roots for h in r["contacts"]]
+    if len(end_roots)>1:
+        return None
+    joint = end_roots[0] if end_roots else None
+    if joint:
+        anchor = np.asarray(joint["point"])
+    elif witnesses:
         anchor = np.asarray(witnesses[0]["point"])
     elif joint_contacts:
         anchor = np.mean([h["point"] for h in joint_contacts], axis=0)
@@ -144,11 +108,12 @@ def profile_branch(part, axis_origin, body_axis, hosts, roots, state):
     if radii[far] <= radii[near] + .1:
         return None
     outward = axis * np.sign(projections[far] - projections[near])
-    root_state = ("模型连接且有成品贴面" if joint_contacts else
-                  "根部成品面贴合" if any(r["contacts"] for r in roots) else "根部端面投影邻近")
-    return dict(core=part["id"], direction=outward.tolist(), projectedLengthMm=abs(np.diff(projections)[0]),
+    root_state = "根部成品几何接触" if joint_contacts else "根部端面投影邻近"
+    if joint:
+        root_state = "型材整端对向主体"
+    return dict(core=part["id"],rootInterface=joint, direction=outward.tolist(), projectedLengthMm=abs(np.diff(projections)[0]),
                 rootState=root_state, rootEndVertices=extremes[near], outerEndVertices=extremes[far],
-                rootHosts=sorted({r["host"] for r in roots} | {w["host"] for w in witnesses}),
+                rootHosts=[joint["host"]] if joint else sorted({r["host"] for r in roots} | {w["host"] for w in witnesses}),
                 endWitnesses=witnesses, members=[part["id"]], shared=[], contactNeighbors=[])
 
 
@@ -164,8 +129,16 @@ def group_branches(branches, parts, contacts, relations):
             normals = {f["id"]: np.asarray(f["normal"]) for f in parts[core]["finalFaces"]}
             start = np.asarray(branch["rootEndVertices"][0])
             fraction = np.mean([(h["point"]-start) @ branch["direction"] for h in hits]) / branch["projectedLengthMm"]
-            touches[other].append((core, [normals[h["faces"][side]] for h in hits]))
-            if relations.get(pair) or (fraction >= .5 and len(hits) >= 2):
+            face_normals = [normals[h["faces"][side]] for h in hits]
+            touches[other].append((core, face_normals))
+            panels = parts[other].get("localGeometry", {}).get("regions", [])
+            transverse = (parts[other].get("family") in ("直板","轮廓板") and len(panels)==1
+                          and panels[0].get("plateNormal") is not None and panels[0].get("broadFaceIds")
+                          and abs(np.dot(panels[0]["plateNormal"], branch["direction"])) >= tol.PARALLEL_COS)
+            lands = [n for n,h in zip(face_normals,hits)
+                     if h.get("contactState") == "COPLANAR" and h["areaMm2"] > 0 and abs(n @ branch["direction"]) <= tol.PARALLEL_SIN]
+            seated = transverse and any(abs(a @ b) <= tol.PARALLEL_SIN for a,b in combinations(lands,2))
+            if seated or relations.get(pair) or (fraction >= .5 and len(hits) >= 2):
                 branch["members"].append(other)
             else:
                 branch["contactNeighbors"].append(other)

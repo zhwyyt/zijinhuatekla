@@ -358,11 +358,9 @@ def _main_material_form(
 
 
 def _varies(values: Sequence[float]) -> bool:
+    from ..geometry_facts.body_form import section_span_varies
     positive = [value for value in values if value > 0]
-    if len(positive) < 2:
-        return False
-    span = max(positive) - min(positive)
-    return span > max(5.0, 0.02 * max(positive))
+    return section_span_varies(positive)
 
 
 def _axis_shape_and_bend_count(

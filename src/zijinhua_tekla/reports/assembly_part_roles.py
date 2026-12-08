@@ -7,17 +7,19 @@ from pathlib import Path
 
 import numpy as np
 
+from zijinhua_tekla.frozen_io import read
+from ..geometry_facts.part_relations import SCHEMA
+from ..geometry_facts.material_boundary import verify_probe_vertices
+from ..interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint
+from ..interpretation.terminal_plate import terminal_hosts
 from ..classifiers.plate_joint_roles import (
-    backing_seam, diaphragm_joint_backing, internal_splice, lifting_match, local_contacts, plate_data, solid_points, terminal_plate,
-    transverse_h_rib, open_root_backing, welded_edge_backing,
+    lifting_match, local_contacts, plate_data, solid_points,
+    transverse_h_rib, opposite_edge_connection,
 )
 from ..classifiers.section_plate_roles import compound_ribs, section_findings, sustained
 from ..classifiers.splice_plates import bolt_stack, splice_joints
-from ..classifiers.profile_corbel_roles import recognize_assembly_corbels
-
-
-def read(path):
-    return json.loads(path.read_bytes())
+from ..classifiers.profile_corbel_roles import assembly_corbel_roles
+from ..interpretation.node_roles import primary_node_role
 
 
 def supplement_joint_geometry(path, manifest, geometry):
@@ -25,7 +27,6 @@ def supplement_joint_geometry(path, manifest, geometry):
     if (probe.get("schema") != "curvedGeometryProbe.v1" or not probe.get("connection")
             or probe["model"] != manifest["model"]):
         raise ValueError("接头补采与冻结模型不符")
-    neighbours = {}
     anchors = set()
     seen = set()
     for p in probe["parts"]:
@@ -35,24 +36,19 @@ def supplement_joint_geometry(path, manifest, geometry):
                 or p["normal"]["status"] != "READ"):
             raise ValueError(f"接头补采实例不符 {i}")
         seen.add(i)
-        faces = [dict(id=f"F{j}",normal=f["normal"],loops=[dict(vertices=l) for l in f["loops"]])
-                 for j,f in enumerate(p["normal"]["faces"])]
-        part = dict(id=i, finalFaces=faces)
         if i in geometry:
             frozen = geometry[i]
-            # Compare the actual global vertices, independent of face enumeration order.
-            vertices = lambda row: np.unique(solid_points(row).round(4),axis=0)
-            if p["guid"].lower()!=frozen["guid"].lower() or not np.array_equal(vertices(part),vertices(frozen)):
+            if (p["guid"].lower() != frozen["guid"].lower()
+                    or not verify_probe_vertices(p["normal"]["faces"], frozen)):
                 raise ValueError(f"接头参照实体与冻结快照不一致 {i}")
             anchors.add(i)
         else:
-            neighbours[i] = part
+            raise ValueError(f"接头补采实例 {i} 缺少同批单件事实，请将邻件纳入几何快照")
     if not anchors:
         raise ValueError("接头补采缺少冻结目标参照")
-    geometry.update(neighbours)
 
 
-def r1_splices(batch, manifest, connections, geometry, axes, main_ids):
+def r1_splices(context, connections, geometry, axes, main_ids):
     stacks = {}
     neighbours = set()
     for b in connections["boltGroups"]:
@@ -62,70 +58,75 @@ def r1_splices(batch, manifest, connections, geometry, axes, main_ids):
             neighbours.update(stack[0])
     plates = {i:solid_points(geometry[i]) for i in neighbours & geometry.keys()
               if geometry[i]["family"] in ("直板", "轮廓板")}
-    hashes = {f["path"]:f["sha256"] for f in manifest["files"]}
-    bounds = {}
-    for ref in manifest["parts"]:
-        pid = str(ref["id"])
-        if ref["scopeRole"] != "CONTEXT":
+    for part in context:
+        pid = part["id"]
+        if pid not in neighbours or not part["localGeometry"]["materialVertices"]:
             continue
-        data = (batch/ref["path"]).read_bytes()
-        if sha256(data).hexdigest() != hashes[ref["path"]]:
-            raise ValueError(f"外部实例快照不符 {pid}")
-        p = json.loads(data)["evidence"]["value"]
-        solid = p["finalSolid"].get("value") or {}
-        box = solid.get("bounds",{}).get("value")
-        if box:
-            bounds[pid] = (np.array(box["min"]),np.array(box["max"]))
-        if pid not in neighbours:
-            continue
-        if (p["profile"].get("value") or "").startswith("PL") and solid.get("faces",{}).get("value"):
-            plates[pid] = np.concatenate([l["vertices"]["value"] for f in solid["faces"]["value"]
-                                          for l in f["loops"]["value"]])
-        for b in p["boltGroups"].get("value") or []:
+        plates[pid] = solid_points(part)
+        for b in part["boltGroupRecords"]:
             if b["id"] not in stacks:
                 stack = bolt_stack(b)
                 if stack:
                     stacks[b["id"]] = stack
-    return splice_joints(stacks, plates, axes, main_ids), bounds
+    return splice_joints(stacks, plates, axes, main_ids)
 
 
-def _joint_candidates(pid, plate, part, row, body, body_points, sections, findings, system,
-                      geometry, welds, template, bounds, local_links, adjacent, standalone=False):
-    axis = np.asarray(sections["primary"]["direction"])
+def _joint_candidates(pid, plate, part, row, body, sections, findings, system,
+                      geometry, welds, template, bounds, local_links, adjacent, standalone=False, node_context=None):
     contacts = local_contacts(pid,row)
     roots = sorted({h for h,_,_,_ in contacts})
-    external = [e["other"] for e in row["externalRelations"] if e["relations"]]
+    external = [e["other"] for e in row["externalRelations"] if any(
+        h.get("areaMm2",0) > 0 for h in e.get("contacts",[]))]
     near = set(roots)
-    # Explicit welds at remote positions cannot alone establish a host.
-    lo, hi = bounds[pid]
-    for r in row["roots"]:
-        a,b = bounds[r["host"]]
-        if r["relations"] and np.all(lo <= b+.1) and np.all(hi >= a-.1):
-            near.add(r["host"])
     matches = {}
-    end = terminal_plate(plate,body_points,contacts,system,axis)
+    position = row.get("bodyEndPosition", {})
+    end = terminal_hosts(position, contacts, system)
     if end:
-        matches["端板"] = dict(hosts=end)
-    all_contacts = contacts + adjacent
-    backing = findings.get("diaphragmBacking") or backing_seam(plate, all_contacts, geometry, welds)
-    if not backing:
-        backing = welded_edge_backing(pid, plate, all_contacts, geometry, welds)
-    if not backing:
-        backing = open_root_backing(pid, plate, all_contacts, geometry, bounds, welds)
+        matches["端板"] = dict(hosts=end, bodyEndPosition=position)
+    lands = row.get("jointLands", {})
+    backing = findings.get("diaphragmBacking") or backed_joint(pid, lands, welds)
+    overhangs = [w for w in row.get("hostOuterEdgeRuns", []) if w["host"] in body]
+    single_roots = [w for w in row.get("singleHostCutRoots", []) if w["host"] in body]
+    if not backing and single_roots:
+        root = single_roots[0]
+        backing = dict(root, hosts=[root["host"]], singleHostCutRoots=single_roots,
+                       jointSource="单侧预装，贴背并沿母材切口根部伸出",
+                       weldIds=welds.get(frozenset((pid,root["host"])), []))
     if backing:
         matches["焊接垫板"] = backing
     if not external and not local_links and not part["boltGroups"]:
         lug = lifting_match(plate,row,contacts,template,(box for i,box in bounds.items() if i!=pid))
         if lug:
             matches["吊耳"] = lug
-    if external and (near or standalone):
+    broad = set(part["localGeometry"]["regions"][0]["broadFaceIds"])
+    # A strip lying flat on its host can also touch the neighbouring assembly at the seam.
+    local_edge = any(fid not in broad and hit.get("areaMm2",0) > 0 for _,fid,_,hit in contacts)
+    external_bolts = {e["other"]:[b["id"] for b in e.get("boltWitnesses",[]) if b.get("points")]
+                      for e in row["externalRelations"]}
+    external_bolts = {host:ids for host,ids in external_bolts.items() if ids}
+    edge_joint = opposite_edge_connection(pid, part["localGeometry"]["regions"][0], row)
+    if edge_joint:
+        edge_joint["hosts"] = sorted(near.union(edge_joint["hosts"]))
+        edge_joint["counterparts"] = sorted(set(external).union(edge_joint["counterparts"]))
+        matches["连接板"] = edge_joint
+    elif external_bolts and (near or standalone):
+        matches["连接板"] = dict(hosts=sorted(near), counterparts=sorted(external_bolts),
+                               boltGroupsByCounterpart=external_bolts)
+    elif external and local_edge and "opposedEdgeFaceIds" not in part["localGeometry"]["regions"][0]:
+        return "待核", dict(hosts=sorted(near), counterparts=external, reason="缺少本板段相向板边事实，需重建单件几何")
+    elif external and local_edge:
         matches["连接板"] = dict(hosts=sorted(near), counterparts=external)
     elif not backing:
         joints = dict(local_links)
         joints.update({r["host"]:r["relations"] for r in row["roots"] if r["relations"]})
-        splice = internal_splice(plate, all_contacts, geometry, joints)
+        splice = lap_joint(lands, joints)
         if splice:
             matches["连接板"] = splice
+    prepared = row.get("backedCutLands", [])
+    if prepared and not backing:
+        hosts = sorted({land["host"] for land in prepared})
+        matches["焊接垫板"] = dict(hosts=hosts, backedCutLands=prepared,
+                                 jointSource="板背沿母材承接面与钝边托住斜切根部")
     if findings.get("横向内隔板"):
         matches["横向内隔板"] = findings["横向内隔板"][0]
     div = sustained(findings.get("纵向分腔板",[]))
@@ -139,9 +140,17 @@ def _joint_candidates(pid, plate, part, row, body, body_points, sections, findin
     if "teeRib" in findings and not div:
         matches["加劲板"] = findings["teeRib"]
     if system == "H":
-        support = transverse_h_rib(part, plate, axis, row["roots"], contacts, body, geometry)
+        support = transverse_h_rib(row.get("panelSupports", {}), body)
         if support:
             matches["加劲板"] = support
+            if external_bolts:
+                joint = matches.setdefault("连接板",dict(hosts=support["hosts"]))
+                joint.update(counterparts=sorted(set(joint.get("counterparts",[])) | external_bolts.keys()),
+                             boltGroupsByCounterpart=external_bolts)
+    if node_context and len(matches) == 2:
+        resolved = primary_node_role(pid, matches, row, node_context, adjacent, broad, local_links)
+        if resolved:
+            return resolved
     if "端板" in matches and "连接板" in matches:
         matches["端板"]["对外连接"] = matches.pop("连接板")
     if "连接板" in matches and "加劲板" in matches:
@@ -151,9 +160,13 @@ def _joint_candidates(pid, plate, part, row, body, body_points, sections, findin
         return role,evidence
     if matches:
         return "待核",dict(competing=matches,reason="多种有据作用，主次待核")
+    if overhangs:
+        return "待核",dict(hosts=sorted({w["host"] for w in overhangs}), candidate="焊接垫板或贴板",
+                         hostOuterEdgeRuns=overhangs, reason="单侧板面贴合并伸出母材外边，待焊位置和背衬用途尚未定位")
     if near and part["boltGroups"]:
         return "待核",dict(candidate="连接板",hosts=sorted(near),reason="缺少可追溯的对侧接口")
-    if any(abs(np.dot(plate["faces"][fid]["normal"],plate["normal"])) > .9999 for _,fid,_,_ in contacts):
+    if any(hit.get("areaMm2", 0) > 0 and fid in part["localGeometry"]["regions"][0]["broadFaceIds"]
+           for _,fid,_,hit in contacts):
         return "待核",dict(hosts=roots,reason="板面贴于宿主，接缝背衬或其他搭接作用缺少定位证据")
     return "待核",dict(hosts=sorted(near),reason="已有位置或局部关系不足以区分用途")
 
@@ -168,31 +181,58 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
     connections = json.loads(raw)
     geom = read(geometry_file)
     geometry = {p["id"]:p for p in geom["parts"]}
+    unavailable = {p["id"]:p for p in geom.get("unavailableParts",[])}
     target = {str(p["id"]) for p in manifest["parts"] if p["scopeRole"]=="TARGET"}
-    if geom["batchId"]!=manifest["batchId"] or set(geometry)!=target or len(geometry)!=len(geom["parts"]):
+    if geom["batchId"]!=manifest["batchId"] or set(geometry)|set(unavailable)!=target or len(geometry)!=len(geom["parts"]):
         raise ValueError("目标实例与几何快照不符")
     hashes = {f["path"]:f["sha256"] for f in manifest["files"]}
-    if any(p["sourceSha256"] != hashes.get(f"parts/{i}.json") for i,p in geometry.items()):
+    if any(p["sourceSha256"] != hashes.get(f"parts/{i}.json") for i,p in (geometry|unavailable).items()):
         raise ValueError("逐件几何的源摘要与批次不一致")
+    geometry_hash = sha256(geometry_file.read_bytes()).hexdigest()
+    manifest_hash = sha256((batch/"manifest.json").read_bytes()).hexdigest()
     configs = read(host_types)
     template = read(lifting_template) if lifting_template else None
     sources, axes, bodies = {}, {}, set()
+    pending = [dict(assembly=p["assembly"],id=i,position=p["part"],role="待核",main=None,evidence=dict(reason=p["reason"])) for i,p in unavailable.items()]
     for name in sorted({p["assembly"] for p in geometry.values()}):
         path = f"{name}.json"
         ledger_raw = (ledgers_dir/path).read_bytes()
-        section_raw = (sections_dir/path).read_bytes()
-        ledger, scans = json.loads(ledger_raw),json.loads(section_raw)
-        att = read(attachments_dir/path)
+        ledger = json.loads(ledger_raw)
+        if ledger["batchId"]!=geom["batchId"] or ledger["assembly"]!=name:
+            raise ValueError("主材清单批次或构件不符")
+        records={p["partId"]:p for p in ledger["parts"]}
         ids = {i for i,p in geometry.items() if p["assembly"]==name}
+        if set(records)!=ids:
+            raise ValueError(f"{name} 主材清单实例不符")
+        unresolved={i for i in ids if not ledger.get("sectionsSha256") or records[i]["state"]=="REVIEW"}
+        for i in sorted(unresolved):
+            entry=records[i]
+            pending.append(dict(assembly=name,id=i,position=geometry[i]["part"],role=entry.get("role") or "待核",
+                                main=True if entry["state"]=="MAIN" else False if entry["state"]=="OUTSIDE_BODY" else None,
+                                evidence=dict(reason="主体截面或成员尚待核实",bodyReason=entry.get("reason"))))
+        if not ledger.get("sectionsSha256"):
+            continue
+        section_raw = (sections_dir/path).read_bytes()
+        scans = json.loads(section_raw)
+        att = read(attachments_dir/path)
+        if (att.get("relationSchema")!=SCHEMA
+                or att.get("geometrySha256")!=geometry_hash
+                or att.get("manifestSha256")!=manifest_hash):
+            raise ValueError("附件关系来自旧批次或缺少几何依据，请重新生成跨件关系及附件清单")
         if (ledger["sectionsSha256"]!=sha256(section_raw).hexdigest()
                 or att["ledgerSha256"]!=sha256(ledger_raw).hexdigest()
                 or any(obj["batchId"]!=geom["batchId"] or obj["assembly"]!=name for obj in (att,ledger))
-                or set(att["bodyIds"]) | set(att["parts"]) != ids):
+                or set(att["bodyIds"]) | set(att["parts"]) != ids-unresolved):
             raise ValueError(f"{name} 阶段输入不一致")
         bodies.update(att["bodyIds"])
         axes.update({i:np.array(scans["primary"]["direction"]) for i in ids})
         sources[name] = ledger, scans, att
-    joints,context_bounds = r1_splices(batch,manifest,connections,geometry,axes,bodies)
+    context = geom["contextParts"]
+    for p in [*geom["parts"], *context]:
+        if "materialVertices" not in p.get("localGeometry", {}) or "boundsGlobalMm" not in p["localGeometry"]:
+            raise ValueError(f"{p['id']} 缺少单件材料范围，需重建单件几何")
+    joints = r1_splices(context,connections,geometry,axes,bodies)
+    geometry.update({p["id"]:p for p in context if p["localGeometry"]["materialVertices"]})
     if joint_context:
         supplement_joint_geometry(joint_context, manifest, geometry)
     assignments = defaultdict(list)
@@ -203,24 +243,27 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                     assignments[i].append((role,joint))
     welds = defaultdict(list)
     for w in connections["welds"]:
-        pair = frozenset(str(w[k]["value"]["id"]) for k in ("mainObject","secondaryObject"))
+        pair = frozenset(str((w[k].get("value") or {}).get("id")) for k in ("mainObject","secondaryObject"))
         welds[pair].append(w["identity"]["id"])
-    bounds = context_bounds.copy()
-    for i,p in geometry.items():
-        pts = solid_points(p)
-        bounds[i] = pts.min(0),pts.max(0)
-    rows = []
+    bounds = {pid: np.asarray(p["localGeometry"]["boundsGlobalMm"]) for pid,p in geometry.items()}
+    rows = pending
     units, branch_review = [], []
     for name,(ledger,scans,att) in sources.items():
         parts = {i:geometry[i] for i in [*att["bodyIds"],*att["parts"]]}
         body = {v["partId"]:v["role"] for v in ledger["parts"] if v["state"]=="MAIN"}
-        body_points = {i:solid_points(parts[i]) for i in body}
-        plates = {i:plate_data(parts[i]) for i in att["parts"] if parts[i]["family"] in ("轮廓板","直板")}
-        weld_hosts = {i:{r["host"] for r in row["roots"] if any(w["kind"]=="模型焊缝" for w in r["relations"])}
+        for pid, row in att["parts"].items():
+            if parts[pid]["family"] in ("直板", "轮廓板") and (
+                    "jointLands" not in row or "backedCutLands" not in row or "bodyEndPosition" not in row
+                     or (ledger["system"] == "BOX" and "perimeterWallLands" not in row) or (ledger["system"] == "H" and "panelSupports" not in row)):
+                raise ValueError(f"{pid} 缺少板缝、切口钝边背衬、隔板周边、主体端面位置或板段支承事实，需重建附件关系")
+        plates = {i:p for i in att["parts"] if parts[i]["family"] in ("轮廓板","直板")
+                  if (p := plate_data(parts[i])) is not None}
+        weld_hosts = {i:{r["host"] for r in row["roots"] if frozenset((i,r["host"])) in welds}
                       for i,row in att["parts"].items()}
         contact_hosts = {i:{r["host"] for r in row["roots"] if r["contacts"]} for i,row in att["parts"].items()}
         facts = section_findings(ledger,scans,plates,weld_hosts,contact_hosts)
-        diaphragms = {p:f['横向内隔板'][0] for p,f in facts.items() if f.get('横向内隔板')}
+        diaphragms = {p: dict(f['横向内隔板'][0], broadFaceIds=parts[p]["localGeometry"]["regions"][0]["broadFaceIds"])
+                      for p,f in facts.items() if f.get('横向内隔板')}
         for entry in ledger["parts"]:
             if entry.get("nestedEvidence"):
                 facts[entry["partId"]].pop("纵向加劲",None)
@@ -228,7 +271,7 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
             facts[pid]["compoundRib"] = proof
         kinds = {v for pat,v in configs.items() if fnmatchcase(name,pat)}
         host_type = kinds.pop() if len(kinds)==1 else None
-        corbels = recognize_assembly_corbels(att,parts,host_type,scans["primary"]["direction"],assignments)
+        corbels = assembly_corbel_roles(att,parts,host_type,scans["primary"]["direction"],assignments)
         units.extend(corbels["units"])
         branch_review.extend(dict(assembly=name,**r) for r in corbels["review"])
         corbel_members = corbels["materialInstances"]
@@ -244,12 +287,34 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                 fa,fb = hit["faces"]
                 adjacent[a].append((b,fa,fb,hit))
                 adjacent[b].append((a,fb,fa,hit))
+        bridges=defaultdict(list)
+        for entry in ledger["parts"]:
+            if entry["state"]=="MAIN":
+                for segment in entry.get("profileEvidence",[]):
+                    bridge=segment.get("intermediateLand")
+                    if bridge and bridge["partId"] in plates:
+                        bridges[bridge["partId"]].append(dict(profile=entry["partId"],**bridge))
+        perimeter = {}
+        for pid in plates:
+            backing = diaphragm_joint_backing(pid, att["parts"][pid].get("perimeterWallLands", []), diaphragms, welds)
+            if backing:
+                perimeter[pid] = backing
+                facts[pid]["diaphragmBacking"] = backing
         for pid,p in sorted(parts.items()):
             if pid in body:
                 role,proof = body[pid],dict(source="已验收主体清单")
+            elif pid in bridges:
+                role,proof = "过渡板",dict(interfaces=bridges[pid],reason="两侧分别对着整体型材端头和接续的拼板主体")
             elif pid in corbel_members:
                 roles = corbel_members[pid]["unitRoles"]
                 role,proof = next(iter(roles.values())),dict(unitRoles=roles)
+                if "plateGroup" in corbel_members[pid]:
+                    group = corbel_members[pid]["plateGroup"]
+                    proof["plateGroup"] = group
+                    if pid == group["web"]:
+                        proof["对外连接"] = dict(boltGroupsByCounterpart=group["boltGroupsByCounterpart"])
+                if "rootConnection" in corbel_members[pid]:
+                    proof["rootConnection"]=corbel_members[pid]["rootConnection"]
                 if role=="横向加劲板":
                     role = "加劲板"
                     proof["orientation"] = "横向"
@@ -257,21 +322,27 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                     role = "连接板"
                 elif role=="待核附件":
                     role = "待核"
-                    proof["reason"] = "已归入牛腿，单元内的具体用途待核"
+                    proof["reason"] = corbel_members[pid].get("memberReview", "已归入牛腿，单元内的具体用途待核")
             elif pid in assignments:
                 values = {r for r,_ in assignments[pid]}
                 role = values.pop() if len(values)==1 else "待核"
                 proof = dict(joints=[j for _,j in assignments[pid]])
             elif pid in plates:
-                backing = diaphragm_joint_backing(pid,plates[pid],adjacent[pid],diaphragms,plates,geometry,welds)
-                if backing:
-                    facts[pid]["diaphragmBacking"] = backing
-                role,proof = _joint_candidates(pid,plates[pid],p,att["parts"][pid],body,body_points,
+                role,proof = _joint_candidates(pid,plates[pid],p,att["parts"][pid],body,
                     scans,facts[pid],ledger["system"],geometry,welds,template,bounds,links[pid],adjacent[pid],
-                    pid in corbels["standaloneConnections"])
+                    pid in corbels["standaloneConnections"], (diaphragms, perimeter))
             else:
-                role,proof = "待核",dict(reason="该几何形式尚无已确认的用途判据")
-            rows.append(dict(assembly=name,id=pid,position=p["part"],role=role,main=pid in body,evidence=proof))
+                reason = ("缺少完整板段、实测宽面外环或面法向，需重建单件几何"
+                          if p["family"] in ("直板","轮廓板") else "该几何形式尚无已确认的用途判据")
+                role,proof = "待核",dict(reason=reason)
+            entry = dict(assembly=name,id=pid,position=p["part"],role=role,main=pid in body,evidence=proof)
+            cut_lands = att["parts"].get(pid, {}).get("backedCutLands", [])
+            backing_candidate = proof.get("competing", {}).get("焊接垫板") or proof.get("localBacking")
+            if role == "焊接垫板" or cut_lands or backing_candidate:
+                entry["weldBacking"] = dict(
+                    state="整件焊接垫板" if role == "焊接垫板" else "局部背衬见证",
+                    evidence=proof if role == "焊接垫板" else backing_candidate or dict(backedCutLands=cut_lands))
+            rows.append(entry)
     packing = defaultdict(list)
     for r in rows:
         if r["role"]=="对接夹板":
@@ -287,7 +358,7 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
             groups[signature].append(dict(id=row["id"], assembly=row["assembly"]))
         position_audit.append(dict(position=position, count=len(members), mixed=len(groups)>1,
                                    results=[dict(role=r, main=m, orientation=o, instances=ids)
-                                            for (r,m,o),ids in sorted(groups.items())]))
+                                            for (r,m,o),ids in sorted(groups.items(),key=lambda v:(v[0][0],str(v[0][1]),v[0][2]))]))
     result = dict(batchId=geom["batchId"],corbelUnits=units,corbelReview=branch_review,parts=rows,spliceJoints=joints,positionAudit=position_audit,
                   counts=dict(Counter(r["role"] for r in rows)),
                   sitePacking=[dict(position=k,quantity=len(v),instances=v) for k,v in sorted(packing.items())])
@@ -299,6 +370,12 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
     for r in rows:
         e = r["evidence"]
         detail = e.get("orientation") or e.get("reason") or "、".join(k for k in ("对外连接","局部加劲") if k in e)
+        if e.get("rootEndpoints"):
+            detail = f"{e['jointSource']}，母材 {e['host']}，沿边覆盖 {e['rootLengthMm']:.1f} mm"
+        if "rootConnection" in e:
+            j=e["rootConnection"]
+            lo,hi=j["signedOffsetsMm"]
+            detail=f"{j['method']}，端面对着 {j['host']}，间距 {lo:.2f}～{hi:.2f} mm"
         lines.append(f"|{r['assembly']}|{r['position']}|{r['id']}|{r['role']}|{detail}|")
     (out/"零件角色.md").write_text("\n".join(lines)+"\n",encoding="utf8")
     audit_lines = ["# 全批同编号核对", "",

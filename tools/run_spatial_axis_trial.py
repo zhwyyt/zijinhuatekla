@@ -1,90 +1,65 @@
 """Run the finite boundary / spatial joint trial on frozen assembly direction groups."""
 import argparse
-from hashlib import sha256
-from itertools import combinations
 import json
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import Polygon, Point
 
-from zijinhua_tekla.classifiers.spatial_axis_candidates import group_support, opposing_boundaries
-
-
-def read(path):
-    return json.loads(path.read_bytes())
+from zijinhua_tekla.frozen_io import digest, read
+from zijinhua_tekla.geometry_facts.part_relations import load_relations, relation_issues
+from zijinhua_tekla.geometry_facts.sections import end_lands_by_part
+from zijinhua_tekla.geometry_facts.axis_support import group_support, opposing_boundaries
 
 
-def digest(path):
-    return sha256(path.read_bytes()).hexdigest()
-
-
-def weld_links(records, welds):
-    declared={r["identity"]["id"]:[str(r[k]["value"]["id"]) for k in ("mainObject","secondaryObject")] for r in welds}
-    if set(declared)!={w["id"] for w in records}:
-        raise ValueError("Weld inventory mismatch")
+def axis_links(relations):
     links=[]
-    for r in records:
-        pair=list(map(str,r["partIds"]))
-        if pair!=declared[r["id"]]:
-            raise ValueError("Weld participant mismatch")
-        witnesses=[]
-        if r["coordinateWitness"]=="FINITE_FACE_WITNESS":
-            for seg in r["segments"]:
-                for w in seg["supports"]:
-                    if w["kind"]=="CROSSING_SLAB_EVENT" or w["lengthMm"]<=.1:
-                        continue
-                    witnesses.append(dict(points=[w["start"],w["end"]],faces=w["faces"]))
-        links.append(dict(id=r["id"],kind="weld",parts=pair,witnesses=witnesses))
+    for edge in relations:
+        if edge["scope"]!="WITHIN_ASSEMBLY":
+            continue
+        patches = [h for h in edge["contacts"] if h["contactState"] in ("COPLANAR","CLEARANCE")]
+        witnesses=[dict(points=[a,b],faces=h["faces"]) for h in patches
+                   for a,b in zip(h["boundary"],h["boundary"][1:])]
+        if witnesses:
+            lands=[h["faces"] for h in patches if h["areaMm2"] > 0]
+            links.append(dict(id="/".join(edge["parts"]),kind="geometry",parts=edge["parts"],
+                              facePairs=lands,witnesses=witnesses))
     return links
 
 
-def bolt_face_hits(part, point, axis, reach):
-    hits=[]
-    for face in part["finalFaces"]:
-        normal=np.array(face["normal"])
-        cosine=normal@axis
-        if abs(cosine)<1e-8:
-            continue
-        rings=[np.array(loop["vertices"]) for loop in face["loops"]]
-        t=((rings[0][0]-point)@normal)/cosine
-        if abs(t)>reach:
-            continue
-        keep=np.arange(3)!=np.argmax(abs(normal))
-        at=point+t*axis
-        flat=[ring[:,keep] for ring in rings]
-        shell=max(flat,key=lambda p:Polygon(p).area)
-        # A drilled hole can interrupt the face at the bolt centre. The face's
-        # outer footprint locates the declared bolt on that ply.
-        if Polygon(shell).covers(Point(at[keep])):
-            hits.append((abs(t),face["id"],at.tolist()))
-    return sorted(hits)
-
-
-def bolt_relations(groups, geometry):
-    rows=[]
-    for group in groups:
-        if group["properties"]["Bolt"]["value"] is not True:
-            continue
-        parts=[group[key]["value"] for key in ("partToBoltTo","partToBeBolted")]
-        parts.extend(group["otherParts"]["value"])
-        cs=group["coordinateSystem"]["value"]
-        axis=np.cross(cs["axisX"],cs["axisY"])
-        axis=axis/np.linalg.norm(axis)
-        points=np.array(group["positions"]["value"])
-        reach=group["properties"]["CutLength"]["value"]
-        hits={str(p["id"]):[bolt_face_hits(geometry[str(p["id"])],v,axis,reach) for v in points]
-              for p in parts if str(p["id"]) in geometry}
-        for pair in combinations(sorted({str(p["id"]) for p in parts}),2):
-            if any(pid not in hits for pid in pair):
+def verify_path_handoff(assembly, parts):
+    """Every measured path segment must reach a real candidate or carry a reason."""
+    issues = []
+    members = {m["candidateId"]: m for g in assembly["groups"] for m in g["members"]}
+    by_part = {}
+    for member in members.values():
+        by_part.setdefault(member["parentPartId"], []).append(member)
+    for part in assembly["parts"]:
+        pid = part["partId"]
+        expected = parts[pid].get("segments", [])
+        paths = part.get("pathSegments", [])
+        if len(expected) != len(paths):
+            raise ValueError(f"{part['position']} 路径段交付不完整，请重建单件及方向分组")
+        for member in by_part.get(pid, []):
+            for idx in member.get("pathSegmentIndices", []):
+                if not 1 <= idx <= len(paths) or member["candidateId"] not in paths[idx-1]["candidateIds"]:
+                    raise ValueError(f"{pid}/{idx} 候选遗漏了对应的路径段")
+        for i,(path, segment) in enumerate(zip(paths, expected), 1):
+            if (path["segmentIndex"], path["controls"], path["kind"]) != (i, segment["controls"], segment["kind"]):
+                raise ValueError(f"{pid}/{i} 路径与单件几何不符")
+            ids = path["candidateIds"]
+            if any(cid not in members or members[cid]["parentPartId"] != pid
+                   or i not in members[cid].get("pathSegmentIndices", []) for cid in ids):
+                raise ValueError(f"{pid}/{i} 路径引用无效方向候选")
+            if path.get("curvedPathId") == pid:
+                if (segment["kind"] != "三点圆弧" or ids or
+                        not any(g.get("curvedPathId") == pid for g in assembly["groups"])):
+                    raise ValueError(f"{pid}/{i} 圆弧缺少对应实材候选")
                 continue
-            witnesses=[]
-            for a,b in zip(hits[pair[0]],hits[pair[1]]):
-                if a and b and np.linalg.norm(np.subtract(a[0][2],b[0][2]))<=reach:
-                    witnesses.append(dict(points=[a[0][2],b[0][2]],faces=[a[0][1],b[0][1]]))
-            rows.append(dict(id=group["identity"]["id"], parts=list(pair),kind="bolt",
-                             witnesses=witnesses))
-    return rows
+            if not ids:
+                if not path["reason"]:
+                    raise ValueError(f"{pid}/{i} 路径缺少方向及待核原因")
+                issues.append(dict(partId=pid, position=part["position"], **path))
+    return issues
 
 
 def run(args):
@@ -92,22 +67,20 @@ def run(args):
     directions=read(args.directions)
     geometry=read(args.geometry)
     manifest=read(args.batch/"manifest.json")
-    interface=read(args.interface/"summary.json")
-    conn_path=args.batch/"connections.json"
-    if (len({groups["batchId"],directions["batchId"],geometry["batchId"],interface["sourceBatchId"],manifest["batchId"]})!=1
-            or digest(args.directions)!=groups["directionReportSha256"] or digest(args.geometry)!=directions["sourceSha256"]
-            or digest(args.batch/"manifest.json")!=interface["sourceManifestSha256"]
-            or digest(conn_path)!=next(f["sha256"] for f in manifest["files"] if f["path"]=="connections.json")):
+    graph_path = args.interface/"relations.json" if args.interface.is_dir() else args.interface
+    graph=load_relations(graph_path,args.geometry,args.batch)
+    if (len({groups["batchId"],directions["batchId"],geometry["batchId"],manifest["batchId"]})!=1
+            or digest(args.directions)!=groups["directionReportSha256"] or digest(args.geometry)!=directions["sourceSha256"]):
         raise ValueError("Inconsistent inputs")
-    conn=read(conn_path)
-    welds=weld_links(read(args.interface/"welds.json"),conn["welds"])
+    links = axis_links(graph["relations"])
+    lands=end_lands_by_part(graph["relations"])
     regions={reg["regionId"]:reg for r in directions["parts"] for reg in r["regions"]}
     parts={r["id"]:r for r in geometry["parts"]}
-    bolts=bolt_relations(conn["boltGroups"],parts)
+    bolts=graph["boltRelations"]
     assemblies=[]
     for a in groups["assemblies"]:
         ids={p["partId"] for p in a["parts"]}
-        relationships=[w for w in welds if set(w["parts"])<=ids]
+        relationships=[w for w in links if set(w["parts"])<=ids]
         attached=[b for b in bolts if set(b["parts"])<=ids]
         results=[group_support(g,np.array(a["origin"]),parts,regions,relationships+attached) for g in a["groups"]]
         ranked=sorted(results,key=lambda g:-g["components"][0]["prioritySupportMm"])
@@ -120,14 +93,21 @@ def run(args):
                     evidence.extend(opposing_boundaries(parts[member["partId"]],edge,reference))
                 if evidence:
                     member["oppositeBoundaryChecks"]=evidence
+        path_issues = verify_path_handoff(a, parts)
         assemblies.append(dict(assembly=a["assembly"],origin=a["origin"], groups=results,
+                               pathIssues=path_issues, relationIssues=relation_issues(graph, ids),
                                nextSectionDirection=ranked[0]["direction"] if best["prioritySupportMm"]>0 else None,
                                trialGroupOrder=[g["groupId"] for g in ranked],
-                               modelWelds=[dict(id=w["id"],parts=w["parts"],finiteWitnessCount=len(w["witnesses"])) for w in relationships],
+                               endLandCandidates=[land for pid in sorted(ids) for land in lands[pid] if land["parts"][1] in ids],
+                               geometryRelations=relationships, modelWelds=[w for w in graph["weldDeclarations"] if set(w["parts"])<=ids],
                                boltRelations=attached))
+        if "platePairFacts" in graph:
+            assemblies[-1]["platePairFacts"] = [f for f in graph["platePairFacts"] if f["part"] in ids and f["host"] in ids]
         print(a["assembly"],[(g["groupId"],round(g["components"][0]["prioritySupportMm"]),len(g["components"][0]["partIds"])) for g in ranked[:5]])
     args.output.parent.mkdir(parents=True,exist_ok=True)
-    args.output.write_text(json.dumps(dict(batchId=groups["batchId"],assemblies=assemblies),
+    args.output.write_text(json.dumps(dict(batchId=groups["batchId"],geometrySha256=digest(args.geometry),
+                                         relationsSha256=digest(graph_path),groupsSha256=digest(args.groups),
+                                         groupIssues=groups.get("groupIssues", []),assemblies=assemblies),
                                       ensure_ascii=False,allow_nan=False),encoding="utf8")
 
 

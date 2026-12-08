@@ -21,6 +21,10 @@ def write_tables(result, folder):
                         "|组|全局方向 XYZ|候选数|独立零件|区间数|覆盖 mm|总空隙 mm|最大成员夹角|",
                         "|---|---|---:|---:|---:|---:|---:|---:|"])
         for i,g in enumerate(assembly["groups"],1):
+            if "curvedPathId" in g:
+                detail.extend([f"## 组 {i} 沿弧路径", "", f"实例 {g['curvedPathId']}，沿路径实材覆盖 {g['pathSupportMm']:.2f} mm。", ""])
+                summary.append(f"|{i}|沿弧路径|—|1|—|{g['pathSupportMm']:.2f}（沿路径）|—|—|")
+                continue
             vector = ", ".join(f"{n:.4f}" for n in g["direction"])
             summary.append(f"|{i}|{vector}|{g['candidateCount']}|{g['parentCount']}|{len(g['coverageIntervals'])}|"
                            f"{g['coverageMm']:.2f}|{g['totalGapMm']:.2f}|{g['maxPairAngleDeg']:.2f}°|")
@@ -63,6 +67,8 @@ def run(geometry_file, direction_file, output):
         if set(actual) != expected or len(actual) != len(expected):
             raise ValueError("Missing or duplicate candidate")
         for group in assembly["groups"]:
+            if "curvedPathId" in group:
+                continue
             if abs(group["coverageMm"]+group["totalGapMm"]-group["envelopeSpanMm"])>1e-6:
                 raise ValueError("Coverage does not reconcile")
         results.append(assembly)

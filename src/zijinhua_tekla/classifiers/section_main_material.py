@@ -1,5 +1,8 @@
 """Recognise box walls or H plates on a measured section of a known candidate body."""
+from collections import defaultdict
 from itertools import combinations, product
+
+from ..geometry_facts.sections import cross_layout, flat_spine_layout, strip_facts
 
 import numpy as np
 from shapely.geometry import MultiPoint, Point, shape
@@ -102,16 +105,7 @@ def follow_shared_wall_cells(frames, samples, proposals, links, tracked, raw):
 
 
 def strip(pid, geometry):
-    bounds = np.array(geometry.minimum_rotated_rectangle.exterior.coords)[:4]
-    edges = np.roll(bounds,-1,axis=0)-bounds
-    lengths = np.linalg.norm(edges,axis=1)
-    length, width = max(lengths), min(lengths)
-    if width <= 0 or length < 2*width or geometry.area < .9*width*length:
-        return None
-    axis = edges[np.argmax(lengths)]/length
-    center = bounds.mean(axis=0)
-    return dict(pid=pid, geometry=geometry, axis=axis, center=center,
-                length=length, width=width, ends=[center-axis*length/2,center+axis*length/2])
+    return strip_facts(pid, geometry)
 
 
 def match_section(strips, system, links, reference, up, tracked=()):
@@ -174,3 +168,80 @@ def match_section(strips, system, links, reference, up, tracked=()):
     else:
         raise ValueError("Unsupported body system")
     return sorted(options,key=lambda item:-item[0])
+
+
+def flat_spine_roles(polygons, links):
+    layout = flat_spine_layout(polygons, links)
+    if layout is None:
+        return {}
+    spine, ribs = layout
+    return {spine: "主体宽板", **dict.fromkeys(ribs, "主体纵向条板")}
+
+
+def name_plate_segment(members, stations, links):
+    """Name a fixed set using only its own measured stations."""
+    if len(members) == 1:
+        return "单板", dict.fromkeys(members, "主体板")
+    spans = defaultdict(float)
+    witnessed_roles = {}
+    previous = {}
+    start = last = None
+    for station, strips, polygons, up in stations:
+        if start is None:
+            start = station
+        current = {}
+        for kind in ("BOX","H"):
+            for _, roles, _ in match_section(strips,kind,links,None,up):
+                if roles.keys() == members:
+                    current[kind] = roles
+                    break
+        if not current and {s["pid"] for s in strips} == members:
+            layout = cross_layout(strips)
+            if layout:
+                core, caps = layout
+                kind = "带翼缘十字" if caps else "十字形"
+                current[kind] = {**dict.fromkeys(core,"十字芯板"), **dict.fromkeys(caps,"臂端翼缘")}
+        if not current and all(g.geom_type=="Polygon" for g in polygons.values()):
+            roles = flat_spine_roles(polygons,links)
+            if roles and roles.keys() == members:
+                current["一字形（带纵向条板）"] = roles
+        for kind in previous.keys() & current.keys():
+            if kind in ("十字形","带翼缘十字") and current[kind] != previous[kind]:
+                continue
+            # A different assignment of cores and caps is a different witness.
+            witness = (kind,frozenset(current[kind].items()) if kind in ("十字形","带翼缘十字") else None)
+            spans[witness] += station-last
+            witnessed_roles[witness] = current[kind]
+        previous, last = current, station
+    sustained = [witness for witness,span in spans.items() if span > (last-start)/2]
+    if len(sustained) == 1:
+        witness = sustained[0]
+        return witness[0], witnessed_roles[witness]
+    return "拼板（截面类型待定）", dict.fromkeys(members, "主体板")
+
+
+
+def describe_longitudinal_form(segments, facts):
+    """Keep section variation visible even when the body also changes direction."""
+    names = {s["sectionType"] for s in segments}
+    known = {name for name in names if "待定" not in name}
+    measured = facts["scans"]
+    if not facts.get("mainIds"):
+        return unresolved_body_form("主体成员待核")
+    if len(known)>1:
+        variation, reason = "变截面", "沿轴已确认的截面类型发生变化"
+    elif any(row.get("sizeVaries") for row in measured):
+        variation, reason = "变截面", "主材实测截面外包尺寸发生变化"
+    elif (len(measured)==1 and measured[0].get("complete") and known==names
+          and set(measured[0].get("partIds",[]))==set(facts["mainIds"]) and "sizeVaries" in measured[0]):
+        variation, reason = "同截面", "已核对主材站位的类型和外包尺寸一致"
+    else:
+        variation, reason = "未知", "站位覆盖、区段命名或跨方向截面对照不足"
+    count = facts["axis"]["bendCount"]
+    form = "多个折弯" if count and count>1 else "折弯" if count==1 else variation
+    return dict(form=form,sectionVariation=variation,reason=reason,**facts)
+
+
+def unresolved_body_form(reason):
+    return dict(form="未知",sectionVariation="未知",reason=reason,scans=[],mainIds=[],
+                axis=dict(shape="未知",bendCount=None,source=reason))

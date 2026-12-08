@@ -40,7 +40,7 @@ class ProfileBodyTests(unittest.TestCase):
             dict(candidateIds=[str(i)],prioritySupportMm=size) for i,size in [(2,1400),(3,300),(1,250)]])
         axis = dict(origin=[0,0,0],groups=[group])
         for companions in ({}, {"endPlate":{}}):
-            with patch("tools.run_candidate_sections.sample", return_value=scan_at([])) as sample:
+            with patch("zijinhua_tekla.geometry_facts.sections.sample", return_value=scan_at([])) as sample:
                 scans = profile_path_scans({},axis,group,{"p":dict(native=dict(contourPoints=points)),**companions})
             self.assertEqual([s["profileSegment"]["index"] for s in scans], [1,2,3])
             for call, vector in zip(sample.call_args_list,np.diff(points,axis=0)):
@@ -154,6 +154,19 @@ class ProfileBodyTests(unittest.TestCase):
         self.assertEqual(set(recognize(scan,parts,{"p":40},roles,primary=False,established=set(plates))[0]),{"p"})
         alongside = scan_at([(5,{**plates,**after}),(15,{**plates,**after})])
         self.assertFalse(recognize(alongside,parts,{"p":40},roles[:2])[0])
+
+    def test_mixed_body_through_opposite_faces_of_one_transverse_plate(self):
+        section = box(-8,-8,8,8)
+        faces = {"web":box(-1,-7,1,7),"flange":box(-8,7,8,8)}
+        parts = {p:profile(0,20,v) for p,v in faces.items()}
+        parts.update(p=profile(25,60,section), end=profile(20,25,section))
+        scan = scan_at([(5,faces),(15,faces),(22,{"end":section}),(30,{"p":section}),(50,{"p":section})])
+        roles = [dict.fromkeys(faces,"板")]*2 + [{},{},{}]
+        lands = {("end","p"):["25"],("end","web"):["20"],("end","flange"):["20"]}
+        hits,_ = recognize(scan,parts,{"p":35},roles,lands=lands)
+        self.assertEqual(hits["p"]["intermediateLand"]["partId"],"end")
+        lands["end","web"] = ["25"]
+        self.assertFalse(recognize(scan,parts,{"p":35},roles,lands=lands)[0])
 
     def test_two_extensions_at_same_body_end_require_review(self):
         plates = {"web":box(-1,-7,1,7), "flange":box(-8,7,8,8)}

@@ -139,6 +139,7 @@ function paint(canvas, overview) {
   const focus=[...(selected[0]?.box??all)];
   for(const p of selected.slice(1))for(let i=0;i<4;i++)focus[i]=(i<2?Math.min:Math.max)(focus[i],p.box[i]);
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=overview?"#ffffff":"#f6f9fa";ctx.fillRect(0,0,w,h);
+  if(!overview && active.id && !active.vertices?.length){ctx.fillStyle="#334155";ctx.font="16px sans-serif";ctx.fillText("本实例的最终实体无面",16,38);return;}
   const box=overview?all:focus, dx=box[2]-box[0],dy=box[3]-box[1];
   const turn=overview && dy>dx && w>h;
   const scale=Math.min(w/Math.max(1,turn?dy:dx),h/Math.max(1,turn?dx:dy))*(overview?.83:.70*zoom);
@@ -187,6 +188,15 @@ function paint(canvas, overview) {
     }
     return p.faces.map(f=>({f,color:active.id===p.id && active.features?.bevelFaceIndices?.includes(f.index)?[248,66,111]:color}));
   }).sort((a,b)=>a.f.z-b.f.z).forEach(({f,color})=>draw(f,color));
+  if(materialPage && !overview && !active.id){
+    const camera=project(), unit=ratio/scale;
+    for(const point of data.bodyForms?.[active.assembly]?.axis?.turnPointsGlobalMm??[]){
+      const x=dot(point,camera.right), y=-dot(point,camera.up);
+      ctx.beginPath();ctx.arc(x,y,5*unit,0,2*Math.PI);ctx.fillStyle="#c34717";ctx.fill();
+      ctx.lineWidth=2*unit;ctx.strokeStyle="white";ctx.stroke();
+      ctx.font=(13*unit)+"px sans-serif";ctx.fillText("轴线折点",x+8*unit,y-6*unit);
+    }
+  }
   if(overview && Math.min(focus[2]-focus[0],focus[3]-focus[1])*scale<5*ratio){
     ctx.beginPath();ctx.arc((focus[0]+focus[2])/2,(focus[1]+focus[3])/2,5*ratio/scale,0,2*Math.PI);
     ctx.strokeStyle="#c46322";ctx.lineWidth=1.2*ratio/scale;ctx.stroke();
@@ -289,6 +299,12 @@ function initMaterialPage(){
     $("subtitle").textContent=part?name+" · 实例 "+part.id:section+"主体 · "+main.length+" 件主材 / "+rows.length+" 件";
     $("facts").replaceChildren();
     if(part){
+      const assemblyResult=data.assemblyResults?.[name];
+      if(assemblyResult){
+        field("构件类型",assemblyResult.type);
+        if(assemblyResult.reason)field("整件待核原因",assemblyResult.reason,"warning");
+        if(assemblyResult.competition)field("候选分歧",assemblyResult.competition,"warning");
+      }
       field("主材判定",[states[part.state],part.role].filter(Boolean).join(" · "));
       field("外形",part.features.shape);
       field("孔",part.features.holes);
@@ -302,6 +318,15 @@ function initMaterialPage(){
       const roles=new Map();
       for(const p of main)roles.set(p.role,(roles.get(p.role)??0)+1);
       field("主材组成",[...roles].map(([r,n])=>r+" "+n+" 件").join(" · ")||"清单未确认主材");
+      const form=data.bodyForms?.[name];
+      if(form){
+        field("主材形态",form.form);
+        field("沿轴截面",form.sectionVariation+" · "+form.reason);
+        const axis=form.axis;
+        field("主材轴线",axis.shape+(axis.bendCount==null?"":" · "+axis.bendCount+" 个折点")+" · "+axis.source);
+        if(axis.turnPointsGlobalMm?.length)field("轴线折点",axis.turnPointsGlobalMm.map((p,i)=>
+          "标高 "+p[2].toFixed(1)+" mm · 转角 "+axis.turnAnglesDeg[i].toFixed(2)+"°").join("\n"));
+      }
       const segments=data.bodySegments?.[name]??[];
       if(segments.length){
         const marks=new Map(rows.map(p=>[p.id,p.mark]));

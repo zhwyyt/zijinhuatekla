@@ -1,80 +1,17 @@
 """Track straight native profiles through the measured sections of one body axis."""
 import numpy as np
 from collections import Counter
-from shapely.affinity import translate
 from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 
 from .native_section_trial import basis
 from .direction_groups import _interval_union
+from ..geometry_facts.sections import angle_section_dimensions, stable_sections
 from .. import tolerances as tol
 
 
-def stable_sections(pid, part, scan, *, intervals=None):
-    axis = np.asarray(scan["direction"])
-    segment = scan.get("profileSegment", {})
-    if segment.get("partId") == pid:
-        path = np.subtract(segment["end"],segment["start"])
-    else:
-        path = np.subtract(part["native"]["pathEnd"], part["native"]["pathStart"])
-    # The upstream direction group may include slightly inclined profiles.
-    # Their cross-section moves sideways as the scan advances.
-    drift = (path @ scan["basis"]) / (path @ axis)
-    stable = {}
-    previous = None
-    for index, frame in enumerate(scan["frames"]):
-        raw = frame["sections"].get(pid)
-        if raw is None or pid in frame["issues"]:
-            previous = None
-            continue
-        section = shape(raw)
-        if section.geom_type != "Polygon" or section.is_empty:
-            previous = None
-            continue
-        station = frame["stationMm"]
-        if previous is not None:
-            start, lo, anchor = previous
-            if station - lo <= .1:
-                continue
-            delta = drift * (station - lo)
-            moved = translate(anchor, *delta)
-            if (len(moved.interiors) == len(section.interiors)
-                    and moved.boundary.hausdorff_distance(section.boundary) <= .1):
-                stable[start] = anchor
-                stable[index] = section
-                if intervals is not None:
-                    if intervals and intervals[-1][0] == lo:
-                        intervals[-1][1] = station
-                    else:
-                        intervals.append([lo,station])
-                continue
-        previous = index, station, section
-    return stable
-
-
 def angle_dimensions(section):
-    """Two square-ended perpendicular legs with one common wall thickness."""
-    if section.interiors:
-        return None
-    corners = np.asarray(section.simplify(.1).exterior.coords)[:-1]
-    if len(corners) != 6:
-        return None
-    edges = np.roll(corners, -1, axis=0) - corners
-    lengths = np.linalg.norm(edges, axis=1)
-    if min(lengths) <= .1:
-        return None
-    unit = edges / lengths[:,None]
-    before = np.roll(unit, 1, axis=0)
-    if max(abs(np.sum(before * unit, axis=1))) > tol.PARALLEL_SIN:
-        return None
-    turns = before[:,0]*unit[:,1] - before[:,1]*unit[:,0]
-    inner = np.flatnonzero(turns * np.sign(sum(turns)) < 0)
-    if len(inner) != 1:
-        return None
-    _, t1, width, depth, t2, _ = np.roll(lengths, -inner[0])
-    if abs(t1-t2) > .1 or min(width, depth) <= max(t1, t2):
-        return None
-    return tuple(round(float(x),1) for x in (max(width,depth),min(width,depth),(t1+t2)/2))
+    return angle_section_dimensions(section)
 
 
 def dominant_profile(ranges):
@@ -145,7 +82,23 @@ def end_face_contact(profile, host, forward, *, full_face=False):
     return None
 
 
-def _junction(pid, stable, anchor_indices, anchor_ids, scan, links, parts):
+def bridging_land(pid, members, scan, near, tip, corridor, parts, lands):
+    """A plate between two end sections has a finite interface on each outward face."""
+    direction = np.sign(near-tip)*np.asarray(scan["direction"])
+    window = scan["frames"][min(near,tip):max(near,tip)+1]
+    candidates = {p for f in window for p,s in f["sections"].items()
+                  if (p,pid) in lands and shape(s).intersection(corridor).area > .01}
+    for p in sorted(candidates - members - {pid}):
+        normals = {f["id"]:np.array(f["normal"])@direction for f in parts[p]["finalFaces"]}
+        entry = [fid for fid in lands[p,pid] if normals[fid] < -np.cos(np.radians(45))]
+        exits = {m:[fid for fid in lands.get((p,m),[]) if normals[fid] > np.cos(np.radians(45))]
+                 for m in members}
+        exits = {m:f for m,f in exits.items() if f}
+        if entry and len(exits) >= min(2,len(members)):
+            return dict(partId=p,profileSideFaces=entry,bodySideFaces=exits)
+
+
+def _junction(pid, stable, anchor_indices, anchor_ids, scan, links, parts, lands):
     """Test the nearest witnessed end, keeping the measured interface evidence."""
     first, last = min(stable), max(stable)
     if max(anchor_indices) < first:
@@ -163,22 +116,25 @@ def _junction(pid, stable, anchor_indices, anchor_ids, scan, links, parts):
         return None
     towards_host = np.sign(near-tip) * np.asarray(scan["direction"])
     contacts = {}
+    bridge = None
     if len(linked) < min(2, len(members)):
-        for member in sorted(members - linked.keys()):
+        for member in sorted(members - linked.keys()) if lands is None else ():
             contact = end_face_contact(parts[pid], parts[member], towards_host)
             if contact:
                 contacts[member] = contact
         if len(linked) + len(contacts) < min(2, len(members)):
-            return None
+            bridge = bridging_land(pid,members,scan,near,tip,corridor,parts,lands) if lands else None
+            if not bridge:
+                return None
     # A model connection by itself must not jump an observed empty space.
     for frame in frames[min(near, tip)+1:max(near, tip)]:
         if frame["issues"] or not any(shape(s).intersects(corridor) for s in frame["sections"].values()):
             return None
-    return dict(bodyPartIds=sorted(members), connections=linked, endContacts=contacts,
+    return dict(bodyPartIds=sorted(members), connections=linked, endContacts=contacts, intermediateLand=bridge,
                 bodyStationMm=frames[near]["stationMm"], profileStationMm=frames[tip]["stationMm"])
 
 
-def profile_body_sections(scan, group, parts, plate_frames, links, profile_system, *, primary=True, established=()):
+def profile_body_sections(scan, group, parts, plate_frames, links, profile_system, *, primary=True, established=(), lands=None):
     """Return confirmed profile stations and unresolved longitudinal candidates."""
     ids = {m["partId"] for m in group["members"].values() if m["source"] == "型材延伸"}
     if "profileSegment" in scan:
@@ -207,7 +163,7 @@ def profile_body_sections(scan, group, parts, plate_frames, links, profile_syste
         # Equal supports on consecutive segments can describe the same body.
         ordered = sorted((p for p in leaders if stable[p]), key=lambda p: (min(stable[p]), p))
         same_run = len(ordered) == len(leaders) and all(
-            _junction(b, stable[b], stable[a], {i: {a} for i in stable[a]}, scan, links, parts)
+            _junction(b, stable[b], stable[a], {i: {a} for i in stable[a]}, scan, links, parts, lands)
             for a, b in zip(ordered, ordered[1:]))
         supported = profile_system or all(set(c["partIds"]) <= ids for c in top)
         if supported and ordered and same_run and best > 0:
@@ -225,7 +181,7 @@ def profile_body_sections(scan, group, parts, plate_frames, links, profile_syste
                 continue
             for side in ([i for i in anchors if i < min(sections)], [i for i in anchors if i > max(sections)]):
                 if side:
-                    joint = _junction(pid, sections, side, anchors, scan, links, parts)
+                    joint = _junction(pid, sections, side, anchors, scan, links, parts, lands)
                     if joint:
                         confirmed[pid] = dict(stations=sorted(sections), source="接续拼板主体", **joint)
                         break
@@ -253,7 +209,7 @@ def profile_body_sections(scan, group, parts, plate_frames, links, profile_syste
                 continue
             for host in confirmed:
                 stations = stable[host]
-                joint = _junction(pid, stable[pid], stations, {i: {host} for i in stations}, scan, links, parts)
+                joint = _junction(pid, stable[pid], stations, {i: {host} for i in stations}, scan, links, parts, lands)
                 if joint:
                     additions[pid] = dict(stations=sorted(stable[pid]), source="接续整体型材主体", **joint)
                     break

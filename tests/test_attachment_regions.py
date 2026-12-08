@@ -2,7 +2,8 @@ import unittest
 
 import numpy as np
 
-from tools.run_attachment_units import describe_component, relation_index
+from tools.run_attachment_units import describe_component, evidence
+from zijinhua_tekla.classifiers.bolt_interfaces import bolt_relations
 from zijinhua_tekla.classifiers.attachment_regions import (
     attachment_clusters, end_witnesses, finite_contacts, group_branches,
 )
@@ -27,7 +28,7 @@ class AttachmentRegionTests(unittest.TestCase):
 
     def test_bolt_holes_alone_do_not_join_instances(self):
         hole_only = {"properties":{"Bolt":{"value":False}}}
-        self.assertFalse(relation_index({"boltGroups":[hole_only], "welds":[]}))
+        self.assertFalse(bolt_relations([hole_only], {}))
 
     def test_two_instances_one_common_plate(self):
         branches = {p:dict(direction=[1,0,0], rootEndVertices=[[0,0,0]], projectedLengthMm=10,
@@ -39,6 +40,32 @@ class AttachmentRegionTests(unittest.TestCase):
         shared = group_branches(branches, parts, {("a","plate"):hits, ("b","plate"):hits}, {})
         self.assertEqual(shared, [dict(plate="plate", branches=["a","b"])])
         self.assertEqual([b["members"] for b in branches.values()], [["a"],["b"]])
+
+    def test_located_external_bolt_survives_negative_offset_or_no_surface_pair(self):
+        pair = ("a", "b")
+        owners = {"a":"one","b":"two"}
+        bolts = {pair:[dict(id=8,witnesses=[dict(points=[[0,0,0],[1,0,0]])])]}
+        negative = dict(parts=pair,scope="BETWEEN_ASSEMBLIES",contacts=[dict(kind="NEGATIVE_OFFSET")])
+        for edges in ([],[negative]):
+            contacts,_,external,_ = evidence({"a":{}},set(),edges,bolts,owners)
+            self.assertFalse(contacts)
+            self.assertEqual(external["a"][0]["relations"][0]["id"],8)
+            self.assertFalse(external["a"][0]["contacts"])
+            self.assertFalse(evidence({"a":{}},set(),edges,{},owners)[2])
+
+    def test_transverse_plate_seated_on_two_distinct_lands_near_root(self):
+        part = dict(family="轮廓板",localGeometry={"regions":[dict(plateNormal=[1,0,0],broadFaceIds=["p"])]})
+        parts = {"a":dict(finalFaces=[dict(id="web",normal=[0,1,0]),dict(id="flange",normal=[0,0,1])]),"p":part}
+        def members(faces):
+            branch = dict(direction=[1,0,0],rootEndVertices=[[0,0,0]],projectedLengthMm=10,
+                          members=["a"],contactNeighbors=[],shared=[])
+            hits = [dict(point=[2,0,0],faces=[face,"q"],kind="FACE_CONTACT",contactState="COPLANAR",areaMm2=2.) for face in faces]
+            group_branches({"a":branch},parts,{("a","p"):hits},{})
+            return branch["members"]
+        self.assertEqual(members(["web","flange"]),["a","p"])
+        self.assertEqual(members(["web","web"]),["a"])
+        del part["localGeometry"]
+        self.assertEqual(members(["web","flange"]),["a"])
 
     def test_outer_plates_with_no_interface_remain_for_review(self):
         rows = {p:dict(family="直板", spatialState="主体外侧") for p in ["a","b"]}

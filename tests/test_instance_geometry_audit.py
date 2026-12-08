@@ -30,6 +30,16 @@ class InstanceGeometryTests(unittest.TestCase):
         self.assertIn("矩形", found[0]["rims"][0]["shape"])
         self.assertEqual(len(found[0]["walls"]),4)
 
+    def test_ambiguous_adjacency_records_face_and_preserves_other_rim(self):
+        faces = ring_slab()
+        faces[0]["loops"][0]["vertices"][0] = [-1.5, -2, 3]
+        issues = []
+        result = openings(faces, issues)
+        self.assertTrue(issues[0]["ambiguousEdges"])
+        self.assertEqual(issues[0]["loopId"], "inner")
+        self.assertEqual(len(result), 1)
+        self.assertFalse(result[0]["through"])
+
     def test_single_rim_does_not_prove_through_hole(self):
         found=openings([f for f in ring_slab() if f["id"]!="bottom"])
         self.assertFalse(found[0]["through"])

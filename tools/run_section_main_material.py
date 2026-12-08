@@ -2,21 +2,19 @@
 import argparse
 from collections import defaultdict
 from hashlib import sha256
+from itertools import groupby
 import json
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import MultiPoint, Polygon, shape
+from shapely.geometry import MultiPoint, shape
 
-from zijinhua_tekla.classifiers.section_main_material import follow_shared_wall_cells, match_section, strip, trace_body_sections
-from zijinhua_tekla.classifiers.body_membership import flat_spine_roles, longitudinal_body
-from zijinhua_tekla.classifiers.native_section_trial import basis
-from zijinhua_tekla import tolerances as tol
-from zijinhua_tekla.classifiers.profile_body_sections import profile_body_sections, end_face_contact, scan_group
-
-
-def read(path):
-    return json.loads(path.read_bytes())
+from zijinhua_tekla.frozen_io import read
+from zijinhua_tekla.classifiers.section_main_material import describe_longitudinal_form, name_plate_segment, strip
+from zijinhua_tekla.classifiers.body_membership import longitudinal_body
+from zijinhua_tekla.classifiers.profile_body_sections import profile_body_sections, end_face_contact, scan_group, dominant_profile
+from zijinhua_tekla.geometry_facts.body_form import body_form_facts
+from zijinhua_tekla.geometry_facts.sections import axial_end_pairs, longitudinal_plate, seam_limits, stable_sections, wall_gaps
 
 
 def write_report(out, folder):
@@ -25,6 +23,12 @@ def write_report(out, folder):
            "主材范围为本构件柱身或梁身。站位单位 mm。主轴站位和局部轴站位各自使用对应切片坐标系。",
            "", "|零件编号|实例 ID|原生规格|主体标记|截面依据|",
            "|---|---|---|---|---|"]
+    form = out["bodyForm"]
+    axis = form["axis"]
+    bends = f"，{axis['bendCount']} 个折点" if axis["bendCount"] is not None else ""
+    lines[3:3] = ["", f"主材形态：{form['form']}。沿轴截面：{form['sectionVariation']}。轴线：{axis['shape']}{bends}。"]
+    if out.get("missingFacts"):
+        lines[3:3] = ["", *out["missingFacts"].values()]
     for row in sorted(out["parts"],key=lambda r:(r["state"]!="MAIN",r["position"],r["partId"])):
         role=row["role"] or ("主体之外" if row["state"]=="OUTSIDE_BODY" else "待核")
         if row["hits"]:
@@ -40,64 +44,11 @@ def write_report(out, folder):
     lines.extend(["","## 主体截面沿轴交接","",
                   "按实际采样顺序合并连续相同的实例组合，首末为采样站位。缺少主体截面见证的站位单列。",
                   "","|轴|首站|末站|站数|主体实例与角色|","|---|---:|---:|---:|---|"])
-    from itertools import groupby
     for (scan,_),group in groupby(out["frames"],key=lambda f:(f["scan"],sorted(f["roles"].items()))):
         frames=list(group)
         roles="、".join(f"{pid} {role}" for pid,role in frames[0]["roles"].items()) or "主体截面未确认"
         lines.append(f"|{scan}|{frames[0]['stationMm']:.2f}|{frames[-1]['stationMm']:.2f}|{len(frames)}|{roles}|")
     (folder/f"{name}.md").write_text("\n".join(lines),encoding="utf8")
-
-
-def attachment_evidence(part, main, normals, links):
-    vertices=np.array([v for face in part["finalFaces"] for loop in face["loops"] for v in loop["vertices"]])
-    for opening in main["openings"]:
-        if not opening["through"] or not links.get(frozenset([part["id"],main["id"]])):
-            continue
-        rims=opening["rims"]
-        face=next(f for f in main["finalFaces"] if f["id"]==rims[0]["face"])
-        normal=np.array(face["normal"])
-        origin=np.array(rims[0]["center"])
-        uv=basis(normal)
-        footprint=MultiPoint((vertices-origin)@uv).convex_hull
-        depth=sorted([0.,(np.array(rims[1]["center"])-origin)@normal])
-        material=(vertices-origin)@normal
-        # Test depth overlap independently of face flushness, retaining any
-        # protrusion as a measured fact about the insert.
-        if not depth[0] < (material.min()+material.max())/2 < depth[1]:
-            continue
-        for rim in rims:
-            f=next(f for f in main["finalFaces"] if f["id"]==rim["face"])
-            l=next(l for l in f["loops"] if l["id"]==rim["loop"])
-            if not Polygon((np.array(l["vertices"])-origin)@uv).covers(footprint):
-                break
-        else:
-            return dict(reason="独立零件投影完全落在外壁两侧孔口内，厚度中心位于孔深范围内", host=main["id"], rims=rims,
-                        depthRangeMm=depth,partDepthRangeMm=[float(material.min()),float(material.max())],
-                        protrusionMm=float(max(0,depth[0]-material.min(),material.max()-depth[1])),
-                        connectionIds=links[frozenset([part["id"],main["id"]])])
-    # A secondary plate stacked against a flange face occupies a different
-    # thickness layer. Require actual finite face overlap on the source solids.
-    if len(normals[part["id"]])!=1 or len(normals[main["id"]])!=1:
-        return None
-    n=np.asarray(normals[part["id"]][0])
-    if abs(n@normals[main["id"]][0])<tol.PARALLEL_COS:
-        return None
-    uv=basis(n)
-    for f in part["finalFaces"]:
-        if abs(n@f["normal"])<tol.PARALLEL_COS:
-            continue
-        a=np.array(f["loops"][0]["vertices"])
-        for g in main["finalFaces"]:
-            if np.dot(f["normal"],g["normal"])>-tol.PARALLEL_COS:
-                continue
-            b=np.array(g["loops"][0]["vertices"])
-            if max(abs((b-a[0])@n))>.1 or len(f["loops"])!=1 or len(g["loops"])!=1:
-                continue
-            overlap=Polygon((a-a[0])@uv).intersection(Polygon((b-a[0])@uv)).area
-            if overlap>.01:
-                return dict(reason="板面贴合已确认翼缘，厚度位于翼缘另一层",host=main["id"],
-                            faceIds=[f["id"],g["id"]],overlapAreaMm2=overlap)
-    return None
 
 
 def local_side_attachment(pid, main, parts, links, scan, main_frames):
@@ -150,7 +101,7 @@ def local_side_attachment(pid, main, parts, links, scan, main_frames):
             if footprint.intersects(material.buffer(-.1)):
                 return None
         stations.append(f["stationMm"])
-    return dict(hostIds=sorted(bounds),connectionIds=sorted({w for h in bounds for w in links[frozenset((pid,h))]}),
+    return dict(hostIds=sorted(bounds),connectionIds=sorted({w for h in bounds for w in links[frozenset((pid,h))]},key=str),
                 rangeMm=[lo,hi],witnessRangeMm=[min(stations),max(stations)])
 
 
@@ -272,6 +223,149 @@ def settle_nonmembers(ledger, frames, section, candidate, parts, pending_profile
     return terminal_contacts
 
 
+def identify_body(section,candidate,parts,normals,links,lands,frames,ledger):
+    """Trace plate and native profile continuity before fixing the instance IDs."""
+    pending_profiles=set()
+    scan = section["primary"]
+    group = scan_group(candidate["groups"],scan)
+    # Competing independent paths within the existing 0.1 mm support tolerance
+    # must yield the same review decision whichever candidate is tried first.
+    support = group["components"][0]["prioritySupportMm"]
+    if any(g is not group and ("curvedPathId" in g or "curvedPathId" in group)
+           and g["components"][0]["prioritySupportMm"] >= support - .1 for g in candidate["groups"]):
+        return frozenset(), (), set()
+    if "curvedPathId" in group:
+        pid = group["curvedPathId"]
+        if (scan.get("curvedPathId") != pid or len(frames) < 2
+                or any(set(f["sections"]) != {pid} or f["issues"] for f in scan["frames"])):
+            return frozenset(), (), {pid}
+        for frame in frames:
+            frame["roles"][pid] = "整体型材段"
+            ledger[pid]["hits"].append(dict(scan=0,stationMm=frame["stationMm"],role="整体型材段"))
+        ledger[pid]["reason"] = "沿有序路径的最终实体共边连通，相邻实材截面连续占位"
+        return frozenset([pid]), (), set()
+    end_pairs = axial_end_pairs(scan,parts,candidate["endLandCandidates"]) if "endLandCandidates" in candidate else {}
+    membership = longitudinal_body(scan,group,normals,links,end_pairs)
+    plate_groups = []
+    for members,items in groupby(enumerate(membership),key=lambda item:item[1]):
+        indices = [i for i,_ in items]
+        if not members or len(indices)<2:
+            continue
+        plate_groups.append((frozenset(members),tuple(indices)))
+        for i in indices:
+            frames[i]["roles"] = dict.fromkeys(members,"主体板")
+            for pid in members:
+                ledger[pid]["hits"].append(dict(scan=0,stationMm=frames[i]["stationMm"],role="主体板"))
+                ledger[pid]["reason"]="按零件实例沿主体轴连续追踪，实材在多个相邻站位组成主体"
+    # Local scans may only follow the same measured seams of the fixed set.
+    wall_sets = {members for members,_ in plate_groups}
+    if len(wall_sets)==1 and section["local"]:
+        walls=next(iter(wall_sets))
+        corners={}
+        for i in plate_groups[0][1]:
+            material = {p:shape(scan["frames"][i]["sections"][p]) for p in sorted(walls)}
+            corners = seam_limits(material)
+            if corners and {pid for pair in corners for pid in pair}==walls:
+                break
+            corners={}
+        raw_local=[f for scan in section["local"] for f in scan["frames"]]
+        for frame,raw in zip(frames[len(section["primary"]["frames"]):],raw_local):
+            if not corners or raw["issues"] or not walls<=raw["sections"].keys():
+                continue
+            material={p:shape(raw["sections"][p]) for p in walls}
+            gaps=wall_gaps(material,corners)
+            if any(gaps[pair]>limit for pair,limit in corners.items()):
+                continue
+            frame["joints"]=[dict(parts=list(pair),gapMm=gap,connectionIds=links.get(frozenset(pair),[]),
+                                  priorGeometryPair=True) for pair,gap in gaps.items()]
+            for p in sorted(walls):
+                frame["roles"][p]="主体板"
+                ledger[p]["hits"].append(dict(scan=frame["scan"],stationMm=frame["stationMm"],role="主体板"))
+    for i,scan in enumerate([section["primary"],*section["local"]]):
+        scan_frames=[f for f in frames if f["scan"]==i]
+        group=scan_group(candidate["groups"],scan)
+        if i==0 and not plate_groups:
+            ids = {m["partId"] for m in group["members"].values() if m["source"]=="型材延伸"}
+            top = group["components"][0]
+            ids &= set(top["partIds"])
+            ranges = {pid:[] for pid in ids}
+            for pid in ids:
+                stable_sections(pid,parts[pid],scan,intervals=ranges[pid])
+            leader = dominant_profile(ranges)
+            if leader and leader[0] in top["partIds"] and sum(
+                    top["prioritySupportMm"]-c["prioritySupportMm"]<=.1 for c in group["components"])==1:
+                group = dict(group,components=[dict(top,partIds=[leader[0]])])
+        profiles,pending=profile_body_sections(scan,group,parts,scan_frames,links,False,
+                                               primary=i==0,lands=lands,established={p for p,row in ledger.items() if row["hits"]})
+        pending_profiles.update(pending)
+        for pid,evidence in profiles.items():
+            row=ledger[pid]
+            row.setdefault("profileEvidence",[]).append(dict(scan=i,**evidence))
+            reason=evidence["source"]+"，原生规格 "+row["profile"]
+            if evidence.get("bodyPartIds"):
+                reason+="，相邻主体截面成员 "+"、".join(parts[k]["part"] for k in evidence["bodyPartIds"])
+            row["reason"]=reason
+            for index in evidence["stations"]:
+                f=scan_frames[index]
+                f["roles"][pid]="整体型材段"
+                row["hits"].append(dict(scan=i,stationMm=f["stationMm"],role="整体型材段"))
+
+    main_ids = frozenset(pid for pid,row in ledger.items() if row.get("profileEvidence") or
+                         len({h["stationMm"] for h in row["hits"] if h["scan"]==0})>=2)
+    return main_ids, tuple(plate_groups), pending_profiles
+
+
+
+def describe_body(section, plate_groups, samples, links, frames, ledger, main_ids):
+    """Attach names to existing hits. Segment membership comes directly from the trace."""
+    segments = []
+    primary = section["primary"]["frames"]
+    local_roles = None
+    for members, indices in plate_groups:
+        stations = (
+            (primary[i]["stationMm"], [s for s in samples[i][0] if s["pid"] in members],
+             {p:shape(primary[i]["sections"][p]) for p in members}, samples[i][1])
+            for i in indices
+        )
+        kind, roles = name_plate_segment(members, stations, links)
+        segments.append(dict(startMm=primary[indices[0]]["stationMm"],endMm=primary[indices[-1]]["stationMm"],
+                             partIds=sorted(members),sectionType=kind))
+        for i in indices:
+            for pid in members:
+                frames[i]["roles"][pid] = roles[pid]
+        local_roles = roles
+    names = {s["sectionType"] for s in segments}
+    if len(names)==1 and len({members for members,_ in plate_groups})==1:
+        for frame in frames:
+            if frame["scan"]:
+                for pid in frame["roles"].keys() & local_roles.keys():
+                    frame["roles"][pid] = local_roles[pid]
+    by_station = {(f["scan"],f["stationMm"]):f["roles"] for f in frames}
+    for pid in main_ids:
+        for hit in ledger[pid]["hits"]:
+            hit["role"] = by_station[hit["scan"],hit["stationMm"]][pid]
+    if not segments:
+        return segments, "PROFILE" if main_ids else "主体待核"
+    return segments, next(iter(names)) if len(names)==1 else "分段拼板"
+
+
+def attach_relation_issues(ledger, issues):
+    if not issues:
+        return
+    ledger["relationIssues"] = issues
+    by_id = defaultdict(list)
+    for issue in issues:
+        ids = issue.get("parts") or [issue["part"]]
+        location = "/".join(ids)
+        if issue.get("face"):
+            location += "/" + issue["face"]
+        for pid in ids:
+            by_id[pid].append(f"{location} {issue['reason']}")
+    for row in ledger["parts"]:
+        if row["partId"] in by_id:
+            row["reason"] = "；".join(filter(None, [row.get("reason"), *by_id[row["partId"]]]))
+
+
 def run(args):
     geom=read(args.geometry)
     directions=read(args.directions)
@@ -288,197 +382,57 @@ def run(args):
     candidate=next(a for a in spatial["assemblies"] if a["assembly"]==name)
     normals={r["partId"]:[reg["plateNormal"] for reg in r["regions"] if reg["plateNormal"] is not None]
              for r in directions["parts"] if r["assembly"]==name}
+    if "geometryRelations" not in candidate:
+        raise ValueError("主轴缺少同批跨件关系，请重跑关系和主轴")
+    lands=defaultdict(list)
+    for rel in candidate["geometryRelations"]:
+        a,b=rel["parts"]
+        for fa,fb in rel.get("facePairs", []):
+            lands[a,b].append(fa)
+            lands[b,a].append(fb)
     links=defaultdict(list)
-    for w in candidate["modelWelds"]+candidate["boltRelations"]:
+    for w in candidate.get("geometryRelations", [])+candidate["boltRelations"]:
         links[frozenset(w["parts"])].append(w["id"])
     ledger={pid:dict(partId=pid,position=p["part"],profile=p["native"]["profile"],observations=[], hits=[], alternatives=[]) for pid,p in parts.items()}
     frames=[]
     samples=[]
     for i,scan in enumerate([section["primary"],*section["local"]]):
-        axis=np.array(scan["direction"])
-        basis=np.array(scan["basis"])
-        group=scan_group(candidate["groups"],scan)
-        reference=(np.array(group["components"][0]["referencePointAtZero"])-scan["origin"])@basis
         for frame in scan["frames"]:
+            axis=np.asarray(frame.get("direction",scan["direction"]))
+            basis=np.asarray(frame.get("basis",scan["basis"]))
             options=[]
             station=frame["stationMm"]
             ref=[i,station]
             for pid,section_geo in frame["sections"].items():
                 ledger[pid]["observations"].append(ref)
-                if not any(abs(np.dot(n,axis))<=np.sin(np.radians(20)) for n in normals[pid]):
+                if not longitudinal_plate(axis,normals[pid]):
                     continue
                 s=strip(pid,shape(section_geo))
                 if s:
                     options.append(s)
             result=dict(scan=i,stationMm=station,participating=list(frame["sections"]),
                         stripIds=[s["pid"] for s in options],roles={},joints=[])
-            samples.append((options,reference,basis[2]))
+            if frame["issues"]:
+                result["issues"] = frame["issues"]
+            samples.append((options,basis[2]))
             frames.append(result)
-    tracked=set()
-    independent = args.system == "BODY"
-    plate_samples=samples if args.system in ("H","BOX") else []
-    for strips,ref,up in plate_samples:
-        matches=match_section(strips,args.system,links,ref,up)
-        if matches:
-            tracked.update(frozenset(j["parts"]) for j in matches[0][2])
-    proposals=[match_section(strips,args.system,links,ref,up,tracked) if plate_samples else []
-               for strips,ref,up in samples]
-    if plate_samples:
-        offset=0
-        for scan in [section["primary"],*section["local"]]:
-            window=slice(offset,offset+len(scan["frames"]))
-            unrestricted=[match_section(strips,args.system,links,None,up,tracked) for strips,_,up in samples[window]]
-            proposals[window]=trace_body_sections(frames[window],proposals[window],unrestricted)
-            offset=window.stop
-    # If a short frame sits just inside another quartet made of the same
-    # continuing outer wall instances, its projection past their end does
-    # not turn that inner frame into a new body segment.
-    nested={}
-    for frame,(strips,_,_),matches in zip(frames,samples,proposals):
-        if args.system!="BOX" or not matches:
-            continue
-        by_id={s["pid"]:s for s in strips}
-        scan=frame["scan"]
-        area,outer,_=matches[0]
-        for _,inner,_ in matches[1:]:
-            if set(inner)&set(outer):
-                continue
-            outer_strips=[by_id[p] for p in outer]
-            hull=MultiPoint([x for s in outer_strips for x in s["geometry"].convex_hull.exterior.coords]).convex_hull
-            if not all(hull.covers(by_id[p]["geometry"]) for p in inner):
-                continue
-            def observed_span(pid):
-                stations=[x for i,x in ledger[pid]["observations"] if i==scan]
-                return max(stations)-min(stations)
-            if min(map(observed_span,outer))<=max(map(observed_span,inner)):
-                continue
-            for pid in inner:
-                nested[pid]=dict(outerIds=sorted(outer),scan=scan,stationMm=frame["stationMm"])
-    proposals=[[m for m in matches if not (set(m[1]) & nested.keys())] for matches in proposals]
-    side_cells = {}
-    if args.system=="BOX" and section["local"]:
-        raw = [f for scan in [section["primary"],*section["local"]] for f in scan["frames"]]
-        side_cells = follow_shared_wall_cells(frames,samples,proposals,links,tracked,raw)
-    for f,matches in zip(frames,proposals):
-        f["alternativeCount"]=max(0,len(matches)-1)
-        if matches:
-            _,roles,joints=matches[0]
-            f.update(roles=roles,joints=joints)
-            for pid,role in roles.items():
-                ledger[pid]["hits"].append(dict(scan=f["scan"],stationMm=f["stationMm"],role=role))
-            for _,alt,_ in matches[1:]:
-                for pid in set(alt)-set(roles):
-                    ledger[pid]["alternatives"].append([f["scan"],f["stationMm"]])
-    pending_profiles=set()
-    body_segments = []
-    system = args.system
-    if independent:
-        scan = section["primary"]
-        group = scan_group(candidate["groups"],scan)
-        membership = longitudinal_body(scan,group,normals,links)
-        # Naming consumes fixed members. A template cannot add or remove a plate.
-        from itertools import groupby
-        for members, items in groupby(enumerate(membership),key=lambda item:item[1]):
-            indices = [i for i,_ in items]
-            if not members or len(indices)<2:
-                continue
-            names = defaultdict(float)
-            named = {}
-            last_names = set()
-            for i in (indices if len(members)>1 else ()):
-                strips,_,up = samples[i]
-                selected = [s for s in strips if s["pid"] in members]
-                here = {}
-                for kind in ("BOX","H"):
-                    for _,roles,_ in match_section(selected,kind,links,None,up):
-                        if roles.keys()==members:
-                            here[kind]=roles
-                            break
-                if not here:
-                    material = scan["frames"][i]["sections"]
-                    roles = flat_spine_roles({p:shape(material[p]) for p in members},links)
-                    if roles:
-                        here["一字形（带纵向条板）"]=roles
-                for kind in last_names & here.keys():
-                    names[kind] += frames[i]["stationMm"]-frames[i-1]["stationMm"]
-                    named[kind] = here[kind]
-                last_names=set(here)
-            length = frames[indices[-1]]["stationMm"]-frames[indices[0]]["stationMm"]
-            sustained = [name for name,span in names.items() if span > length/2]
-            kind = sustained[0] if len(sustained)==1 else "拼板（截面类型待定）"
-            if len(members)==1:
-                kind = "单板"
-            roles = named.get(kind,{p:"主体板" for p in members})
-            body_segments.append(dict(startMm=frames[indices[0]]["stationMm"],endMm=frames[indices[-1]]["stationMm"],
-                                      partIds=sorted(members),sectionType=kind))
-            for i in indices:
-                frames[i]["roles"]=roles
-                for pid in members:
-                    role = roles[pid]
-                    ledger[pid]["hits"].append(dict(scan=0,stationMm=frames[i]["stationMm"],role=role))
-                    ledger[pid]["reason"]="按零件实例沿主体轴连续追踪，实材在多个相邻站位组成主体"
-        segment_names = {s["sectionType"] for s in body_segments}
-        system = next(iter(segment_names)) if len(segment_names)==1 else "分段拼板" if segment_names else "主体待核"
-        # Carry the primary box into local scans only where the four original
-        # walls still meet at the same four corners on the measured section.
-        wall_sets = {tuple(s["partIds"]) for s in body_segments}
-        if system=="BOX" and len(wall_sets)==1 and section["local"]:
-            walls=set(next(iter(wall_sets)))
-            corners={}
-            for (strips,_,up),frame in zip(samples,frames):
-                if frame["scan"] or frame["roles"].keys()!=walls:
-                    continue
-                hosts=[s for s in strips if s["pid"] in walls]
-                matches=match_section(hosts,"BOX",links,None,up)
-                if matches:
-                    widths={s["pid"]:s["width"] for s in hosts}
-                    corners={tuple(j["parts"]):min(widths[p] for p in j["parts"])/2 for j in matches[0][2]}
-                    break
-            raw_local=[f for scan in section["local"] for f in scan["frames"]]
-            for frame,raw in zip(frames[len(section["primary"]["frames"]):],raw_local):
-                if not corners or raw["issues"] or not walls<=raw["sections"].keys():
-                    continue
-                material={p:shape(raw["sections"][p]) for p in walls}
-                gaps={pair:material[pair[0]].distance(material[pair[1]]) for pair in corners}
-                if any(gaps[pair]>limit for pair,limit in corners.items()):
-                    continue
-                frame["joints"]=[dict(parts=list(pair),gapMm=gap,connectionIds=links.get(frozenset(pair),[]),
-                                      priorGeometryPair=True) for pair,gap in gaps.items()]
-                for p in sorted(walls):
-                    frame["roles"][p]="箱体外壁"
-                    ledger[p]["hits"].append(dict(scan=frame["scan"],stationMm=frame["stationMm"],role="箱体外壁"))
-    for i,scan in enumerate([section["primary"],*section["local"]]):
-        if independent and not body_segments:
-            break
-        scan_frames=[f for f in frames if f["scan"]==i]
-        group=scan_group(candidate["groups"],scan)
-        profiles,pending=profile_body_sections(scan,group,parts,scan_frames,links,args.system=="PROFILE",
-                                               primary=i==0,established={p for p,row in ledger.items() if row["hits"]})
-        pending_profiles.update(pending)
-        for pid,evidence in profiles.items():
-            row=ledger[pid]
-            row.setdefault("profileEvidence",[]).append(dict(scan=i,**evidence))
-            reason=evidence["source"]+"，原生规格 "+row["profile"]
-            if evidence.get("bodyPartIds"):
-                reason+="，相邻主体截面成员 "+"、".join(parts[k]["part"] for k in evidence["bodyPartIds"])
-            row["reason"]=reason
-            for index in evidence["stations"]:
-                f=scan_frames[index]
-                f["roles"][pid]="整体型材段"
-                row["hits"].append(dict(scan=i,stationMm=f["stationMm"],role="整体型材段"))
+    main_ids, plate_groups, pending_profiles = identify_body(section,candidate,parts,normals,links,lands,frames,ledger)
+    shell_issues = section.get("shellIssues", {})
+    affected = set(shell_issues)
+    for frame in frames:
+        if shell_issues.keys() & frame.get("issues", {}).keys():
+            affected.update(frame["participating"])
+    unresolved = affected - main_ids
+    plate_ids = {pid for members, _ in plate_groups for pid in members}
     for pid,row in ledger.items():
-        roles=sorted({h["role"] for h in row["hits"]})
-        if not row["observations"]:
+        if pid in unresolved:
+            row.update(state="REVIEW",role=None,reason=shell_issues.get(pid, "占位站有未测零件，无法排除参与主体"))
+        elif not row["observations"]:
             row.update(state="REVIEW",role=None,reason="采样站位未取得该实例的实材截面")
-        elif pid in nested:
-            row.update(state="OUTSIDE_BODY",role=None,reason="短板框位于跨站延续的四壁内部",nestedEvidence=nested[pid])
-        elif roles and (row.get("profileEvidence") or len({h["stationMm"] for h in row["hits"] if h["scan"]==0})>=2):
-            row.update(state="MAIN",role=roles[0] if len(roles)==1 else "分段主体板")
-        elif roles or row["alternatives"]:
+        elif pid in main_ids:
+            row.update(state="MAIN",role=None)
+        elif row["hits"] or row["alternatives"]:
             row.update(state="REVIEW",role=None)
-        elif pid in side_cells:
-            row.update(state="OUTSIDE_BODY",role=None,sideCellEvidence=side_cells[pid],
-                       reason="原柱身四壁在该段持续闭合；此板在共用壁外侧组成局部箱格。")
         elif pid in pending_profiles:
             row.update(state="REVIEW",role=None,reason="纵向型材的主体空间分量或跨站截面尚未确定")
         elif not normals[pid]:
@@ -487,45 +441,85 @@ def run(args):
             witnessed=[f for f in frames if pid in f["participating"]]
             if all(pid not in f["stripIds"] for f in witnessed):
                 row.update(state="OUTSIDE_BODY",role=None,reason="截面或板面方向与主体纵向板带不符")
-            elif any(any(role!="整体型材段" for role in f["roles"].values()) for f in witnessed):
+            elif any(plate_ids & f["roles"].keys() for f in witnessed):
                 row.update(state="OUTSIDE_BODY",role=None,reason="与已辨认主体板组同站，位于该组之外")
             else:
                 reason=("与整体型材同站，纵向板是否参与组合截面待核" if any(f["roles"] for f in witnessed)
                         else "所在站位缺少完整主体板组")
                 row.update(state="REVIEW",role=None,reason=reason)
-    for pid,row in ledger.items():
-        if row["state"]!="REVIEW" or row["hits"] or row["alternatives"]:
+    for fact in candidate.get("platePairFacts", []):
+        pid, host = fact["part"], fact["host"]
+        row, body = ledger[pid], ledger[host]
+        if row["state"] != "REVIEW" or row["hits"] or row["alternatives"] or body["state"] != "MAIN":
             continue
-        for host,body in ledger.items():
-            if body["state"]!="MAIN" or not (body["role"]=="箱体外壁" or body["role"].endswith("翼缘")):
+        if pid in pending_profiles or pid in unresolved or not row["observations"]:
+            continue
+        # A paired measurement identifies the layer or opening. L7 supplies
+        # the host at the occupied stations, before L8 assigns any names.
+        seen = [i for i,f in enumerate(frames) if pid in f["participating"]]
+        if not all(host in frames[i]["roles"] for i in seen):
+            continue
+        if fact["kind"] == "INSIDE_OPENING":
+            connections = links.get(frozenset((pid, host)))
+            if not connections:
                 continue
-            fact=attachment_evidence(parts[pid],parts[host],normals,links)
-            if fact and ("overlapAreaMm2" not in fact or body["role"].endswith("翼缘")):
-                row.update(state="OUTSIDE_BODY",attachmentEvidence=fact,reason=fact["reason"])
-                break
-    terminals=settle_nonmembers(ledger,frames,section,candidate,parts,pending_profiles)
+            proof = dict(fact, connectionIds=connections, reason="独立零件投影完全落在主体两侧孔口内，厚度中心位于孔深范围内")
+        elif fact["kind"] == "STACKED_FACES":
+            for scan_id, occupied in groupby(seen, key=lambda i: frames[i]["scan"]):
+                indices = list(occupied)
+                first, last = indices[0]-1, indices[-1]+1
+                if (first < 0 or last >= len(frames) or
+                        any(f["scan"] != scan_id or host not in f["roles"]
+                            for f in frames[first:last+1])):
+                    break
+            else:
+                proof = dict(fact, reason="板面与主体分层贴合，进入前、占位期间和离开后均由同一宿主连续占位")
+                row.update(state="OUTSIDE_BODY", attachmentEvidence=proof, reason=proof["reason"])
+            continue
+        else:
+            continue
+        row.update(state="OUTSIDE_BODY", attachmentEvidence=proof, reason=proof["reason"])
+    terminals=settle_nonmembers(ledger,frames,section,candidate,parts,pending_profiles | unresolved)
     main = {p for p,row in ledger.items() if row["state"]=="MAIN"}
     main_frames = [f for f in frames if f["scan"]==0]
     for pid,row in ledger.items():
-        if (row["state"]!="REVIEW" or row["hits"] or row["alternatives"] or not normals[pid]
-                or any(i for i,_ in row["observations"]) or not main):
+        if (pid in unresolved or row["state"]!="REVIEW" or row["hits"] or row["alternatives"] or not normals[pid]
+                or any(i for i,_ in row["observations"]) or not main or "curvedPathId" in section["primary"]):
             continue
         fact = local_side_attachment(pid,main,parts,links,section["primary"],main_frames)
         if fact:
             row.update(state="OUTSIDE_BODY",role=None,sideAttachmentEvidence=fact,
                        reason="与主体直接连接，局部搭接；板件位于已确认主体材料带侧方，未接替主体。")
     for pid,row in ledger.items():
-        if (row["state"]!="REVIEW" or row["hits"] or row["alternatives"] or not main
-                or section["local"]):
+        if (pid in unresolved or row["state"]!="REVIEW" or row["hits"] or row["alternatives"] or not main
+                or section["local"] or "curvedPathId" in section["primary"]):
             continue
         fact=local_occupancy(pid,parts[pid],main,main_frames,section["primary"],links,bool(normals[pid]))
         if fact:
             row.update(state="OUTSIDE_BODY",role=None,occupancyEvidence=fact,reason=fact["reason"])
+    body_segments, system = describe_body(section,plate_groups,samples,links,frames,ledger,main_ids)
+    for pid in main_ids:
+        roles = {h["role"] for h in ledger[pid]["hits"]}
+        ledger[pid]["role"] = next(iter(roles)) if len(roles)==1 else "分段主体板"
     out=dict(assembly=name,system=system,batchId=geom["batchId"],sectionsSha256=sha256(args.section.read_bytes()).hexdigest(),
              terminalContacts=terminals or [],
-             referencePlaneToleranceDeg=20,parts=list(ledger.values()),frames=frames)
-    if independent:
-        out["bodySegments"] = body_segments
+             parts=list(ledger.values()),frames=frames)
+    if shell_issues:
+        out["shellIssues"] = shell_issues
+        for pid, reason in shell_issues.items():
+            ledger[pid]["reason"] = reason
+    attach_relation_issues(out, candidate.get("relationIssues", []))
+    out["bodySegments"] = body_segments
+    facts = body_form_facts(section,frames,main_ids,parts)
+    out["bodyForm"] = describe_longitudinal_form(body_segments,facts)
+    published_main = {p["partId"] for p in out["parts"] if p["state"] == "MAIN"}
+    if (published_main != main_ids
+            or [frozenset(s["partIds"]) for s in body_segments] != [ids for ids,_ in plate_groups]):
+        raise ValueError(f"{name} L8 命名与 L7 已确认的成员或分段不一致")
+    if "endLandCandidates" not in candidate:
+        out["missingFacts"] = {"endLandCandidates":"旧主轴资料缺少端面接续候选。跨件换板待核，可用同批关系重新生成主轴资料。"}
+    if "platePairFacts" not in candidate and any(row["state"] == "REVIEW" for row in ledger.values()):
+        out.setdefault("missingFacts", {})["platePairFacts"] = "旧资料缺少孔内包容及板面搭接见证，待核实例需从同批几何重建关系和主轴。"
     args.output.mkdir(parents=True,exist_ok=True)
     (args.output/f"{name}.json").write_text(json.dumps(out,ensure_ascii=False,allow_nan=False),encoding="utf8")
     write_report(out,args.output)
@@ -535,5 +529,5 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     for key in ("geometry","directions","candidates","section","output"):
         parser.add_argument(key,type=Path)
-    parser.add_argument("--system",choices=["BODY","BOX","H","PROFILE"],required=True)
+    parser.add_argument("--system", choices=["BODY"], default="BODY")
     run(parser.parse_args())

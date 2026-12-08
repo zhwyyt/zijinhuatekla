@@ -206,7 +206,7 @@ def summarize_part(record, source_hash):
     return row
 
 
-def run(batch_path):
+def run(batch_path, summarize=summarize_part):
     root = Path(batch_path)
     manifest_path = root / "manifest.json"
     manifest_bytes = manifest_path.read_bytes()
@@ -223,7 +223,7 @@ def run(batch_path):
             raise ValueError(f"frozen source digest mismatch: {relative}")
         record = json.loads(payload)
         if record.get("scopeRole") == "TARGET":
-            rows.append(summarize_part(record, digest))
+            rows.append(summarize(record, digest))
 
     readiness = Counter(row["nativeRepresentation"]["state"] for row in rows)
     types = Counter(row["runtimeType"] for row in rows)

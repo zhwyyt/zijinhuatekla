@@ -1,6 +1,47 @@
 # TASKLIST
 
-更新时间：2026-11-25。此前状态见[归档](docs/verification/2026-11-16-pre-native-section-trial-state.md)。
+更新时间：2026-12-08。此前状态见[归档](docs/verification/2026-11-16-pre-native-section-trial-state.md)。
+
+## T3 全局梳理（当前主任务）
+
+依据[架构处置总表](docs/verification/2026-12-07-t3-architecture-disposition.md)实施并验收：
+
+- [ ] 按依赖顺序补齐尚缺的端面共同覆盖、跨站板带及相对宿主事实；消除所有 L7 余件排除对 L8 角色文字的依赖。主材命名单向边界和部分 L3 事实已验证，剩余函数见 [43 项几何操作归属台账](docs/verification/2026-12-08-geometry-function-audit.md)。
+- [ ] 收紧所有缺项影响范围和独立阶段缓存/配置来源约束；局部缺壳及冻结回放已覆盖，全不可测、切换配置仍待验证。
+- [ ] 合并重复读写实现并审查剩余实例引用、无消费形参和字段；读写共用实现已完成，附件角色和完整旧文件兼容回归仍待覆盖。
+
+## 当前契约落实
+
+- [ ] 依据[全项目调用图](docs/verification/2026-12-07-project-call-map.md)持续核对未观测的动态调用，优先定位影响生产入口的对象方法和现场回调。
+
+- [ ] 将缺局部切片壳的影响收窄到有证据的站位。[当前交接与未完成项](docs/verification/2026-12-04-recognition-data-flow.md)
+
+- [ ] 用已核图的真实折线型材验证有序路径及单折、多折计数。
+
+- [ ] 核对 T2-3GKZ-12 中段箱腔与十字芯板的组合命名、整柱类别及旧六段边界。[样例与证据](docs/verification/2026-12-04-cross-box-history.md)
+
+- [ ] 用真实非角钢构件核对槽钢或方管承托架、托板配肋板的实例归属。当前为合成用例验证。[已测范围](docs/verification/2026-12-03-support-brackets.md)
+
+- [ ] 核对[节点角色回放](docs/verification/2026-12-01-joint-role-rules.md)中尚未逐件核图的新增横向内隔板，优先选其他构件中的实例。
+
+- [ ] 核对 17GL-109 / P-7305 和 17GL-88 / P-2599 两件剩余人工垫板，以及新增判定中缺人工标签的 186 件，可在[审核网页](I:/zijinhuatekla/outputs/backing-web-review-20261201/web/index.html)筛选其中 35 件空名实例并导出标注。另复核 20 件有独立连接及局部背衬证据的主用途。[逐件证据与四批对账](docs/verification/2026-12-01-backed-cut-land-replay.md)
+- [ ] 追查此前 16 件旧自动垫板转连接板的依据，并核对单侧平直待焊边的独立定位证据。[此前变化](docs/verification/2026-12-01-backing-size-contract.md)
+
+- [x] 逐项核清当前 43 个几何操作登记函数的定义、调用入口和处置类别。[逐项台账](docs/verification/2026-12-08-geometry-function-audit.md)
+- [ ] 依据[43 项处置台账](docs/verification/2026-12-08-geometry-function-audit.md)，继续迁移正式流程中重复的实体测量。已完成 L2 有限面净面积及牛腿消费、型钢牛腿附件位置测量、L7/L8 共用条板尺寸测量、L8 角钢截面尺寸测量下沉；旧数据缺项回归通过。其余待迁移项仍按同口径字段、缺项状态和冻结回放逐项验收。
+- [ ] 对照实物核查 P-4896 与 P-6265 的用途，两件原共面搭接依据均超过 0.1°。
+
+- [ ] 依据[跨件容差回放](docs/verification/2026-12-01-contact-tolerance.md)复核变化实例。按设计复核其余背衬缝根、型钢附件和主轴区间裁剪的局部门槛，各自用边界反例回放。
+
+- [ ] 核对[四批回放](docs/verification/2026-11-30-full-part-relation-replay.md)中余下 7 件连接板与加劲板分歧及[单侧预装垫板](docs/verification/2026-11-30-single-host-backing.md)的 32 件无名称新增件。对照[折段支承回放](docs/verification/2026-11-30-folded-member-support.md)复核自动新判及兼具连接作用的实例。
+
+
+- [ ] 在后续真实模型中核验长圆孔、直倒角矩形孔和四圆角矩形孔的成品尺寸，参见[已覆盖的孔形](docs/verification/2026-11-30-hole-dimensions.md)。
+- [ ] 核查[加工特征迁移后 14 件变化](outputs/thickness-cuts-20261130/expanded.json)，结合先前的[扩大回放摘要](outputs/single-part-geometry-20261130/expanded-validation.json)中的 15 件剖口变化和实体缺项，核查特殊形态剖口与型材名称的独立几何证明范围。
+- [ ] 核查多零件构件中尚无内部关系见证的实例及缺整端面的型材，现场补核邻件 68267489 的最终实体。两根 H-558 的根部几何和推定连接方式已完成。[四批回放](docs/verification/2026-11-30-full-part-relation-replay.md)
+- [ ] 按既定设计推进剩余工程容差及正式批跑入口整合。已完成的单件几何和 37 件主材回放见[验证记录](docs/verification/2026-11-30-single-part-geometry.md)。
+
+## 已有样例待复核
 
 - [ ] 在更新后的三维复核页核对 T3-4GL-34 的三件分段下翼缘。4GKL-10 的两个折段方向缺少候选面的原因另查。
 
@@ -34,7 +75,7 @@
 - [x] 对账 232 个原编号和 511 个实例，修正箱壁、竖板、盖板间局部建模偏差导致的漏判，将同编号核对接入日常角色导出。
 - [x] 核验 H 梁斜交板沿腹板的成品板边、焊接及翼缘支承，复核三处节点的加劲板和对外连接板。
 - [x] 补采梁端对侧母材实体，核验两件 4473 覆盖坡口根部。全批余 182 件待核。
-- [x] 将焊接垫板准则改为单侧母材贴背加接头相关模型焊缝，不要求剖口或接头两侧焊接；已重新采集当前三构件。四个 4968 实例仍缺少自身焊缝记录，需确认模型中的定位焊事实。
+- [x] 旧版曾按单侧贴背加模型焊缝识别垫板。11 月 30 日已按缝根、对侧或隔板接头的实际构造修订，模型焊缝单列旁证。
 
 - [x] 从拓扑关系补齐拼板外伸主体与箱内隔板的间接支承识别；在 5GKZ-10 样例复核 4539/4954 和 6368，并新增结构关系回归。[关系设计与验证](docs/verification/2026-11-19-t3-topology-role-fixes.md)
 

@@ -25,10 +25,8 @@ COPLANAR_MM = 1.0
 
 # Parts touching / contact gap.
 CONTACT_GAP_MM = 3.0
-
-# Bevel holds when the cut face spans and sets back at least this much through the thickness.
-# Below it, record as a suspected modelling error only.
-BEVEL_MIN_MM = 1.0
+# Axial lookup for an identified whole profile end (11-18 attachment trial).
+PROFILE_END_SEARCH_MM = 10.0
 
 # Curved plate strip treated as flat when its thickness difference is within this.
 ARC_STRIP_FLAT_MM = 1.0

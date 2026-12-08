@@ -96,7 +96,7 @@ def section_findings(ledger, sections, plates, weld_hosts=None, contact_hosts=No
                     continue
                 distances = sorted(Point(end).distance(wall) for end in band["ends"])
                 welded = wid in (weld_hosts or {}).get(pid, ())
-                allowance = min(host["width"],band["width"])/2 if welded else .1
+                allowance = min(host["width"],band["width"])/2
                 if distances[0] <= allowance and distances[1] > band["width"]:
                     record(pid, "纵向加劲", [wid], tipGapMm=distances[0], modelWeld=welded)
                 if pid in excluded or distances[0] > min(host["width"],band["width"])/2:
@@ -155,7 +155,7 @@ def section_findings(ledger, sections, plates, weld_hosts=None, contact_hosts=No
                 sides = [LineString([a,b]) for a,b in zip(corners,corners[1:])]
                 supported = []
                 welded = (weld_hosts or {}).get(pid, set()) & walls.keys()
-                rooted = welded | ((contact_hosts or {}).get(pid, set()) & walls.keys())
+                rooted = (contact_hosts or {}).get(pid, set()) & walls.keys()
                 for side in sides:
                     if (side.length < .1*cell.length or
                             side.intersection(footprint.buffer(.2)).length < .1*side.length):
@@ -170,8 +170,7 @@ def section_findings(ledger, sections, plates, weld_hosts=None, contact_hosts=No
                     direction = wall["center"]-np.array(cell.centroid.coords[0])
                     normals.append(direction/np.linalg.norm(direction))
                 # The panel crosses this cavity and the box continues on both sides.
-                # A model weld to a local wall establishes assembly membership directly.
-                if (welded or any(a@b < -.94 for j,a in enumerate(supported) for b in supported[j+1:])
+                if (any(a@b < -.94 for j,a in enumerate(supported) for b in supported[j+1:])
                         or any(a@b < -.94 for j,a in enumerate(normals) for b in normals[j+1:])):
                     record(pid, "横向内隔板", roles, boundarySides=len(supported),
                            rootIds=sorted(rooted), weldedWallIds=sorted(welded),

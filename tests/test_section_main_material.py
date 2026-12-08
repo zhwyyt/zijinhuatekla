@@ -3,13 +3,89 @@ import unittest
 import numpy as np
 from shapely.geometry import Polygon, box, mapping
 
-from zijinhua_tekla.classifiers.body_membership import exposed_members, flat_spine_roles, longitudinal_body
+from zijinhua_tekla.classifiers.body_membership import exposed_members, longitudinal_body
+from zijinhua_tekla.classifiers import section_main_material as naming
+from zijinhua_tekla.classifiers.section_main_material import flat_spine_roles
 
 from zijinhua_tekla.classifiers.section_main_material import follow_shared_wall_cells, match_section, strip, trace_body_sections
 from tools.run_section_main_material import local_occupancy, local_side_attachment, settle_nonmembers
 
 
 class MainSectionTests(unittest.TestCase):
+    def test_section_name_cannot_change_membership(self):
+        import json
+        from hashlib import sha256
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from tools import run_section_main_material as runner
+
+        plates = dict(web=box(-5,-50,5,50), top=box(-30,50,30,60), bottom=box(-30,-60,30,-50))
+        axis = [0,0,1]
+        polygons = {pid:mapping(g) for pid,g in plates.items()}
+        group = dict(direction=axis, members={p:dict(partId=p,source="板") for p in plates},
+                     components=[dict(partIds=list(plates),prioritySupportMm=100)])
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            def write(name, **payload):
+                path = folder/name
+                path.write_text(json.dumps(dict(batchId="batch",**payload)), encoding="utf8")
+                return path
+            geo = write("geo",parts=[dict(id=p,part=p,assembly="sample",native=dict(profile="PL"))
+                                     for p in plates])
+            dirs = write("dirs",sourceSha256=sha256(geo.read_bytes()).hexdigest(),
+                         parts=[dict(partId=p,assembly="sample",regions=[dict(plateNormal=[1,0,0])]) for p in plates])
+            candidate = write("axis",assemblies=[dict(assembly="sample",groups=[group],geometryRelations=[],boltRelations=[])])
+            section = write("sections",assembly="sample",positions=list(plates),local=[],
+                            candidateSha256=sha256(candidate.read_bytes()).hexdigest(),
+                            primary=dict(direction=axis,basis=[[1,0],[0,1],[0,0]],frames=[
+                                dict(stationMm=z,sections=polygons,issues={}) for z in [0,100,200]]))
+            args = SimpleNamespace(geometry=geo,directions=dirs,candidates=candidate,section=section,output=folder)
+            def result():
+                runner.run(args)
+                data = json.loads((folder/"sample.json").read_bytes())
+                return data["system"], {p["partId"] for p in data["parts"] if p["state"]=="MAIN"}
+            self.assertEqual(result(), ("H",set(plates)))
+            self.assertIn("endLandCandidates",json.loads((folder/"sample.json").read_bytes())["missingFacts"])
+            with patch.object(naming,"match_section",return_value=[]), patch.object(naming,"flat_spine_roles",return_value={}):
+                self.assertEqual(result(), ("拼板（截面类型待定）",set(plates)))
+            with patch.object(runner, "name_plate_segment", return_value=(
+                    "任意名称", dict.fromkeys(plates, "整体型材段"))):
+                self.assertEqual(result(), ("任意名称",set(plates)))
+            with patch.object(runner,"longitudinal_body",return_value=[]), patch.object(naming,"match_section") as name:
+                self.assertEqual(result(), ("主体待核",set()))
+                name.assert_not_called()
+
+    def test_cross_naming_uses_fixed_members_at_adjacent_stations(self):
+        from shapely.affinity import rotate, translate
+        core = dict(web=box(-75,-5,100,5), low=box(-5,-60,5,-5), high=box(-5,5,5,80))
+        caps = dict(left=box(-85,-25,-75,25), right=box(100,-25,110,25),
+                    bottom=box(-25,-70,25,-60), top=box(-25,80,25,90))
+
+        def name(frames, members=None):
+            members = frozenset(frames[0]) if members is None else members
+            stations = []
+            for i,frame in enumerate(frames):
+                polygons = {p:rotate(g,31,origin=(0,0)) for p,g in frame.items()}
+                strips = [s for p,g in polygons.items() if (s:=strip(p,g))]
+                stations.append((100*i,strips,polygons,[0,1]))
+            return naming.name_plate_segment(members,stations,{})
+
+        full = core | caps
+        kind,roles = name([full]*3)
+        self.assertEqual(kind,"带翼缘十字")
+        self.assertEqual({p for p,r in roles.items() if r=="臂端翼缘"},set(caps))
+        self.assertEqual(name([core]*3)[0],"十字形")
+        self.assertEqual(name([dict(web=core["web"],across=box(-5,-60,5,80))]*3)[0],"十字形")
+        offset = full | dict(low=translate(core["low"],xoff=25))
+        detached = full | dict(top=translate(caps["top"],yoff=8))
+        enclosure = full | dict(left=box(-85,-70,-75,90),right=box(100,-70,110,90),
+                                top=box(-75,80,100,90),bottom=box(-75,-70,100,-60))
+        for frames in ([offset]*3, [detached]*3, [enclosure]*3, [offset,full,offset]):
+            self.assertNotIn(name(frames)[0],("十字形","带翼缘十字"))
+        self.assertNotIn(name([full]*3, frozenset(full)|{"unmeasured"})[0],("十字形","带翼缘十字"))
+
     def test_single_strip_continues_through_local_end_attachments(self):
         wide = box(0, 0, 600, 40)
         end = box(200, 40, 216, 130)
@@ -127,8 +203,10 @@ class MainSectionTests(unittest.TestCase):
         group = dict(members={pid:dict(partId=pid) for pid in ids})
         frames = [dict(stationMm=i*100,sections={p:mapping(g) for p,g in row.items()},issues={})
                   for i,row in enumerate(phases)]
-        members = longitudinal_body(dict(direction=[0,0,1],frames=frames), group,
-                                    {p:[[0,1,0]] for p in ids}, {})
+        scan = dict(direction=[0,0,1],frames=frames)
+        normals = {p:[[0,1,0]] for p in ids}
+        self.assertFalse(longitudinal_body(scan, group, normals, {}))
+        members = longitudinal_body(scan, group, normals, {}, {("low","new_low"):10,("high","new_high"):10})
         self.assertEqual(members,[set(row) for row in phases])
         self.assertEqual(flat_spine_roles(phases[0],{})["high"],"主体纵向条板")
         self.assertFalse(flat_spine_roles({"a":main,"b":high},{}))

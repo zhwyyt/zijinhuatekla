@@ -8,38 +8,18 @@ import json
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import LineString, Point, Polygon, mapping
-from shapely.ops import polygonize_full, unary_union
+from shapely.geometry import Polygon, mapping
 
+from ..geometry_facts.planar_shell import prepare_faces
 from .direction_groups import analyze_direction_groups
 
-NUM = 1e-6
-PLANE_TOL = 0.1
+from ..geometry_facts.sections import NUM, PLANE_TOL, basis, polygons, line_segments, slice_part, section_evidence
 
 
 def read(field):
     if not isinstance(field, dict) or field.get("status") != "READ":
         raise ValueError("required field not READ")
     return field["value"]
-
-
-def polygons(geometry):
-    if isinstance(geometry, Polygon):
-        return [geometry] if not geometry.is_empty else []
-    return [p for g in getattr(geometry, "geoms", []) for p in polygons(g)]
-
-
-def line_segments(geometry):
-    if isinstance(geometry, LineString):
-        return [geometry] if geometry.length > NUM else []
-    return [line for g in getattr(geometry, "geoms", []) for line in line_segments(g)]
-
-
-def basis(normal):
-    ref = np.eye(3)[np.argmin(np.abs(normal))]
-    u = np.cross(normal, ref)
-    u /= np.linalg.norm(u)
-    return np.stack([u, np.cross(normal, u)], axis=1)
 
 
 def prepare_part(part_id, evidence):
@@ -50,47 +30,9 @@ def prepare_part(part_id, evidence):
         result.update(position=read(value["reports"]["PART_POS"]), profile=read(value["profile"]),
                       runtimeType=value["runtimeType"])
         faces = read(read(value["finalSolid"])["faces"])
-        if not faces:
-            raise ValueError("empty final solid")
-        vertices, edges, prepared = [], Counter(), []
-        for face in faces:
-            normal = np.asarray(read(face["normal"]), float)
-            normal /= np.linalg.norm(normal)
-            loops = [np.asarray(read(loop["vertices"]), float) for loop in read(face["loops"])]
-            if not loops or any(p.ndim != 2 or p.shape[1] != 3 or len(p) < 3 or not np.isfinite(p).all() for p in loops):
-                raise ValueError("invalid face loop")
-            origin = loops[0][0]
-            residual = max(float(np.max(np.abs((loop-origin) @ normal))) for loop in loops)
-            if np.isfinite(normal).all() and residual > PLANE_TOL:
-                # The exported normal through the first corner can overstate
-                # warp. Fit only the working plane; retain the original 3D edges.
-                points = np.unique(np.concatenate(loops), axis=0)
-                origin = points.mean(axis=0)
-                _, _, axes = np.linalg.svd(points-origin, full_matrices=False)
-                fitted = axes[-1]
-                normal = fitted if normal @ fitted >= 0 else -fitted
-                residual = float(np.max(np.abs((points-origin) @ normal)))
-            if not np.isfinite(normal).all() or residual > PLANE_TOL:
-                raise ValueError("non-planar or invalid face")
-            uv = basis(normal)
-            region = Polygon()
-            for loop in loops:
-                ring = Polygon((loop-origin) @ uv)
-                if not ring.is_valid or ring.area <= NUM*NUM:
-                    raise ValueError("invalid planar ring")
-                region = region.symmetric_difference(ring)
-                vertices.extend(loop)
-                for a, b in zip(loop, np.roll(loop, -1, axis=0)):
-                    ka, kb = tuple(np.round(a / NUM).astype(np.int64)), tuple(np.round(b / NUM).astype(np.int64))
-                    if ka != kb:
-                        edges[tuple(sorted((ka, kb)))] += 1
-            prepared.append({"id": face["id"], "origin": origin, "normal": normal,
-                             "uv": uv, "region": region, "loops": loops, "residualMm": residual})
-        if any(count != 2 for count in edges.values()):
-            raise ValueError("non-closed planar shell edge incidence")
-        result.update(state="PLANAR_SHELL_READY", faces=prepared,
-                      points=np.unique(np.asarray(vertices), axis=0),
-                      maxPlaneResidualMm=max(face["residualMm"] for face in prepared))
+        plain = [dict(id=f["id"], normal=read(f["normal"]),
+                      loops=[dict(vertices=read(loop["vertices"])) for loop in read(f["loops"])]) for f in faces]
+        result.update(prepare_faces(plain))
     except (KeyError, TypeError, ValueError, np.linalg.LinAlgError) as error:
         result["reason"] = str(error)
     return result
@@ -157,81 +99,6 @@ def axis_candidates(parts):
     for index, item in enumerate(result):
         item.update(id=f"axis-{index+1}", state="CANDIDATE_ONLY")
     return result
-
-
-def slice_part(part, origin, direction, station):
-    """Intersect finite face material regions; preserve holes by parity."""
-    origin, direction = np.asarray(origin), np.asarray(direction)
-    uv = basis(direction)
-    segments = []
-    for face in part["faces"]:
-        n, o = face["normal"], face["origin"]
-        hits = []
-        distances = [(loop-origin) @ direction - station for loop in face["loops"]]
-        if all(np.max(np.abs(d)) < NUM for d in distances):
-            return {"state": "COPLANAR_STATION", "geometry": Polygon()}
-        for loop, ds in zip(face["loops"], distances):
-            for a, b, da, db in zip(loop, np.roll(loop, -1, axis=0), ds, np.roll(ds, -1)):
-                if abs(da) < 1e-10:
-                    hits.append(a)
-                if (da < 0 < db) or (db < 0 < da):
-                    hits.append(a + (b-a)*(da/(da-db)))
-        tangent = np.cross(n, direction)
-        if len(hits) < 2 or np.linalg.norm(tangent) < 1e-10:
-            continue
-        ordered = []
-        for hit in sorted(hits, key=lambda p: float(p @ tangent)):
-            if not ordered or np.linalg.norm(hit-ordered[-1]) > NUM:
-                ordered.append(hit)
-        for a, b in zip(ordered, ordered[1:]):
-            midpoint = ((a+b)/2-o) @ face["uv"]
-            if not face["region"].covers(Point(midpoint)):
-                continue
-            points = (np.array([a, b])-origin) @ uv
-            points = np.round(points / NUM) * NUM
-            if np.linalg.norm(points[0]-points[-1]) > NUM:
-                segments.append(LineString(points))
-    if not segments:
-        return {"state": "NO_INTERSECTION", "geometry": Polygon()}
-    net = unary_union(segments)
-    cells, cuts, dangles, invalid = polygonize_full(net)
-    if cuts.length + dangles.length + invalid.length > 4*NUM:
-        return {"state": "OPEN_SECTION", "geometry": Polygon(), "openLengthMm": cuts.length+dangles.length+invalid.length}
-    # Every cell is bounded by section lines; ray parity against ALL source
-    # boundaries distinguishes material cells from void cells (including holes).
-    edges = [(np.array(a), np.array(b)) for line in line_segments(net)
-             for a, b in zip(list(line.coords), list(line.coords)[1:])]
-    material = []
-    for cell in polygons(cells):
-        point = cell.representative_point()
-        crossings = sum(1 for a, b in edges if (a[1] > point.y) != (b[1] > point.y)
-                        and point.x < a[0] + (point.y-a[1])*(b[0]-a[0])/(b[1]-a[1]))
-        if crossings % 2:
-            material.append(cell)
-    if not material:
-        return {"state": "EMPTY_MATERIAL_UNRESOLVED", "geometry": Polygon()}
-    return {"state": "SECTION_READY", "geometry": unary_union(material)}
-
-
-def section_evidence(part_sections):
-    union = unary_union(list(part_sections.values()))
-    components = []
-    for component in sorted(polygons(union), key=lambda p: (-p.area, p.bounds)):
-        # Exterior alone does not prove a main wall. Inner plate ends can also
-        # touch it, so persist lengths without assigning manufacturing roles.
-        exterior = component.exterior
-        interiors = unary_union([LineString(ring.coords) for ring in component.interiors])
-        contributors = []
-        for part_id, section in part_sections.items():
-            overlap = section.intersection(component).area
-            if overlap > NUM*NUM:
-                contributors.append({"partId": part_id, "materialAreaMm2": overlap,
-                                     "exteriorLengthMm": section.boundary.intersection(exterior).length,
-                                     "interiorLengthMm": section.boundary.intersection(interiors).length})
-        components.append({"materialAreaMm2": component.area, "cavityCount": len(component.interiors),
-                           "cavityAreaMm2": sum(Polygon(r).area for r in component.interiors),
-                           "geometry": mapping(component), "contributors": contributors})
-    return components
 
 
 def run_trial(assembly, spacing=100.0, max_stations=500):

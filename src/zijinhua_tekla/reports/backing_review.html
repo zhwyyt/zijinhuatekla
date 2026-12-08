@@ -1,0 +1,170 @@
+<!doctype html><html lang="zh-CN" data-review="__VERSION__"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>焊接垫板复核 · T3</title><style>
+:root{--ink:#192d34;--sub:#50646b;--line:#cedbd9;--green:#126a59;--pale:#e5f3ec;--bg:#f2f5f2}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.5 Inter,"Microsoft YaHei",system-ui,sans-serif}h1,h2,h3,p{margin:0}header{background:#173735;color:white;display:flex;align-items:center;justify-content:space-between;padding:18px clamp(14px,3vw,54px);gap:16px}header h1{font-size:23px;letter-spacing:.035em}header small{font-size:12px;color:#cadecf}.shell{max-width:1850px;margin:auto;padding:16px clamp(10px,2vw,34px) 36px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button{padding:9px 14px;display:flex;align-items:center;gap:9px;font-weight:600}.tabs b{font:600 14px Inter,Arial,sans-serif}.tabs button[aria-pressed=true],.mode button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}button,select,input{font:inherit;color:inherit;border:1px solid #b9c9c5;border-radius:5px;background:white;padding:6px 9px;min-width:0}button{cursor:pointer}button:hover{border-color:var(--green);background:#edf5ef}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #148468;outline-offset:2px}button:disabled{opacity:.48;cursor:default}.layout{display:grid;grid-template-columns:minmax(250px,27%) minmax(0,1fr);gap:14px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:9px;overflow:hidden}.filters{padding:13px;display:grid;grid-template-columns:1fr 1.5fr;gap:8px;border-bottom:1px solid var(--line)}.wide{grid-column:1/-1}#list{max-height:61vh;min-height:90px;overflow:auto}#list button{display:block;text-align:left;width:100%;border:none;border-bottom:1px solid #e4ebe8;border-radius:0;padding:9px 15px;background:white}#list button:hover{background:#f3f7f5}#list button[aria-current=true]{background:var(--pale);box-shadow:inset 4px 0 var(--green)}#list b{font-weight:650}.sub{display:block;font-size:12px;color:var(--sub);overflow-wrap:anywhere}.rowTag{float:right;font-size:11px;color:#456059}.pager,.viewtop,.toolrow,.legend,.review,.facts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pager{padding:10px 13px;justify-content:space-between;font-size:12px;color:var(--sub)}.viewtop{justify-content:space-between;padding:12px 18px}.viewtop h2{font-size:22px}.mode{display:flex;gap:4px;flex-wrap:wrap}.mode button,.pager button,.review button{font-size:12px}.toolrow{padding:8px 15px;border-top:1px solid var(--line);background:#f7faf8;justify-content:space-between}.scene{position:relative;background:#edf3f1}canvas{width:100%;height:clamp(310px,43vh,520px);display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.message{position:absolute;inset:0;display:grid;place-content:center;color:var(--sub);text-align:center;padding:10px;pointer-events:none}.legend{padding:7px 15px;border-bottom:1px solid var(--line);font-size:12px;color:var(--sub);gap:6px 16px}.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.ev{padding:13px 18px}.ev h3{font-size:16px}.ev p{margin:6px 0;color:#36504f}.metrics{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.metric{padding:7px 12px;border-left:3px solid #89b5a3;background:#f0f6f2}.metric small{display:block;color:var(--sub)}.metric b{font-size:16px;font-variant-numeric:tabular-nums}.case{padding:8px 12px;background:#fff6e5;border-left:3px solid #bd893d;margin:8px 0}.facts{gap:5px 18px;font-size:13px}.facts span{overflow-wrap:anywhere}.partkey{font-size:12px;color:var(--sub)}details{border-top:1px solid var(--line);padding:8px 17px}summary{cursor:pointer;color:#32584e}details ul{margin:6px 0;padding-left:20px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;font-size:12px}.review{border-top:1px solid var(--line);padding:10px 17px}.review b{font-size:13px}.review button[aria-pressed=true]{background:#e0ecdf;border-color:var(--green);font-weight:650}#empty{padding:24px}.small{color:var(--sub);font-size:12px}.sidebar-foot{border-top:1px solid var(--line);padding:9px 12px;display:flex;align-items:center;justify-content:space-between}#boot{padding:20px}
+@media(max-width:840px){.shell{padding:8px}.layout{grid-template-columns:1fr}#list{max-height:170px}.tabs{gap:4px}.tabs button{font-size:12px;padding:6px 9px}header{padding:12px}header h1{font-size:19px}.viewtop,.ev{padding:10px}.filters{padding:8px}canvas{height:340px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style></head><body>
+<header><h1>焊接垫板复核</h1><small>T3 模型　/　2026.12.01</small></header>
+<div class="shell"><div id="boot" role="status">正在打开四批识别结果…</div><main hidden id="app"><nav class="tabs" id="tabs" aria-label="选择复核范围"></nav>
+<div class="layout"><aside class="panel"><div class="filters"><input class="wide" id="search" type="search" aria-label="在当前范围搜索" placeholder="搜索零件号、构件号或实例 ID"><select id="batch" aria-label="批次"><option value="">全部批次</option><option>99</option><option>511</option><option>6028</option><option>9258</option></select><select id="subset" aria-label="进一步筛选"></select></div><div class="pager"><span id="count"></span><span><button id="back" aria-label="上一页">‹</button> <button id="forward" aria-label="下一页">›</button></span></div><div id="list" aria-label="实例列表"></div><div class="sidebar-foot"><small id="reviewCount"></small><button id="exportBtn">导出人工记录</button></div></aside>
+<article class="panel"><div id="empty" hidden>当前条件没有匹配的实例。</div><div id="detail"><div class="viewtop"><div><h2 id="title"></h2><span class="sub" id="identity"></span></div><div><button id="previous">上一件</button> <button id="next">下一件</button></div></div>
+<div class="toolrow"><div class="mode" id="modes" aria-label="三维视图"><button data-m="joint">接头特写</button><button data-m="whole">整构件定位</button><button data-m="solo">仅看本件</button></div><button id="reset">复位视角</button></div>
+<div class="scene"><canvas id="model" aria-label="当前实例及其接头的三维模型"></canvas><span class="message" id="notice" role="status"></span></div><div class="legend" id="legend"></div>
+<div id="evidence" class="ev"></div><details id="relDetails"><summary id="relSummary">几何关系记录</summary><ul id="relList"></ul></details><details id="sourceDetails"><summary>上游角色原始记录</summary><pre id="raw"></pre></details>
+<div class="review"><b>我的判断</b><div id="decisions" class="mode"></div><small class="small" id="saved" role="status"></small></div></div></article></div></main></div>
+__PACKED__
+<script>
+'use strict';
+const $=id=>document.getElementById(id), make=(t,txt,cls)=>{const e=document.createElement(t);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e};
+async function unpack(key){const bin=Uint8Array.from(atob($(key).textContent),c=>c.charCodeAt(0));return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}
+const cache=new Map();
+function meshChunk(k){if(!cache.has(k)){if(cache.size>=12)cache.delete(cache.keys().next().value);cache.set(k,unpack(k))}return cache.get(k)}
+const groups={
+  fresh:'新增待人工核图',assigned:'全部自动垫板',collision:'连接与背衬待核',
+  missed:'人工垫板仍待核',cover:'人工贴板对照',pending:'全部角色待核',local:'全部局部背衬'
+};
+const subs={collision:[['wasConnection','原判连接板，本轮转待核']],fresh:[['unnamed','模型无名称']],assigned:[['human','已有人工作为垫板的结论']],pending:[['missing','缺少最终实体']]};
+const rulename={FACE_CONTACT:'有限面接触',FACE_GAP:'有限面间隙',EDGE_CONTACT:'有限边接触',EDGE_GAP:'有限边间隙',CROSSING_PLANES:'两面相交',NEGATIVE_OFFSET:'负偏移'};
+const storageKey='t3-backing-review-20261201-'+document.documentElement.dataset.review, answers=['是焊接垫板','是贴板','是连接板','是加劲板','其他用途','需查图确认'];
+let marks={};try{marks=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch{}
+let data,rows=[],selected,filtered=[],index=0,tab='assigned',mode='joint',version=0,scene=[],yaw=-.63,pitch=.46,zoom=1,pan=[0,0],drag=null,raf=0;
+const part=id=>data.parts[selected.b][id], key=r=>r.b+'/'+r.id;
+function tabMatch(r,t){
+ switch(t){
+ case 'fresh':return r.fresh;
+ case 'assigned':return r.role==='焊接垫板';
+ case 'collision':return r.role==='待核'&&r.backing&&Boolean(r.e.competing?.['连接板']);
+ case 'missed':return r.role==='待核'&&r.manual==='焊接垫板';
+ case 'cover':return r.manual==='贴板';
+ case 'pending':return r.role==='待核';
+ case 'local':return r.backing?.state==='局部背衬见证';
+ }
+}
+function special(r,s){
+ if(s==='wasConnection')return r.formerRole==='连接板';
+ if(s==='unnamed')return !r.name;
+ if(s==='human')return r.manual==='焊接垫板';
+ if(s==='missing')return !data.parts[r.b][r.id][3];
+ if(s==='reviewed')return Boolean(marks[key(r)]);
+ return true;
+}
+function fillSubs(){const menu=$('subset');menu.replaceChildren(new Option('全部条件',''));for(const [s,l] of [...(subs[tab]||[]),['reviewed','已有人工记录']]){const count=rows.filter(r=>tabMatch(r,tab)&&special(r,s)&&(!$('batch').value||r.b===$('batch').value)).length;menu.add(new Option(l+' · '+count,s))}}
+const backing=r=>r?.backing?.evidence;
+function runs(b){
+ if(!b)return [];
+ const segments=(b.backedCutLands||b.hostOuterEdgeRuns||[]).map(x=>x.rootEndpoints).filter(Boolean);
+ return segments.length?segments:b.rootEndpoints?[b.rootEndpoints]:[];
+}
+function label(id){const p=part(id);return (p?.[0]?p[0]+' · ':'')+id}
+function filter(prefer){const query=$('search').value.trim().toLowerCase(),batch=$('batch').value,s=$('subset').value;filtered=rows.filter(r=>tabMatch(r,tab)&&(!batch||batch===r.b)&&special(r,s)&&(!query||[r.id,...data.parts[r.b][r.id].slice(0,2),r.name].join(' ').toLowerCase().includes(query)));index=Math.max(0,filtered.findIndex(r=>key(r)===prefer));show(index)}
+function chooseTab(t,pref,subset=''){tab=t;for(const el of $('tabs').children)el.setAttribute('aria-pressed',el.dataset.tab===t);$('search').value='';fillSubs();$('subset').value=subset;filter(pref)}
+function renderList(){const start=Math.floor(index/30)*30;const list=$('list');list.replaceChildren();filtered.slice(start,start+30).forEach((r,j)=>{const p=data.parts[r.b][r.id],el=make('button');el.setAttribute('aria-current',start+j===index);el.append(make('small',marks[key(r)]?'已记录':r.role,'rowTag'),make('b',p[0]||r.id),make('span',p[1]+'　·　'+r.id,'sub'));el.onclick=()=>show(start+j);list.append(el)});$('count').textContent=filtered.length?(index+1)+' / '+filtered.length.toLocaleString()+' 件':'0 件';$('back').disabled=start===0;$('forward').disabled=start+30>=filtered.length;$('previous').disabled=index===0;$('next').disabled=index>=filtered.length-1}
+function participants(r){
+ const ids=new Map(),b=backing(r);
+ function add(id,label,type){if(!id||id===r.id)return;id=String(id);const prev=ids.get(id);if(prev){if(!prev.labels.includes(label))prev.labels.push(label)}else ids.set(id,{labels:[label],type})}
+ if(b){for(const land of b.backedCutLands||[])add(land.host,'切口所在母材','host'); if(b.host)add(b.host,'贴合母材','host'); if(b.diaphragm){add(b.diaphragm,'隔板','host');add(b.seamWall,'箱壁','other')}else (b.hosts||[]).forEach((id,i)=>add(id,i?'对侧母材':'本侧母材',i?'other':'host'))}
+ for(const [role,ev] of Object.entries(r.e.competing||{})){if(role==='焊接垫板')continue;for(const id of ev.hosts||[])add(id,role+'依据中的母材','host');for(const id of ev.counterparts||[])add(id,role+'对侧','other');for(const id of Object.keys(ev.supports||{}))add(id,role+'支承件','host')}
+ if(!b)for(const id of r.e.hosts||[])add(id,'角色记录关联件','host');
+ if(!ids.size)for(const [id,scope] of r.neighbors)add(id,scope==='BOLT'?'螺栓关联件':'几何邻件','neighbor');
+ return ids
+}
+function fmt(v,d=2){return Number(v).toLocaleString('zh-CN',{maximumFractionDigits:d,minimumFractionDigits:0})}
+function range(v){return v.map(x=>Math.abs(x)<.0005?'0':fmt(x,3)).join(' ～ ')}
+function textLine(parent,text,cls){if(text)parent.append(make('p',text,cls))}
+function explain(r){
+ const el=$('evidence');el.replaceChildren();const b=backing(r),e=r.e;
+ const assessment=r.manual;
+ el.append(make('h3','自动判定 · '+r.role));
+ if(r.e.reason)textLine(el,r.e.reason,'warning');
+ if(assessment)textLine(el,'已有人工结论 · '+assessment);
+ if(r.backing?.state==='局部背衬见证')textLine(el,'本件有局部背衬证据。','case');
+ if(b){textLine(el,b.jointSource);
+ for(const land of b.backedCutLands||[]){
+   textLine(el,'小板 '+land.rootFace+' 托住 '+label(land.host)+' 的缝根 '+fmt(land.rootLengthMm)+' mm。母材承接面 '+land.hostFace+' → 钝边面 '+land.landFace+' → 斜切面 '+land.bevelFace+'。');
+ }const metrics=make('div',undefined,'metrics');function metric(l,v){const m=make('div',undefined,'metric');m.append(make('small',l),make('b',v));metrics.append(m)}
+ if(b.rootLengthMm!=null)metric('根部覆盖长度',fmt(b.rootLengthMm)+' mm');if(b.rootGapMm!=null)metric('根部开口',fmt(b.rootGapMm)+' mm');if(b.landHeightMm!=null)metric('钝边高度',fmt(b.landHeightMm)+' mm');if(b.signedOffsetsMm)metric('贴合面有向偏差',range(b.signedOffsetsMm)+' mm');if(metrics.childNodes.length)el.append(metrics);
+ }
+ if(e.competing){const box=make('div',undefined,'case');for(const [role,ev] of Object.entries(e.competing)){const detail=[ev.jointSource,ev.counterparts?.length?'对侧 '+ev.counterparts.map(label).join('、'):'',ev.hosts?.length?'母材 '+ev.hosts.map(label).join('、'):'',ev.orientation,ev.source].filter(Boolean).join('；');textLine(box,role+'　'+(detail||'详见上游角色记录'))}el.append(box)}
+ if(e.bodyReason)textLine(el,e.bodyReason);if(e.candidate)textLine(el,'上游候选用途　'+e.candidate);
+
+ const ids=participants(r),facts=make('div',undefined,'facts');for(const [id,info] of ids)facts.append(make('span',info.labels.join(' / ')+'　'+label(id)+(part(id)?.[3]?'':'（实体缺项）')));el.append(facts);
+ const fs=[];if(b?.rootFace)fs.push('小板 '+b.rootFace);if(b?.hostFace)fs.push('母材 '+b.hostFace);if(b?.bevelFace)fs.push('本侧接头 '+b.bevelFace);if(b?.opposingFace)fs.push('对侧接头 '+b.opposingFace);if(b?.contactFaces)fs.push('小板 '+b.contactFaces[0],'隔板 '+b.contactFaces[1]);if(fs.length)textLine(el,'证据引用面　'+fs.join('　/　'),'partkey');
+ textLine(el,'Tekla 模型名称　'+(r.name||'未填写')+'　·　供人工对照','partkey');
+ $('raw').textContent=JSON.stringify({自动角色:r.role,角色证据:e,背衬:r.backing},null,2);$('relSummary').textContent='几何与螺栓关联记录（'+r.neighbors.length+' 条）';$('relList').replaceChildren();
+ for(const [other,scope,j,cs] of r.neighbors){const li=make('li');li.append(make('b',(scope==='BOLT'?'螺栓组':scope==='WITHIN_ASSEMBLY'?'构件内':'跨构件')+'　'+label(other)));if(scope==='BOLT')li.append(document.createTextNode('　组 ID '+cs));else for(const [kind,faces,gap,area,len,state] of cs){const s=[({'COPLANAR':'同面','CLEARANCE':'留缝','INTERFERENCE':'干涉'})[state]||state||rulename[kind]||kind,faces.length?'本件 '+faces[j]+' / 对件 '+faces[1-j]:'',gap?'有向偏差 '+range(gap)+' mm':'',area!=null?'面积 '+fmt(area)+' mm²':'',len!=null?'长度 '+fmt(len)+' mm':''];li.append(make('div',s.filter(Boolean).join('　'),'sub'))}$('relList').append(li)}
+}
+function show(i){index=i;selected=filtered[i];version++;scene=[];renderList();$('detail').hidden=!selected;$('empty').hidden=!!selected;if(!selected)return;
+ const r=selected,p=part(r.id);$('title').textContent=p[0]||r.id;$('identity').textContent='构件 '+p[1]+'　/　实例 '+r.id+'　/　批次 '+r.b+(p[2]?'　/　'+p[2]:'');$('relDetails').open=$('sourceDetails').open=false;explain(r);review();mode='joint';loadScene();const url=new URL(location.href);url.hash=key(r);
+ if(url.protocol!=='file:'){
+   url.searchParams.set('group',tab);
+   if($('subset').value)url.searchParams.set('subset',$('subset').value);else url.searchParams.delete('subset');
+ }
+ history.replaceState(null,'',url);
+ const sel=$('list').querySelector('[aria-current=true]');if(sel){const list=$('list');const offset=sel.getBoundingClientRect().top-list.getBoundingClientRect().top;if(offset<0||offset+sel.offsetHeight>list.clientHeight)list.scrollTop+=offset}
+}
+function review(){let decision=marks[key(selected)]||'';for(const el of $('decisions').children)el.setAttribute('aria-pressed',el.textContent===decision);$('saved').textContent=decision?'已记在本浏览器':'尚未记录';$('reviewCount').textContent='本地标注 '+Object.keys(marks).length+' 件'}
+function storeAnswer(value){const k=key(selected);if(marks[k]===value)delete marks[k];else marks[k]=value;let ok=true;try{localStorage.setItem(storageKey,JSON.stringify(marks))}catch{ok=false}review();renderList();const s=$('subset').value;fillSubs();$('subset').value=s;if(s==='reviewed'&&!marks[k])filter();if(!ok)$('saved').textContent='仅本次打开有效，请导出记录'}
+function download(){
+ const out=rows.filter(r=>marks[key(r)]).map(r=>({
+  批次:r.b,批次ID:data.batches[r.b],实例:r.id,零件号:data.parts[r.b][r.id][0],构件:data.parts[r.b][r.id][1],
+  自动结果:r.role,已有人工结论:r.manual,本次人工判断:marks[key(r)]
+ }));
+ const a=make('a'), url=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
+ a.href=url;a.download='焊接垫板人工复核.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const canvas=$('model'), colors={active:[237,151,55],host:[116,172,153],other:[123,156,204],neighbor:[169,187,184],context:[207,217,213]};
+const desc={active:'当前小板 / 零件',host:'关联母材 / 隔板',other:'对侧件 / 箱壁',neighbor:'几何或螺栓邻件',context:'同构件其他件'};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+let roll=0,activeMesh=null;const highlight=make('input');highlight.type='checkbox';highlight.checked=true;const hiLabel=make('label',undefined,'small');hiLabel.append(highlight,document.createTextNode(' 透视突出本件'));$('reset').before(hiLabel);highlight.onchange=queue;
+function camera(){const c=Math.cos(yaw),s=Math.sin(yaw),h=Math.cos(pitch),v=Math.sin(pitch);
+ const a=[c,s,0],b=[s*v,-c*v,-h],d=[s*h,-c*h,v],cr=Math.cos(roll),sr=Math.sin(roll);return [a.map((x,i)=>cr*x+sr*b[i]),a.map((x,i)=>-sr*x+cr*b[i]),d]}
+function resetCamera(){let be=backing(selected),fid=be?.backedCutLands?.[0]?.rootFace||be?.rootFace||be?.contactFaces?.[0],normal=activeMesh?.[1][activeMesh[2].indexOf(fid)]?.[0];yaw=-.66;pitch=.47;roll=0;zoom=1;pan=[0,0];
+ if(normal){let n=normal;if(n[2]<-.2)n=n.map(x=>-x);yaw=Math.hypot(n[0],n[1])<.05?-.66:Math.atan2(n[0],-n[1])+.48;pitch=Math.max(-1.04,Math.min(1.04,Math.asin(Math.max(-1,Math.min(1,n[2])))+.25))}
+ if(mode==='joint'&&runs(be).length){const [a,b]=runs(be)[0],dir=b.map((v,i)=>v-a[i]),[rx,ry]=camera();roll=Math.atan2(dot(dir,ry),dot(dir,rx));if(Math.abs(roll)>Math.PI/2)roll+=Math.PI}
+ queue()}
+function legend(){const l=$('legend');l.replaceChildren();for(const type of Object.keys(colors)){if(!scene.some(p=>p.type===type))continue;const el=make('span'),sw=make('i',undefined,'sw');sw.style.background='rgb('+colors[type]+')';el.append(sw,document.createTextNode(desc[type]));l.append(el)}
+ if(runs(backing(selected)).length&&activeMesh&&mode!=='solo'){const x=make('span'),sw=make('i',undefined,'sw');sw.style.background='#ad225a';x.append(sw,document.createTextNode('根部覆盖线'));l.append(x)}l.append(make('span','拖动旋转 · 滚轮缩放 · Shift+拖动平移','small'))}
+async function loadScene(){const tick=++version,r=selected;for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===mode);
+ scene=[];activeMesh=null;legend();queue();if(!part(r.id)[3]){$('notice').textContent='本实例缺少可显示的最终实体。';return}
+ $('notice').textContent='正在读取实例实体…';const ids=new Map([[r.id,'active']]),ps=participants(r),p=part(r.id);
+ if(mode!=='solo')for(const [i,info] of ps)ids.set(i,info.type);
+ if(mode==='whole')for(const [i,meta] of Object.entries(data.parts[r.b]))if(meta[1]===p[1]&&!ids.has(i))ids.set(i,'context');
+ try{const chunks=new Map();await Promise.all([...new Set([...ids.keys()].map(i=>part(i)?.[4]).filter(Boolean))].map(async k=>chunks.set(k,await meshChunk(k))));if(tick!==version)return;
+ const b=backing(r);const hilites=new Map();function face(id,f){if(f){if(!hilites.has(id))hilites.set(id,new Set());hilites.get(id).add(f)}}
+ if(b){for(const w of b.backedCutLands||[]){face(r.id,w.rootFace);for(const f of [w.hostFace,w.landFace,w.bevelFace])face(w.host,f)}face(r.id,b.rootFace||b.contactFaces?.[0]);face(b.host||b.hosts?.[0],b.hostFace||b.bevelFace);face(b.hosts?.[1],b.opposingFace);face(b.diaphragm,b.contactFaces?.[1])}
+ for(const [id,type] of ids){const mesh=chunks.get(part(id)?.[4])?.[id];if(mesh)scene.push({id,type,mesh,highlighted:hilites.get(id)})}
+ activeMesh=scene.find(p=>p.id===r.id)?.mesh;$('notice').textContent=activeMesh?'':'本实例缺少最终实体。';legend();resetCamera()
+ }catch(err){if(tick===version){$('notice').textContent='实体读取失败：'+err.message;console.error(err)}}}
+const blankBox=()=>[Infinity,Infinity,-Infinity,-Infinity];
+function expand(box,x,y){if(x<box[0])box[0]=x;if(y<box[1])box[1]=y;if(x>box[2])box[2]=x;if(y>box[3])box[3]=y}
+function queue(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})}
+function draw(){const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const ratio=Math.min(devicePixelRatio||1,2),w=rect.width,h=rect.height;
+ if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
+ const ctx=canvas.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#edf3f1';ctx.fillRect(0,0,w,h);if(!scene.length)return;
+ const [rx,ry,depth]=camera(),full=blankBox(),local=blankBox(),project=pt=>[dot(pt,rx),dot(pt,ry),dot(pt,depth)];
+ const projected=scene.map(p=>{const pts=p.mesh[0].map(project),box=blankBox();for(const [x,y] of pts){expand(box,x,y);expand(full,x,y);if(p.type==='active')expand(local,x,y)}return {...p,pts,box}});
+ const b=mode==='whole'?full:local,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,k=Math.min(w/Math.max(b[2]-b[0],1),h/Math.max(b[3]-b[1],1))*(mode==='joint'?.62:.82)*zoom;
+ const tx=w/2+pan[0]-cx*k,ty=h/2+pan[1]-cy*k,faces=[];
+ for(const p of projected){if(tx+p.box[2]*k<0||ty+p.box[3]*k<0||tx+p.box[0]*k>w||ty+p.box[1]*k>h)continue;
+ const [v,fs,fids]=p.mesh;fs.forEach(([n,rings],i)=>{const ring=rings[0];const z=ring.reduce((sum,j)=>sum+p.pts[j][2],0)/ring.length;faces.push({p,rings,z,light:.78+.20*Math.abs(dot(n,depth)),hit:p.highlighted?.has(fids[i])})})}
+ faces.sort((a,b)=>highlight.checked?Number(a.p.type==='active')-Number(b.p.type==='active')||a.z-b.z:a.z-b.z);
+ for(const f of faces){const shade=colors[f.p.type].map(x=>Math.round(x*f.light));ctx.fillStyle='rgb('+shade+')';ctx.strokeStyle=f.hit?'#4d513f':f.p.type==='active'?'#72532f':f.p.type==='context'?'#aabbb4':'#627b77';ctx.lineWidth=f.hit?1.45:f.p.type==='active'?1:.65;ctx.beginPath();
+ for(const ring of f.rings){ring.forEach((idx,j)=>{const pt=f.p.pts[idx],x=tx+pt[0]*k,y=ty+pt[1]*k;if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath()}ctx.fill('evenodd');ctx.stroke()}
+ for(const endpoints of mode==='solo'?[]:runs(backing(selected))){const [a,b]=endpoints.map(project).map(pt=>[tx+pt[0]*k,ty+pt[1]*k]);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle='#ad225a';ctx.lineWidth=2;ctx.stroke()}
+ if(mode==='whole'){const x=tx+(local[0]+local[2])*k/2,y=ty+(local[1]+local[3])*k/2;ctx.beginPath();ctx.arc(x,y,Math.max(7,Math.min(18,(local[2]-local[0])*k/2+4)),0,2*Math.PI);ctx.strokeStyle='#983e14';ctx.lineWidth=1.5;ctx.stroke()}
+}
+for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.m;loadScene()};$('reset').onclick=resetCamera;
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if(e.shiftKey){pan[0]+=dx;pan[1]+=dy}else{yaw+=dx*.009;pitch=Math.max(-1.54,Math.min(1.54,pitch+dy*.009))}queue()};
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null};canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.05,Math.min(80,zoom*Math.exp(-e.deltaY*.0016)));queue()},{passive:false});
+new ResizeObserver(queue).observe(canvas);
+
+async function init(){data=await unpack('catalog');rows=data.rows;$('batch').replaceChildren(new Option('全部批次',''),...Object.keys(data.batches).map(k=>new Option(k,k)));for(const [k,title] of Object.entries(groups)){const btn=make('button',title);btn.dataset.tab=k;btn.append(make('b',rows.filter(r=>tabMatch(r,k)).length.toLocaleString()));btn.onclick=()=>chooseTab(k);$('tabs').append(btn)}
+ for(const s of answers){const b=make('button',s);b.onclick=()=>storeAnswer(s);$('decisions').append(b)}
+ $('batch').onchange=()=>{const prior=document.getElementById("subset").value;fillSubs();document.getElementById("subset").value=prior;filter()};$('subset').onchange=$('search').oninput=()=>filter();$('exportBtn').onclick=download;
+ $('previous').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);$('back').onclick=()=>show((Math.floor(index/30)-1)*30);$('forward').onclick=()=>show((Math.floor(index/30)+1)*30);
+ $('app').hidden=false;$('boot').hidden=true;
+ const pick=rows.find(r=>key(r)===location.hash.slice(1));
+ const wanted=new URLSearchParams(location.search).get('group');
+ const initialTab=groups[wanted]?wanted:pick?Object.keys(groups).find(t=>tabMatch(pick,t)):'fresh';
+ chooseTab(initialTab,pick?key(pick):undefined,new URLSearchParams(location.search).get('subset')||'');}
+init().catch(err=>{$('boot').hidden=false;$('boot').textContent='数据加载失败：'+err.message;console.error(err)});
+</script></body></html>

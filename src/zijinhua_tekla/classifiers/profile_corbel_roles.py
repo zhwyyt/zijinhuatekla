@@ -3,66 +3,45 @@ from itertools import combinations
 import re
 
 import numpy as np
-from shapely.geometry import Polygon
 
-from .attachment_regions import attachment_clusters, end_witnesses, face_cache
+from .plate_joint_roles import plate_panel
+from ..interpretation.node_roles import bolted_web_and_flanges
+from .attachment_regions import attachment_clusters, root_interfaces
+from ..geometry_facts.material_boundary import measured_vertices as _points
+from ..geometry_facts.profile_attachments import profile_plate_position
 from ..rules import norm_spec
 from .. import tolerances as tol
 
 
 TOL_MM = 0.1
-PARALLEL = tol.PARALLEL_COS
 DIM = r"(\d+(?:\.\d+)?)"
 H_SECTION = re.compile(r"(?:BH|H)" + r"\*".join([DIM] * 4))
 
 
-def _axes(frame):
-    x = np.asarray(frame["axisX"], dtype=float)
-    y = np.asarray(frame["axisY"], dtype=float)
-    x = x / np.linalg.norm(x)
-    z = np.cross(x, y)
-    z = z / np.linalg.norm(z)
-    return np.column_stack((x, np.cross(z, x), z))
-
-
 def _external_joints(row):
-    return {e["other"]: sorted({r["id"] for r in e["relations"]})
-            for e in row["externalRelations"] if e["relations"]}
+    result = {}
+    for edge in row["externalRelations"]:
+        ids = [r["id"] for r in edge["relations"] if r["kind"] in ("有限面贴合","有限面间隙","模型螺栓")]
+        if ids:
+            result[edge["other"]] = sorted(set(ids),key=str)
+    return result
 
 
 def _plate_role(plate, core, dims, hits, side, joints):
     finding = dict(role="待核附件", externalJoints=joints)
     if plate["family"] not in ("直板", "轮廓板") or not hits:
         return finding
-    axes = _axes(core["frame"])
-    origin = np.asarray(core["frame"]["origin"])
-    plate_faces = {f["id"]: f for f in plate["finalFaces"]}
-    normal = np.asarray(plate_faces[plate["largestFace"]]["normal"])
-    if abs(normal @ axes[:, 0]) < PARALLEL:
+    measured = profile_plate_position(plate, core, dims, hits, side, TOL_MM)
+    if measured["state"] == "UNAVAILABLE":
+        finding["factIssue"] = measured["reason"]
         return finding
-
-    height, width, web, flange = dims
-    vertices = np.concatenate([loop["vertices"] for f in plate_faces.values() for loop in f["loops"]])
-    transverse = (vertices - origin) @ axes[:, 2]
-    overhang = float(max(abs(transverse)) - width / 2)
-    # Contact coordinates and face normals together distinguish the web from
-    # a flange or an end cut crossing the same coordinate.
-    core_faces = {f["id"]: f for f in core["finalFaces"]}
-    web_faces, flange_faces = [], []
-    for h in hits:
-        fid = h["faces"][side]
-        n = np.asarray(core_faces[fid]["normal"]) @ axes
-        _, y, z = (np.asarray(h["point"]) - origin) @ axes
-        if abs(n[2]) >= PARALLEL and abs(abs(z) - web/2) <= TOL_MM:
-            web_faces.append(fid)
-        if abs(n[1]) >= PARALLEL and abs(abs(y) - (height/2 - flange)) <= TOL_MM:
-            flange_faces.append(fid)
-    finding.update(webFaces=web_faces, flangeFaces=flange_faces, beyondFlangeMm=overhang)
-    on_web_side = transverse.min() >= web/2 - TOL_MM or transverse.max() <= -web/2 + TOL_MM
-    if on_web_side and web_faces and flange_faces:
-        if overhang > TOL_MM and joints:
+    if measured["state"] != "READY":
+        return finding
+    finding.update({key: measured[key] for key in ("webFaces", "flangeFaces", "beyondFlangeMm")})
+    if measured["onWebSide"] and measured["webFaces"] and measured["flangeFaces"]:
+        if measured["beyondFlangeMm"] > TOL_MM and joints:
             finding["role"] = "接口连接板"
-        elif abs(overhang) <= TOL_MM and not joints:
+        elif abs(measured["beyondFlangeMm"]) <= TOL_MM and not joints:
             finding["role"] = "横向加劲板"
     return finding
 
@@ -70,6 +49,7 @@ def _plate_role(plate, core, dims, hits, side, joints):
 def recognize_profile_corbels(attachments, geometry, host_type):
     """Consume independently identified branches. Names and marks are display fields only."""
     contacts = _contact_index(attachments)
+    contacts.update({tuple(e["parts"]):e["contacts"] for e in attachments.get("branchInterfaces",[])})
     units, review, inventory = [], [], {}
     for pid, branch in sorted(attachments["profileBranches"].items()):
         core = geometry[pid]
@@ -87,6 +67,18 @@ def recognize_profile_corbels(attachments, geometry, host_type):
         for member in branch["shared"]:
             roles[member] = dict(role="共用板")
 
+        root = branch.get("rootInterface")
+        if root:
+            anchor=np.asarray(root["point"])
+            outer_bolts=sorted({w["id"] for member in branch["members"]
+                                for e in rows[member]["externalRelations"] for w in e.get("boltWitnesses",[])
+                                if any((np.asarray(p)-anchor)@branch["direction"] >= branch["projectedLengthMm"]/2
+                                       for p in w["points"])})
+            mode=root["bolt"]["state"]
+            method="根部螺栓连接" if mode=="BOLTED" else "根部连接方式待核"
+            if mode=="NO_PAIR_BOLT" and outer_bolts and not core.get("boltGroups") and not core.get("openings"):
+                method="根部推定焊接"
+            roles[pid]["rootConnection"]=dict(root,method=method,outerBoltIds=outer_bolts)
         if len(roles) < 2:
             continue
         reason = ""
@@ -96,6 +88,8 @@ def recognize_profile_corbels(attachments, geometry, host_type):
             reason = "缺少主体根部见证"
         elif not any(v.get("externalJoints") for v in roles.values()):
             reason = "缺少可追溯的分支外端接口"
+        if root and min(root["signedOffsetsMm"])>tol.CONTACT_GAP_MM and not outer_bolts:
+            reason="较大根部间隙已有对侧，分支外端连接尚待定位"
         if reason:
             review.append(dict(core=pid, reason=reason, memberIds=list(roles)))
             continue
@@ -107,12 +101,18 @@ def recognize_profile_corbels(attachments, geometry, host_type):
         for member, finding in roles.items():
             item = inventory.setdefault(member, dict(part=geometry[member]["part"], unitRoles={}))
             item["unitRoles"][unit_id] = finding["role"]
+            if finding.get("factIssue"):
+                item["memberReview"] = finding["factIssue"]
+            if "rootConnection" in finding:
+                item["rootConnection"]=finding["rootConnection"]
     return dict(assembly=attachments["assembly"], hostType=host_type, units=units,
                 review=review, materialInstances=inventory)
 
 
 def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None, splice_ids=()):
     """Establish unit boundaries before naming the material inside them."""
+    if not attachments.get("relationSchema"):
+        raise ValueError("缺少同批有限面边关系，请重建跨件关系和附件清单")
     result = recognize_profile_corbels(attachments, geometry, host_type)
     for unit in result["units"]:
         core = unit["core"]
@@ -125,10 +125,7 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
     pairs = _contact_index(attachments)
     joined = [e["parts"] for c in attachments["modelComponents"] for e in c["internalRelations"]
               if e["relations"]]
-    hosts = {p:face_cache(geometry[p]) for p in attachments["bodyIds"]}
     available = exterior-set(splice_ids)
-    edge_links = _external_plate_edges(available-occupied, rows, geometry, pairs)
-    pairs.update(edge_links)
     result["standaloneConnections"] = {}
     for members in attachment_clusters(available, [*pairs,*joined]):
         if occupied.intersection(members):
@@ -142,15 +139,15 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
                 result["standaloneConnections"][p] = interfaces[p]
             continue
         points = [q for p in interfaces for e in rows[p]["externalRelations"]
-                  for r in e["relations"] if r["kind"]=="模型螺栓" for q in r.get("points",[])]
+                  for r in e["relations"] if r["kind"] in ("模型螺栓","有限面贴合","有限面间隙") for q in r.get("points",[])]
         roots = []
         if points and body_axis is not None:
             for p in members:
-                faces = face_cache(geometry[p])
-                for fid,n,rings,lo,hi in faces:
-                    if abs(n@body_axis) >= .866:
-                        continue
-                    for hit in end_witnesses([(fid,n,rings,lo,hi)],hosts,n):
+                normals = geometry[p]["localGeometry"]["facePlanes"]
+                witnesses = root_interfaces(p,rows[p]["roots"])
+                for hit in witnesses:
+                    n = np.asarray(normals[hit["faces"][0]]["normal"])
+                    if abs(n@body_axis) < .866 and hit["overlapMm2"]>0:
                         anchor = np.array(hit["point"])
                         outward = -n
                         reach = max((_points(geometry[p])-anchor)@outward)
@@ -158,7 +155,7 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
                         interface_offset = delta@outward
                         if reach <= .1 or interface_offset < reach/2:
                             continue
-                        if geometry[p]["family"] in ("直板","轮廓板") and abs(n @ _plate_normal(geometry[p])) > .94:
+                        if geometry[p]["family"] in ("直板","轮廓板") and (plate_panel(geometry[p]) is None or abs(n @ _plate_normal(geometry[p])) > .94):
                             continue  # A lap on a broad face is a connection, not a cantilever root.
                         roots.append(dict(hit, member=p, direction=outward.tolist(),reachMm=reach))
         core = min(interfaces)
@@ -206,7 +203,6 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
         while frontier:
             resolved.update(frontier)
             frontier = {q for p in frontier for q in parents.get(p,())} - resolved
-        resolved.update(p for pair in edge_links if interfaces.keys() & set(pair) for p in pair if p in neighbours)
         while True:
             additions = {p for p in members if len(neighbours[p] & resolved) >= 2}
             additions.update(p for a,b in joined for p,q in ((a,b),(b,a))
@@ -222,26 +218,56 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
         peripheral = sorted(set(members)-resolved)
         members = sorted(resolved)
         roles = {p:dict(role="待核附件") for p in members}
-        spine = _section_roles(members, geometry, pairs, axis)
+        spine, missing_face_areas = _section_roles(members, geometry, pairs, axis)
+        if missing_face_areas:
+            unit_review = "缺少单件有限面净面积事实，需重建单件几何"
+        else:
+            unit_review = None
         for p,role in spine.items():
             roles[p]["role"] = role
         unit = dict(unitId=unit_id,type=host_type+"牛腿",core=core,members=members,roles=roles,
-                    edgeBearings=[dict(parts=list(pair),contacts=hits) for pair,hits in edge_links.items()
-                                  if set(pair)<=resolved],
+                    edgeBearings=[],
                     adjacentCandidates=peripheral,externalJoints=interfaces,rootState="根部端面投影邻近",
                     rootHosts=sorted({r["host"] for r in roots}),rootWitnesses=roots,
                     mainMaterialIds=sorted(spine),section="拼板 H" if spine else "待核",
                     direction=axis.tolist(),spanMm=np.ptp(np.concatenate([_points(geometry[p])@axis for p in members])))
+        if unit_review:
+            unit["memberReview"] = unit_review
         result["units"].append(unit)
         for p in members:
             result["materialInstances"][p]=dict(part=geometry[p]["part"],unitRoles={unit_id:roles[p]["role"]})
     return result
 
 
+def assembly_corbel_roles(attachments, geometry, host_type, body_axis=None, splice_ids=()):
+    result = recognize_assembly_corbels(attachments, geometry, host_type, body_axis, splice_ids)
+    lands = [land for edge in attachments["betweenAttachments"] for land in edge.get("horizontalEdgeLands", [])]
+    for unit in result["units"]:
+        if unit["section"] != "待核" or not unit.get("externalJoints"):
+            continue
+        if any("horizontalEdgeLands" not in edge for edge in attachments["betweenAttachments"]
+               if set(edge["parts"]) <= set(unit["members"])):
+            unit["memberReview"] = "缺少上下板边贴合事实，需重建附件关系"
+            for pid in unit["members"]:
+                result["materialInstances"][pid]["memberReview"] = unit["memberReview"]
+            continue
+        group = bolted_web_and_flanges(unit, geometry, attachments["parts"], lands)
+        if group:
+            roles = {group["web"]: "牛腿腹板", group["upper"]["other"]: "牛腿上翼板",
+                     group["lower"]["other"]: "牛腿下翼板"}
+            for pid, role in roles.items():
+                unit["roles"][pid].update(role=role, plateGroup=group)
+                item = result["materialInstances"][pid]
+                item["unitRoles"][unit["unitId"]] = role
+                item["plateGroup"] = group
+    return result
+
+
 def _section_roles(members, geometry, contacts, axis):
     """Within an established branch assign a known section only when unambiguous."""
-    plates = {p:geometry[p] for p in members if geometry[p]["family"] in ("直板","轮廓板")}
+    plates = {p:geometry[p] for p in members if geometry[p]["family"] in ("直板","轮廓板") and plate_panel(geometry[p])}
     options = []
+    missing_face_areas = False
     for a,b in combinations(sorted(plates),2):
         normal = _plate_normal(plates[a])
         if abs(normal @ _plate_normal(plates[b])) < .996:
@@ -263,41 +289,11 @@ def _section_roles(members, geometry, contacts, axis):
             lengths = [np.ptp(v) for v in intervals]
             if overlap < .7 * max(lengths[2],min(lengths[:2])):
                 continue
-            if all(_substantial_web_contact(plates[web],plates[p],contacts,web,p) for p in (a,b)):
+            contact_results = [_substantial_web_contact(plates[web],plates[p],contacts,web,p) for p in (a,b)]
+            missing_face_areas |= any(result is None for result in contact_results)
+            if all(contact_results):
                 options.append({web:"牛腿腹板",a:"牛腿翼缘",b:"牛腿翼缘"})
-    return options[0] if len(options)==1 else {}
-
-
-def _external_plate_edges(available, rows, geometry, contacts):
-    """Find sustained edge-to-face bearings that an exact-contact snapshot can miss."""
-    plates = {p:geometry[p] for p in available if geometry[p]["family"] in ("直板","轮廓板")}
-    bounds = {p:(pts.min(0),pts.max(0)) for p,part in plates.items() for pts in [_points(part)]}
-    found = {}
-    for pid,part in plates.items():
-        if not _external_joints(rows[pid]):
-            continue
-        for other,mate in plates.items():
-            key = tuple(sorted((pid,other)))
-            if pid==other or key in contacts or key in found:
-                continue
-            thickness = min(p["native"].get("nominalThicknessMm") or 0 for p in (part,mate))
-            gap = thickness/4
-            lo,hi = bounds[pid]
-            low,high = bounds[other]
-            if np.any(lo>high+gap) or np.any(low>hi+gap):
-                continue
-            for edge,side in ((pid,other),(other,pid)):
-                normal = _plate_normal(plates[side])
-                if abs(normal @ _plate_normal(plates[edge]))>.1:
-                    continue
-                broad = [f for f in face_cache(plates[side]) if abs(f[1]@normal)>.99]
-                for h in end_witnesses(face_cache(plates[edge]),{side:broad},normal):
-                    if h["endFraction"]<.5 or max(map(abs,h["signedOffsetsMm"]))>gap:
-                        continue
-                    faces = h["faces"] if edge==key[0] else h["faces"][::-1]
-                    found.setdefault(key,[]).append(dict(faces=faces,areaMm2=h["overlapMm2"],
-                        signedOffsetsMm=h["signedOffsetsMm"],edgeCoverage=h["endFraction"]))
-    return found
+    return (options[0] if len(options)==1 else {}), missing_face_areas
 
 
 def _contact_index(attachments):
@@ -311,14 +307,7 @@ def _contact_index(attachments):
 
 
 def _plate_normal(part):
-    face = next(face for face in part["finalFaces"] if face["id"] == part["largestFace"])
-    normal = np.asarray(face["normal"], dtype=float)
-    return normal / np.linalg.norm(normal)
-
-
-def _points(part):
-    return np.concatenate([np.asarray(loop["vertices"], dtype=float)
-                           for face in part["finalFaces"] for loop in face["loops"]])
+    return np.asarray(plate_panel(part)["plateNormal"], dtype=float)
 
 
 def _substantial_web_contact(web, flange, contacts, web_id, flange_id):
@@ -328,30 +317,18 @@ def _substantial_web_contact(web, flange, contacts, web_id, flange_id):
         return False
     web_side = pair.index(web_id)
     geometry_pair = (web, flange) if web_side == 0 else (flange, web)
-    face_maps = [{face["id"]: face for face in part["finalFaces"]}
-                 for part in geometry_pair]
+    face_maps = [part.get("localGeometry", {}).get("facePlanes", {}) for part in geometry_pair]
     for hit in hits:
         if abs(np.dot(face_maps[web_side][hit["faces"][web_side]]["normal"], _plate_normal(web))) > .1:
             continue
         if abs(np.dot(face_maps[1-web_side][hit["faces"][1-web_side]]["normal"], _plate_normal(flange))) < .99:
             continue
-        face_areas = [_face_area(face_maps[side][face_id])
-                      for side, face_id in enumerate(hit["faces"])]
+        face_areas = []
+        for side, face_id in enumerate(hit["faces"]):
+            fact = geometry_pair[side].get("faceAreaFacts", {}).get("faces", {}).get(face_id)
+            if not fact or fact.get("state") != "READY":
+                return None
+            face_areas.append(fact["areaMm2"])
         if min(face_areas) > 0 and hit["areaMm2"] / min(face_areas) >= .5:
             return True
     return False
-
-
-def _face_area(face):
-    normal = np.asarray(face["normal"], dtype=float)
-    normal /= np.linalg.norm(normal)
-    reference = np.eye(3)[np.argmin(np.abs(normal))]
-    u = np.cross(normal, reference)
-    u /= np.linalg.norm(u)
-    v = np.cross(normal, u)
-    origin = np.asarray(face["loops"][0]["vertices"][0])
-    region = Polygon()
-    for loop in face["loops"]:
-        points = (np.asarray(loop["vertices"]) - origin) @ np.column_stack((u, v))
-        region = region.symmetric_difference(Polygon(points))
-    return region.area
