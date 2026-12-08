@@ -5,6 +5,7 @@ from itertools import combinations
 import numpy as np
 from shapely.geometry import Polygon
 from ..geometry_facts.sections import positions
+from ..geometry_facts.profile_attachments import profile_branch_position_facts
 
 from .. import tolerances as tol
 from .native_section_trial import basis
@@ -72,49 +73,47 @@ def root_interfaces(pid, roots):
                        point=h["point"], kind=h["kind"])
 
 
-def profile_branch(part, axis_origin, body_axis, roots, state, end_roots=()):
-    """Orient a lateral profile using the actual body interface and finished extents."""
-    if state not in ("主体外侧", "跨主体包络") or part["family"] not in ("直型材", "整体 H 型钢"):
+def profile_branch(part_id, facts, state, family):
+    """Interpret measured profile branch facts without reading source geometry."""
+    if state not in ("主体外侧", "跨主体包络") or family not in ("直型材", "整体 H 型钢"):
         return None
-    extremes = part["straightBeamAxialExtremeVertices"]
-    native = part["native"]
-    axis = np.subtract(native["pathEnd"], native["pathStart"])
-    axis /= np.linalg.norm(axis)
-    if abs(axis @ body_axis) >= np.cos(np.radians(30)):
+    if facts.get("state") != "READY":
         return None
-    ends = np.array([np.mean(points, axis=0) for points in extremes])
-    normals = {f["id"]:f["normal"] for f in part["finalFaces"]}
-    witnesses = sorted((h for h in root_interfaces(part["id"],roots)
-                        if h["overlapMm2"]>0 and abs(np.dot(normals[h["faces"][0]],axis))>=.9),
-                       key=lambda h:-h["overlapMm2"])
-    joint_contacts = [h for r in roots for h in r["contacts"]]
-    if len(end_roots)>1:
+    axis = np.asarray(facts["axis"])
+    if facts["bodyAxisAlignment"] >= np.cos(np.radians(30)):
         return None
-    joint = end_roots[0] if end_roots else None
+    witnesses = [hit for hit in facts["rootWitnesses"]
+                 if hit["overlapMm2"] > 0 and hit["axisAlignment"] >= .9]
+    if len(facts["endRoots"]) > 1:
+        return None
+    joint = facts["endRoots"][0] if facts["endRoots"] else None
     if joint:
-        anchor = np.asarray(joint["point"])
+        anchor_position = joint["axisPositionMm"]
     elif witnesses:
-        anchor = np.asarray(witnesses[0]["point"])
-    elif joint_contacts:
-        anchor = np.mean([h["point"] for h in joint_contacts], axis=0)
+        anchor_position = witnesses[0]["axisPositionMm"]
+    elif facts["contactAnchor"] is not None:
+        anchor_position = facts["contactAnchorAxisPositionMm"]
     else:
         return None
-    projections = (ends - anchor) @ axis
+    projections = np.asarray(facts["axisPositionsMm"]) - anchor_position
     near = int(np.argmin(abs(projections)))
     far = 1 - near
-    # Both ends near the trunk can also describe a transverse tie through the body.
-    radial = ends - axis_origin
-    radii = np.linalg.norm(radial - np.outer(radial @ body_axis, body_axis), axis=1)
+    radii = facts["radialDistancesMm"]
     if radii[far] <= radii[near] + .1:
         return None
     outward = axis * np.sign(projections[far] - projections[near])
-    root_state = "根部成品几何接触" if joint_contacts else "根部端面投影邻近"
+    root_state = "根部成品几何接触" if facts["contactRootHosts"] else "根部端面投影邻近"
     if joint:
         root_state = "型材整端对向主体"
-    return dict(core=part["id"],rootInterface=joint, direction=outward.tolist(), projectedLengthMm=abs(np.diff(projections)[0]),
-                rootState=root_state, rootEndVertices=extremes[near], outerEndVertices=extremes[far],
-                rootHosts=[joint["host"]] if joint else sorted({r["host"] for r in roots} | {w["host"] for w in witnesses}),
-                endWitnesses=witnesses, members=[part["id"]], shared=[], contactNeighbors=[])
+    result_joint = {key: value for key, value in joint.items() if key != "axisPositionMm"} if joint else None
+    result_witnesses = [{key: value for key, value in hit.items() if key not in ("axisAlignment", "axisPositionMm")}
+                        for hit in witnesses]
+    return dict(core=part_id, rootInterface=result_joint, direction=outward.tolist(),
+                projectedLengthMm=abs(np.diff(projections)[0]), rootState=root_state,
+                rootEndVertices=facts["endVertices"][near], outerEndVertices=facts["endVertices"][far],
+                rootHosts=[joint["host"]] if joint else sorted(set(facts["rootHosts"])
+                    | {hit["host"] for hit in result_witnesses}),
+                endWitnesses=result_witnesses, members=[part_id], shared=[], contactNeighbors=[])
 
 
 def group_branches(branches, parts, contacts, relations):

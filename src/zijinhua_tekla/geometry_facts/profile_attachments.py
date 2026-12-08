@@ -4,6 +4,52 @@ from .. import tolerances as tol
 from .material_boundary import plate_panel
 
 
+def profile_branch_position_facts(part, axis_origin, body_axis, roots, end_roots=()):
+    """Measure candidate branch geometry from L2 and L3 facts."""
+    if part.get("family") not in ("直型材", "整体 H 型钢"):
+        return dict(state="NOT_APPLICABLE")
+    local = part.get("localGeometry", {})
+    planes = local.get("facePlanes")
+    extremes = part.get("straightBeamAxialExtremeVertices")
+    native = part.get("native", {})
+    if (planes is None or extremes is None or not native.get("pathStart")
+            or not native.get("pathEnd")):
+        return dict(state="UNAVAILABLE", reason="缺少型材端点、轴线或局部面法向事实")
+    axis = np.subtract(native["pathEnd"], native["pathStart"]).astype(float)
+    axis_length = np.linalg.norm(axis)
+    if axis_length <= 0:
+        return dict(state="UNRESOLVED", reason="型材轴线长度为零")
+    axis /= axis_length
+    ends = np.array([np.mean(points, axis=0) for points in extremes])
+    body_axis = np.asarray(body_axis)
+    radial = ends - axis_origin
+    radii = np.linalg.norm(radial - np.outer(radial @ body_axis, body_axis), axis=1)
+    root_witnesses = []
+    for root in roots:
+        side = int(part["id"] > root["host"])
+        for hit in root["interfaces"]:
+            face_id = hit["faces"][side]
+            face = planes.get(face_id)
+            if face is None:
+                continue
+            root_witnesses.append(dict(host=root["host"], faces=[face_id, hit["faces"][1-side]],
+                overlapMm2=hit["areaMm2"], signedOffsetsMm=hit["signedOffsetsMm"], point=hit["point"],
+                kind=hit["kind"], axisAlignment=abs(float(np.dot(face["normal"], axis))),
+                axisPositionMm=float(np.dot(hit["point"], axis))))
+    root_witnesses.sort(key=lambda hit: -hit["overlapMm2"])
+    contact_points = [hit["point"] for root in roots for hit in root["contacts"]]
+    contact_anchor = np.mean(contact_points, axis=0) if contact_points else None
+    return dict(state="READY", axis=axis.tolist(), bodyAxis=body_axis.tolist(),
+                bodyAxisAlignment=abs(float(np.dot(axis, body_axis))), ends=ends.tolist(),
+                endVertices=extremes,
+                axisPositionsMm=(ends @ axis).tolist(), radialDistancesMm=radii.tolist(),
+                rootWitnesses=root_witnesses, contactAnchor=contact_anchor.tolist() if contact_anchor is not None else None,
+                contactAnchorAxisPositionMm=float(np.dot(contact_anchor, axis)) if contact_anchor is not None else None,
+                contactRootHosts=sorted({root["host"] for root in roots if root["contacts"]}),
+                rootHosts=sorted({root["host"] for root in roots}),
+                endRoots=[dict(root, axisPositionMm=float(np.dot(root["point"], axis))) for root in end_roots])
+
+
 def profile_plate_position(plate, core, dimensions, hits, side, tolerance_mm):
     """Measure plate position and H-profile contact faces from published facts."""
     plate_local = plate.get("localGeometry", {})

@@ -12,8 +12,9 @@ from shapely.geometry import MultiPoint, shape
 from zijinhua_tekla.frozen_io import read
 from zijinhua_tekla.classifiers.section_main_material import describe_longitudinal_form, name_plate_segment, strip
 from zijinhua_tekla.classifiers.body_membership import longitudinal_body
-from zijinhua_tekla.classifiers.profile_body_sections import profile_body_sections, end_face_contact, scan_group, dominant_profile
+from zijinhua_tekla.classifiers.profile_body_sections import profile_body_sections, scan_group, dominant_profile
 from zijinhua_tekla.geometry_facts.body_form import body_form_facts
+from zijinhua_tekla.geometry_facts.profile_junctions import end_face_contact
 from zijinhua_tekla.geometry_facts.sections import axial_end_pairs, longitudinal_plate, seam_limits, stable_sections, wall_gaps
 
 

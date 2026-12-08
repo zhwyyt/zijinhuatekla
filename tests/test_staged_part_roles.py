@@ -3,15 +3,16 @@ from pathlib import Path
 import unittest
 
 import numpy as np
-from shapely.geometry import box, mapping
+from shapely.geometry import Point, box, mapping
 
 from zijinhua_tekla.classifiers.plate_joint_roles import (
     lifting_match, plate_data,
     transverse_h_rib, solid_points,
 )
 from zijinhua_tekla.classifiers.section_plate_roles import (
-    section_findings, sustained,
+    compound_ribs, section_findings, sustained,
 )
+from zijinhua_tekla.geometry_facts.sections import cavity_facts
 from zijinhua_tekla.classifiers.splice_plates import bolt_stack, splice_joints
 
 
@@ -53,6 +54,27 @@ def slab(x0,x1,y0,y1,z0,z1):
 
 
 class StagedPartRoleTests(unittest.TestCase):
+    def test_compound_rib_consumes_measured_span_and_face_overlap(self):
+        plates = {
+            "root": dict(normal=np.array([1., 0., 0.]), thickness=10.,
+                         points=np.array([[0., 0., 0.], [0., 0., 100.]]),
+                         faces={"root-face": dict(normal=[1., 0., 0.])}),
+            "member": dict(normal=np.array([0., 1., 0.]), thickness=10.,
+                           points=np.array([[0., 0., 0.], [0., 0., 100.]]),
+                           faces={"member-face": dict(normal=[0., 1., 0.])}),
+        }
+        attachment = dict(parts={"root": dict(spatialState="主体包络内"),
+                                "member": dict(spatialState="主体包络内")},
+                          betweenAttachments=[dict(parts=["root", "member"], contacts=[
+                              dict(faces=["root-face", "member-face"], areaMm2=800.)])])
+        findings = {"root": {"纵向加劲": [
+            dict(scan=0, frame=1, hosts=["wall"]), dict(scan=0, frame=2, hosts=["wall"])]}}
+
+        result = compound_ribs(findings, plates, attachment, np.array([0., 0., 1.]))
+
+        self.assertEqual(result["member"]["supportedRib"], "root")
+        self.assertEqual(result["member"]["overlapAreaMm2"], 800.)
+
     def test_one_sided_backing_tracks_open_root_and_opposing_member(self):
         backing = plate_data(slab(-100,100,-15,15,-6,0))
         local = slab(-85,85,-100,0,0,10)
@@ -234,6 +256,9 @@ class StagedPartRoleTests(unittest.TestCase):
     def test_partition_rib_and_diaphragm_in_same_box(self):
         walls = dict(left=box(-11,-10,-10,10),right=box(10,-10,11,10),
                      top=box(-11,10,11,11),bottom=box(-11,-11,11,-10))
+        cavity = cavity_facts(walls)
+        self.assertAlmostEqual(400, cavity.area)
+        self.assertTrue(cavity.covers(Point(0, 0)))
         parts = {"divider":plate_data(slab(-.5,.5,-10,10,-60,60)),
                  "rib":plate_data(slab(7,10,-.5,.5,-60,60)),
                  "horizontal":plate_data(slab(-10,-.5,-10,10,-.5,.5))}

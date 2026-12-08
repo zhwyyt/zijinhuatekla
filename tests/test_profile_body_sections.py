@@ -6,6 +6,7 @@ from shapely.affinity import rotate, translate
 from shapely.geometry import Point, Polygon, box, mapping
 
 from zijinhua_tekla.classifiers.profile_body_sections import angle_dimensions, dominant_profile, profile_body_sections, stable_sections
+from zijinhua_tekla.geometry_facts.profile_junctions import end_face_contact
 
 
 def profile(lo, hi, outline, offset=0):
@@ -32,6 +33,17 @@ def recognize(scan, parts, leaders, roles=None, links=None, **context):
 
 
 class ProfileBodyTests(unittest.TestCase):
+    def test_end_face_fact_preserves_partial_and_full_coverage_semantics(self):
+        section = box(-5, -5, 5, 5)
+        profile_part = profile(0, 20, section)
+        partial_host = profile(20, 40, box(-5, -5, 0, 5))
+        full_host = profile(20, 40, section)
+
+        partial = end_face_contact(profile_part, partial_host, [1, 0, 0])
+        self.assertIsNotNone(partial)
+        self.assertIsNone(end_face_contact(profile_part, partial_host, [1, 0, 0], full_face=True))
+        self.assertIsNotNone(end_face_contact(profile_part, full_host, [1, 0, 0], full_face=True))
+
     def test_short_legs_of_one_profile_share_the_long_legs_instance(self):
         from tools.run_candidate_sections import profile_path_scans
         points = [[0,0,0],[250,0,0],[1650,1,0],[1950,1,0]]

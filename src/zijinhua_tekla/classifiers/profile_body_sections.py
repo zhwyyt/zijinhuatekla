@@ -1,13 +1,12 @@
 """Track straight native profiles through the measured sections of one body axis."""
 import numpy as np
 from collections import Counter
-from shapely.geometry import Polygon, shape
+from shapely.geometry import shape
 from shapely.ops import unary_union
 
-from .native_section_trial import basis
 from .direction_groups import _interval_union
 from ..geometry_facts.sections import angle_section_dimensions, stable_sections
-from .. import tolerances as tol
+from ..geometry_facts.profile_junctions import bridging_land, end_face_contact
 
 
 def angle_dimensions(section):
@@ -39,63 +38,6 @@ def scan_group(groups, scan):
     if "group" in scan:
         return next(g for g in groups if g["groupId"] == scan["group"])
     return next(g for g in groups if np.allclose(g["direction"],scan["direction"]))
-
-
-def end_face_contact(profile, host, forward, *, full_face=False):
-    """Opposing axial faces with finite material overlap on the actual solids."""
-    for a in profile["finalFaces"]:
-        n = np.asarray(a["normal"])
-        if n @ forward < np.cos(np.radians(45)):
-            continue
-        origin = np.asarray(a["loops"][0]["vertices"][0])
-        uv = basis(n)
-
-        def material(face):
-            rings = [(np.asarray(l["vertices"])-origin) @ uv for l in face["loops"]]
-            return Polygon(rings[0], rings[1:])
-
-        first = material(a)
-        if not first.is_valid:
-            continue
-        if full_face and any(np.max((np.asarray(loop["vertices"])-origin) @ n) > .1
-                             for face in profile["finalFaces"] for loop in face["loops"]):
-            continue
-        overlaps, faces = [], []
-        for b in host["finalFaces"]:
-            if n @ b["normal"] > -tol.PARALLEL_COS:
-                continue
-            if max(abs((np.asarray(b["loops"][0]["vertices"])-origin) @ n)) > .1:
-                continue
-            second = material(b)
-            if not second.is_valid:
-                continue
-            overlap = first.intersection(second)
-            if overlap.area > .01:
-                if not full_face:
-                    return dict(faces=[a["id"], b["id"]], overlapMm2=overlap.area)
-                overlaps.append(overlap)
-                faces.append(b["id"])
-        if overlaps:
-            covered = unary_union(overlaps)
-            if covered.buffer(.1).covers(first):
-                return dict(faces=[a["id"], *faces], overlapMm2=covered.area)
-    return None
-
-
-def bridging_land(pid, members, scan, near, tip, corridor, parts, lands):
-    """A plate between two end sections has a finite interface on each outward face."""
-    direction = np.sign(near-tip)*np.asarray(scan["direction"])
-    window = scan["frames"][min(near,tip):max(near,tip)+1]
-    candidates = {p for f in window for p,s in f["sections"].items()
-                  if (p,pid) in lands and shape(s).intersection(corridor).area > .01}
-    for p in sorted(candidates - members - {pid}):
-        normals = {f["id"]:np.array(f["normal"])@direction for f in parts[p]["finalFaces"]}
-        entry = [fid for fid in lands[p,pid] if normals[fid] < -np.cos(np.radians(45))]
-        exits = {m:[fid for fid in lands.get((p,m),[]) if normals[fid] > np.cos(np.radians(45))]
-                 for m in members}
-        exits = {m:f for m,f in exits.items() if f}
-        if entry and len(exits) >= min(2,len(members)):
-            return dict(partId=p,profileSideFaces=entry,bodySideFaces=exits)
 
 
 def _junction(pid, stable, anchor_indices, anchor_ids, scan, links, parts, lands):

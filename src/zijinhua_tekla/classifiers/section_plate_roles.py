@@ -3,30 +3,11 @@ from collections import defaultdict
 
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, shape
-from shapely.ops import unary_union
 
 from .native_section_trial import polygons
 from .section_main_material import strip
-
-
-def cavity_of(walls):
-    # Inner supporting lines of the four already identified wall strips.
-    outer = unary_union(list(walls.values())).convex_hull
-    center = np.asarray(outer.centroid.coords[0])
-    length = outer.length
-    cavity = outer
-    for pid, wall in walls.items():
-        band = strip(pid, wall)
-        if not band:
-            return Polygon()
-        tangent = band["axis"]
-        inward = np.array([-tangent[1], tangent[0]])
-        if (center-band["center"]) @ inward < 0:
-            inward = -inward
-        edge = band["center"] + inward*band["width"]/2
-        a, b = edge-length*tangent, edge+length*tangent
-        cavity = cavity.intersection(Polygon([a,b,b+length*inward,a+length*inward]))
-    return cavity
+from ..geometry_facts.sections import cavity_facts
+from ..geometry_facts.compound_ribs import compound_rib_measurements
 
 
 def section_findings(ledger, sections, plates, weld_hosts=None, contact_hosts=None):
@@ -46,7 +27,7 @@ def section_findings(ledger, sections, plates, weld_hosts=None, contact_hosts=No
         axis, uv = np.asarray(scan["direction"]), np.asarray(scan["basis"])
         cuts = lookup[k][station]["sections"]
         walls = {i:shape(cuts[i]) for i in roles}
-        cavity = cavity_of(walls) if ledger["system"] == "BOX" else None
+        cavity = cavity_facts(walls) if ledger["system"] == "BOX" else None
         cells = [cavity] if cavity is not None and cavity.area > .01 else []
         transverse, longitudinal = [], []
         for pid in cuts.keys() & plates.keys() - roles.keys():
@@ -183,24 +164,19 @@ def compound_ribs(findings, plates, attachment, axis):
     """The edge of a rooted longitudinal rib supports the broad face of a second plate."""
     confirmed = {p for p, roles in findings.items() if sustained(roles.get("纵向加劲", []))}
     result = {}
-    for pair in attachment["betweenAttachments"]:
-        for index, root in enumerate(pair["parts"]):
-            member = pair["parts"][1-index]
-            if root not in confirmed or member not in plates or member in confirmed:
-                continue
-            a,b = plates[root],plates[member]
-            if (abs(a["normal"]@b["normal"]) > .20 or abs(b["normal"]@axis) > .20
-                    or attachment["parts"][member]["spatialState"] != "主体包络内"):
-                continue
-            reach = np.ptp(b["points"]@axis)
-            if reach < 2*b["thickness"]:
-                continue
-            for hit in pair["contacts"]:
-                face = b["faces"][hit["faces"][1-index]]
-                if (abs(np.dot(face["normal"],b["normal"])) >= .9999
-                        and hit["areaMm2"] >= .75*a["thickness"]*reach):
-                    result[member] = dict(orientation="纵向", supportedRib=root, faces=hit["faces"],
-                                          overlapAreaMm2=hit["areaMm2"])
+    for fact in compound_rib_measurements(plates, attachment, axis):
+        root, member = fact["root"], fact["member"]
+        if root not in confirmed or member in confirmed:
+            continue
+        if (abs(fact["rootNormalAlignment"]) > .20
+                or abs(fact["memberAxisAlignment"]) > .20
+                or fact["memberSpatialState"] != "主体包络内"
+                or fact["memberReachMm"] < 2 * fact["memberThicknessMm"]):
+            continue
+        if (abs(fact["faceNormalAlignment"]) >= .9999
+                and fact["overlapAreaMm2"] >= .75 * fact["rootThicknessMm"] * fact["memberReachMm"]):
+            result[member] = dict(orientation="纵向", supportedRib=root, faces=fact["faces"],
+                                  overlapAreaMm2=fact["overlapAreaMm2"])
     return result
 
 

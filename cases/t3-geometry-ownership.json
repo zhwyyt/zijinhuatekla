@@ -18,15 +18,6 @@
       "finalFaces"
     ]
   },
-  "src/zijinhua_tekla/classifiers/attachment_regions.py#profile_branch": {
-    "digest": "31424135a0254441c637988f1e899e1067324640445adfd871059a75389c6c82",
-    "operations": [
-      "@",
-      "dot",
-      "finalFaces",
-      "norm"
-    ]
-  },
   "src/zijinhua_tekla/classifiers/direction_groups.py#analyze_direction_groups": {
     "digest": "ccd927f1e17d51577924621d18a385942bdccdf0b6c9c7ce67700e2c52970940",
     "operations": [
@@ -164,30 +155,6 @@
       "unary_union"
     ]
   },
-  "src/zijinhua_tekla/classifiers/profile_body_sections.py#bridging_land": {
-    "digest": "d34f4c3a8a4583d13739f1e3dfc78676486dd84453f8252cc08f0bf2e177303c",
-    "operations": [
-      "@",
-      "area",
-      "finalFaces",
-      "intersection"
-    ]
-  },
-  "src/zijinhua_tekla/classifiers/profile_body_sections.py#end_face_contact": {
-    "digest": "c8a5d942df5ca66cc48249cfd50ef0a0c561b8b60c4cec9c1e47577060eee3a5",
-    "operations": [
-      "@",
-      "Polygon",
-      "area",
-      "basis",
-      "buffer",
-      "covers",
-      "finalFaces",
-      "intersection",
-      "unary_union",
-      "vertices"
-    ]
-  },
   "src/zijinhua_tekla/classifiers/profile_corbel_roles.py#_section_roles": {
     "digest": "8d1a2ecb57379b6189cb81f242c975a725b8ab9635e93686fd306d69065a323b",
     "operations": [
@@ -237,27 +204,8 @@
       "distance"
     ]
   },
-  "src/zijinhua_tekla/classifiers/section_plate_roles.py#cavity_of": {
-    "digest": "b95efd5ebb32ff24968e0d384c510fadd83dd332cd4e753a2aed42b903e3ed4f",
-    "operations": [
-      "@",
-      "Polygon",
-      "convex_hull",
-      "intersection",
-      "length",
-      "unary_union"
-    ]
-  },
-  "src/zijinhua_tekla/classifiers/section_plate_roles.py#compound_ribs": {
-    "digest": "ac9073c762b80ce941322f4baba5e65359a5a6c5c8a403af0b121af937a398eb",
-    "operations": [
-      "@",
-      "dot",
-      "ptp"
-    ]
-  },
   "src/zijinhua_tekla/classifiers/section_plate_roles.py#section_findings": {
-    "digest": "54a27cd134f2de6e911ddf07943a30db2fa524fa82c274ef792234c29028ee13",
+    "digest": "2a6002dd92f568622535fdf58cd407f45eab08606fe1e01ee0df084cb7139cc5",
     "operations": [
       "@",
       "LineString",

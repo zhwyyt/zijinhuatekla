@@ -17,11 +17,11 @@
 
 |函数|当前调用去向|核查结论与处置|
 |---|---|---|
-|`attachment_regions.profile_branch`|`run_attachment_units.run`|生产附件分支。读取型材端点、面法向并测外伸方向和长度。保留分支规则，将轴向和位置量交付附件几何事实。|
+|`attachment_regions.profile_branch`|`run_attachment_units.run`|生产附件分支解释。L2 型材端点/轴线与局部面法向、L3 根部接触生成 `profileBranchMeasurements`；本函数只读测量值，原角度、根部优先级及外端判据不变。七组冻结分支方向、长度和端点回归一致。|
 |`attachment_regions.group_branches`|`run_attachment_units.run`|生产分支组合。用接触面方向和接触位置归组。保留归组条件，将分支坐标下的方向、比例和接触量交给事实生产者。|
 |`profile_body_sections._junction`|`profile_body_sections` 内部三处|生产主材连续候选。混合端面接续、间隙占位、候选关系和业务接续判断。拆成可复用的跨站/端面见证及 L7 接续判定。|
-|`profile_body_sections.bridging_land`|`_junction`|生产换板旁路见证。读取中间板面法向、跨站截面和两侧关系。输出应成为 L3/L7 可引用的面号和有向连接证据。|
-|`profile_body_sections.end_face_contact`|`_junction`、`run_section_main_material.settle_nonmembers`|生产路径和待归属件均调用。其部分端面接触与完整多面覆盖语义不同于型材整端接口，需分别对账后迁移，不能直接用同名近似量替代。|
+|`profile_body_sections.bridging_land`|`_junction`|几何见证已迁至 `geometry_facts.profile_junctions.bridging_land`，消费层保留对跨站接续的接受条件。输出中间板编号、型材侧面号及主体侧面号。|
+|`profile_body_sections.end_face_contact`|`_junction`、`run_section_main_material.settle_nonmembers`|几何测量已迁至 `geometry_facts.profile_junctions.end_face_contact`。有限端面接触与完整覆盖仍由 `full_face` 分开表达；L7 保留各自原接续和余件归属条件。|
 |`profile_body_sections.angle_dimensions`|`profile_body_sections`|角钢截面的六边形拓扑和两腿尺寸测量已迁到 `geometry_facts.sections.angle_section_dimensions`；L8 保留兼容入口并使用测量结果命名。|
 |`profile_corbel_roles._axes`|`_plate_role`|本函数已移除。型材牛腿板的位置、外伸量、腹板侧和宿主接触面改由 `geometry_facts.profile_attachments.profile_plate_position` 测量；`_plate_role` 保留连接板/加劲板角色条件。|
 |`profile_corbel_roles._plate_role`|`recognize_profile_corbels`|牛腿角色判断仍留在此函数。L2/L3 派生的局部坐标、外伸量、腹板侧及接触面号已由 `geometry_facts.profile_attachments.profile_plate_position` 测量。连接板/加劲板条件未迁出。|
@@ -33,9 +33,9 @@
 |`plate_joint_roles.lifting_match`|`assembly_part_roles._joint_candidates`|正式吊耳候选。模板匹配是业务规则；吊耳轮廓偏差、孔净空和双脚宿主见证属于几何事实，应拆开交付。|
 |`section_main_material.strip`|`run_section_main_material.run`、`section_plate_roles`|条板中心线、轴向和长宽测量已迁到 `geometry_facts.sections.strip_facts`；分类层保留兼容入口，L7/L8 共用同一测量结果。|
 |`section_main_material.match_section`|`name_plate_segment`、旧 `follow_shared_wall_cells`|正式 L8 调用时只负责已固定成员命名；内部模板仍直接算板带交点、间距和覆盖。把布局量迁入站位截面事实，命名映射保留 L8。旧共壁追踪只有测试调用，另列历史对照。|
-|`section_plate_roles.cavity_of`|`section_findings`|正式箱腔区域计算。按固定箱壁逐站交付腔体和边界材料归属，L8/角色不从板带重复构造空腔。|
+|`section_plate_roles.cavity_of`|`section_findings`|箱腔区域测量已迁至 `geometry_facts.sections.cavity_facts`；L8 角色解释继续消费按已识别箱壁生成的腔体。|
 |`section_plate_roles.section_findings`|`assembly_part_roles.export_part_roles`|正式腹板/隔板/加劲板角色证据。当前同一函数混合截面位置测量与用途解释。把腔内覆盖、边界和支承跨度交由事实层，角色分配保留。|
-|`section_plate_roles.compound_ribs`|`assembly_part_roles.export_part_roles`|正式组合纵肋角色。板间法向、共长、接触面积应来自 L2/L3/L7 的双方事实，保留组合纵肋的角色条件。|
+|`section_plate_roles.compound_ribs`|`assembly_part_roles.export_part_roles`|几何量已迁至 `geometry_facts.compound_ribs.compound_rib_measurements`，输出双方板法向、轴向跨度、板厚、接触面法向和重叠面积。角色层保留原纵向加劲前置条件及 `0.20 / 0.9999 / 0.75` 阈值。|
 |`splice_plates.bolt_stack`|`assembly_part_roles.r1_splices`|正式螺栓夹板链。螺栓参与者应直接读取 L3 螺栓见证；当前还依据组坐标计算轴和点列。核对 L3 是否完整交付穿越实例和轴向后再移除本地测量。|
 |`splice_plates.splice_joints`|`assembly_part_roles.r1_splices`|正式夹板组及配送归并。板层、轴向范围、穿板量属几何事实；两组螺栓和主材成员的业务配对保留在角色层。|
 |`run_section_main_material.local_side_attachment`|同文件主材入口|正式 L7 余件排除。现场从原始顶点和最终面测宿主材料带侧方搭接。迁为以轴、站位、实例为键的局部占位/侧置事实，L7 只消费事实。|
@@ -68,12 +68,12 @@
 
 ## 整改边界与下一步
 
-43 项中 23 个正式判断需要逐项区分测量和角色规则。本轮已迁移 L2 有限面净面积、共用截面条板尺寸、角钢截面尺寸，以及型钢牛腿附件相对宿主的位置和接触面测量。对应的业务角色规则仍留在消费层；旧数据缺测量字段时保持待核。其余项只有在找到同口径的事实字段、明确缺项状态并通过反例后再迁移。例如“型材完整端面覆盖”与“截面局部相交”语义不同，L3 单片接触面积也不能代替双方净面积占比。
+43 项中 23 个正式判断需要逐项区分测量和角色规则。本轮及此前已迁移 L2 有限面净面积、共用截面条板尺寸、角钢截面尺寸、型钢牛腿附件相对宿主的位置和接触面、型钢外伸分支的轴向投影和端点位置，以及型材端面接触/覆盖测量。对应的业务角色规则仍留在消费层；旧数据缺测量字段时保持待核。其余项只有在找到同口径的事实字段、明确缺项状态并通过反例后再迁移。例如“型材完整端面覆盖”与“截面局部相交”语义不同，L3 单片接触面积也不能代替双方净面积占比。
 
 明确可删除的函数：本清单中**没有**。17 个非正式函数也有测试或独立入口价值。正式迁移优先顺序为：
 
-1. L7 型材连续与换板：`_junction`、`bridging_land`、`end_face_contact`，连同端面共同覆盖和跨站材料带。
-2. L8 及主体内板角色：`match_section`、`cavity_of`、`section_findings`、`compound_ribs`。`strip` 的中心线与尺寸测量已迁至 `geometry_facts.sections.strip_facts`。
-3. 附件、牛腿、吊耳和夹板：继续核对型钢分支、拼板 H 组、吊耳轮廓/孔净空以及夹板螺栓轴/跨度测量，保留 `profile_branch`、`_section_roles`、`lifting_match`、`bolt_stack`、`splice_joints` 的角色与组合条件。
+1. L7 型材连续与换板：`_junction`，连同端面共同覆盖和跨站材料带。端面接触与中间换板见证已迁移。
+2. L8 及主体内板角色：`match_section`、`section_findings`。箱腔和组合纵肋的几何测量已迁移，`strip` 的中心线与尺寸测量已迁至 `geometry_facts.sections.strip_facts`。
+3. 附件、牛腿、吊耳和夹板：继续核对共板分支测量、拼板 H 组、吊耳轮廓/孔净空以及夹板螺栓轴/跨度测量，保留 `profile_branch`、`_section_roles`、`lifting_match`、`bolt_stack`、`splice_joints` 的角色与组合条件。
 
-检查器显示的“0 条边界违规”只表示相对原登记指纹没有新增或未登记几何操作，不能替代上述迁移验收。完整静态调用扫描与历史批次调用摘要见[上一版逐函数调用调查](2026-12-07-geometry-function-callers.md)。
+本轮后仍登记 33 个含几何操作的函数，归属边界检查 0 条问题。几何操作计数下降表示相关测量已进入事实模块，不表示所有正式计算均已迁完。完整静态调用扫描与历史批次调用摘要见[上一版逐函数调用调查](2026-12-07-geometry-function-callers.md)。

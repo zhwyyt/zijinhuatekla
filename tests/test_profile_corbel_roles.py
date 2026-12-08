@@ -9,7 +9,8 @@ from zijinhua_tekla.classifiers.profile_corbel_roles import (
     H_SECTION, TOL_MM, _contact_index, recognize_assembly_corbels, recognize_profile_corbels,
 )
 from zijinhua_tekla.geometry_facts.face_measurements import face_area_facts
-from zijinhua_tekla.geometry_facts.profile_attachments import profile_plate_position
+from zijinhua_tekla.geometry_facts.profile_attachments import profile_branch_position_facts, profile_plate_position
+from zijinhua_tekla.classifiers.attachment_regions import profile_branch
 from zijinhua_tekla.rules import norm_spec
 
 
@@ -131,6 +132,47 @@ class ProfileCorbelRolesTests(unittest.TestCase):
                     self.assertEqual(flange_faces, finding["flangeFaces"], member_id)
                     measured_ids.add(member_id)
         self.assertEqual(set(MEASURED_PROFILE_PLATES), measured_ids)
+
+    def test_profile_branch_measurement_replays_all_seven_frozen_branches(self):
+        measured = 0
+        for case in self.cases:
+            for core_id, expected in case["attachments"]["profileBranches"].items():
+                part = case["geometry"][core_id]
+                part["id"] = core_id
+                axis = np.asarray(expected["direction"], dtype=float)
+                axis /= np.linalg.norm(axis)
+                limits = [expected["rootEndVertices"], expected["outerEndVertices"]]
+                start = np.mean(limits[0], axis=0)
+                part["native"].update(pathStart=start.tolist(),
+                                      pathEnd=(start + axis * expected["projectedLengthMm"]).tolist())
+                part["straightBeamAxialExtremeVertices"] = limits
+                witnesses = expected["endWitnesses"]
+                roots = []
+                for witness in witnesses:
+                    roots.append(dict(host=witness["host"], contacts=[], interfaces=[dict(
+                        faces=witness["faces"], areaMm2=witness["overlapMm2"], point=witness["point"],
+                        signedOffsetsMm=witness["signedOffsetsMm"], kind="FACE_CONTACT")]))
+                if not roots:
+                    root_point = np.mean(limits[0], axis=0).tolist()
+                    roots = [dict(host=host, interfaces=[], contacts=[dict(point=root_point)])
+                             for host in expected["rootHosts"]]
+                axis_origin = np.asarray(witnesses[0]["point"] if witnesses else root_point)
+                body_axis = np.cross(axis, np.array([0., 0., 1.]))
+                if np.linalg.norm(body_axis) < 1e-8:
+                    body_axis = np.cross(axis, np.array([0., 1., 0.]))
+                body_axis /= np.linalg.norm(body_axis)
+                facts = profile_branch_position_facts(part, axis_origin, body_axis, roots)
+                branch = profile_branch(core_id, facts, "主体外侧", part["family"])
+                self.assertIsNotNone(branch, core_id)
+                np.testing.assert_allclose(branch["direction"], expected["direction"], atol=1e-6)
+                self.assertAlmostEqual(branch["projectedLengthMm"], expected["projectedLengthMm"], places=5)
+                self.assertEqual(set(expected["rootHosts"]), set(branch["rootHosts"]))
+                self.assertEqual(set(map(tuple, branch["rootEndVertices"])),
+                                 set(map(tuple, expected["rootEndVertices"])))
+                self.assertEqual(set(map(tuple, branch["outerEndVertices"])),
+                                 set(map(tuple, expected["outerEndVertices"])))
+                measured += 1
+        self.assertEqual(7, measured)
 
     def test_lost_interface_preserves_branch_for_review(self):
         case = self.cases[0]

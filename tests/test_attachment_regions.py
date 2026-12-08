@@ -5,8 +5,9 @@ import numpy as np
 from tools.run_attachment_units import describe_component, evidence
 from zijinhua_tekla.classifiers.bolt_interfaces import bolt_relations
 from zijinhua_tekla.classifiers.attachment_regions import (
-    attachment_clusters, end_witnesses, finite_contacts, group_branches,
+    attachment_clusters, end_witnesses, finite_contacts, group_branches, profile_branch,
 )
+from zijinhua_tekla.geometry_facts.profile_attachments import profile_branch_position_facts
 
 
 def square(x, sign):
@@ -15,6 +16,32 @@ def square(x, sign):
 
 
 class AttachmentRegionTests(unittest.TestCase):
+    def test_profile_branch_interprets_l2_l3_measurements_without_solids(self):
+        part = dict(id="branch", family="直型材",
+                    native=dict(pathStart=[0,0,0], pathEnd=[0,100,0]),
+                    straightBeamAxialExtremeVertices=[[[0,0,0]], [[0,100,0]]],
+                    localGeometry=dict(facePlanes={"root":dict(normal=[0,1,0])}))
+        roots = [dict(host="host", interfaces=[dict(faces=["root","host-face"], areaMm2=12,
+                    signedOffsetsMm=[0,0], point=[0,4,0], kind="FACE_CONTACT")], contacts=[])]
+        facts = profile_branch_position_facts(part, np.array([0,0,0]), np.array([0,0,1]), roots)
+
+        branch = profile_branch("branch", facts, "主体外侧", "直型材")
+
+        self.assertEqual("READY", facts["state"])
+        self.assertEqual([0,1,0], branch["direction"])
+        self.assertEqual(100, branch["projectedLengthMm"])
+        self.assertEqual(["host"], branch["rootHosts"])
+        self.assertEqual(["root", "host-face"], branch["endWitnesses"][0]["faces"])
+
+    def test_profile_branch_missing_l2_facts_is_explicit(self):
+        part = dict(id="branch", family="直型材", native=dict(pathStart=[0,0,0], pathEnd=[0,1,0]))
+
+        facts = profile_branch_position_facts(part, np.zeros(3), np.array([0,0,1]), [])
+
+        self.assertEqual("UNAVAILABLE", facts["state"])
+        self.assertIn("局部面法向事实", facts["reason"])
+        self.assertIsNone(profile_branch("branch", facts, "主体外侧", "直型材"))
+
     def test_body_does_not_bridge_components(self):
         components = attachment_clusters(["left","right"], [("left","body"),("body","right")])
         self.assertEqual(sorted(components), [["left"],["right"]])

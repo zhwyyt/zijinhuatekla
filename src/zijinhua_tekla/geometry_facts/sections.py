@@ -212,6 +212,28 @@ def strip_facts(pid, geometry):
                 length=length, width=width, ends=[center-axis*length/2, center+axis*length/2])
 
 
+def cavity_facts(walls):
+    """Measure the interior region supported by four already identified walls."""
+    outer = unary_union(list(walls.values())).convex_hull
+    center = np.asarray(outer.centroid.coords[0])
+    length = outer.length
+    cavity = outer
+    for part_id, wall in walls.items():
+        band = strip_facts(part_id, wall)
+        if not band:
+            return Polygon()
+        tangent = band["axis"]
+        inward = np.array([-tangent[1], tangent[0]])
+        if (center - band["center"]) @ inward < 0:
+            inward = -inward
+        edge = band["center"] + inward * band["width"] / 2
+        first, second = edge - length * tangent, edge + length * tangent
+        cavity = cavity.intersection(Polygon([first, second,
+                                              second + length * inward,
+                                              first + length * inward]))
+    return cavity
+
+
 def angle_section_dimensions(section):
     """Measure leg lengths and common thickness of a square-ended angle section."""
     if section.interiors:

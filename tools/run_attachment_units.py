@@ -14,6 +14,7 @@ from zijinhua_tekla.geometry_facts.joint_lands import joint_land_facts, perimete
 from zijinhua_tekla.geometry_facts.panel_support import panel_supports
 from zijinhua_tekla.geometry_facts.prepared_cut_lands import backed_cut_lands
 from zijinhua_tekla.geometry_facts.material_boundary import end_position, measured_vertices, plate_data
+from zijinhua_tekla.geometry_facts.profile_attachments import profile_branch_position_facts
 from zijinhua_tekla.classifiers.attachment_regions import (
     attachment_clusters, group_branches, positions, profile_branch, spatial_state,
 )
@@ -247,10 +248,14 @@ def run(args):
                               internalRelations=[dict(parts=pair,relations=rel) for pair,rel in relations.items()
                                                  if pair[0] in c and pair[1] in c]))
         primary = sections["primary"]
-        branches = {}
+        branches, branch_measurements = {}, {}
         for pid, row in rows.items():
-            branch = profile_branch(parts[pid], np.asarray(primary["origin"]), np.asarray(primary["direction"]),
-                                    row["roots"], row["spatialState"],end_roots[pid])
+            branch_measurements[pid] = profile_branch_position_facts(
+                parts[pid], np.asarray(primary["origin"]), np.asarray(primary["direction"]),
+                row["roots"], end_roots[pid])
+            if branch_measurements[pid]["state"] in ("UNAVAILABLE", "UNRESOLVED"):
+                pending[pid] = branch_measurements[pid]["reason"]
+            branch = profile_branch(pid, branch_measurements[pid], row["spatialState"], parts[pid]["family"])
             if branch:
                 branches[pid] = branch
             row.update(branchIds=[], contactNeighbors=[])
@@ -279,7 +284,8 @@ def run(args):
             for p in unit["members"]:
                 rows[p].update(componentId=unit["id"], componentDescription=unit["description"])
         out=dict(source_info, inputState="PARTIAL" if pending else "READY", pendingParts=pending,
-                 bodyAxis=primary["direction"],bodyIds=sorted(body),parts=rows,modelComponents=units,profileBranches=branches,sharedPlates=shared,
+                 bodyAxis=primary["direction"],bodyIds=sorted(body),parts=rows,modelComponents=units,
+                 profileBranchMeasurements=branch_measurements,profileBranches=branches,sharedPlates=shared,
                  branchInterfaces=[dict(parts=pair,contacts=h) for pair,h in branch_interfaces.items()],
                  betweenAttachments=[dict(parts=pair,contacts=h,horizontalEdgeLands=horizontal_edge_lands(pair,h,parts))
                                      for pair,h in local.items()])
