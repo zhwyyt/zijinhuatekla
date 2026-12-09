@@ -22,7 +22,7 @@ T3 识别链按 [L1–L8 分层契约](docs/design/2026-11-26-recognition-tolera
 
 只做等价重构，识别结论不变。[整理记录](docs/verification/2026-12-09-structure-cleanup.md)
 
-- 删除 13 个转发模块；读取、摘要和 JSON 写出统一使用 `frozen_io`。
+- 删除 13 个转发模块；读取、摘要和 JSON 写出统一使用 `frozen_io`。吊耳、夹板的几何测量已移入事实层，正式判定链上不再有登记的几何运算。
 - 各批跑阶段移入 `src/zijinhua_tekla/t3/`，按层分模块；T3 判定函数在 `t3/judge/`，试验在 `trials/`；`classifiers/` 只剩已冻结的旧主线。`tools/` 只保留命令行，参数不变。
 - 修复两处随哈希种子变化的输出顺序；中间 JSON 改为紧凑格式，交付 JSON 保留缩进。
 - 验证：全套测试 519 项通过、14 项跳过；归属检查 20 个登记函数、0 条问题。85、147、90 件三个冻结批次用 `tools/regression/replay_chain.py` 全链回放，换哈希种子逐字节一致，按值与改前一致。
@@ -31,12 +31,11 @@ T3 识别链按 [L1–L8 分层契约](docs/design/2026-11-26-recognition-tolera
 
 - 用新代码只重跑旧批次的部分阶段时，会因上游摘要不符被拒绝读取，需从该阶段起重跑。
 - 本机 `pip install -e` 仍指向旧出图目录。直接运行脚本时请设置 `PYTHONPATH=src`；`offline.py` 已自行设置。
-- 吊耳 `lifting_match` 和夹板 `splice_joints` 仍在消费层做几何测量，迁移前需先确定缺事实时的角色口径。
 - 人工复核积压（垫板、隔板、剖口阳性等）见 [TASKLIST](TASKLIST.md)。
 - 本工作树的 `outputs/` 已于 12-09 误删，用户确认可以重跑。99 件样本批次需要从 Tekla 重新导出。回归参考清单已还原到 `I:/zijinhuatekla/outputs/regression-references-20261209/`，详见[整理记录](docs/verification/2026-12-09-structure-cleanup.md)。
 
 ## 下一步
 
 1. 整体梳理完成后，按[阈值清单](docs/verification/2026-12-09-threshold-inventory.md)细调：A 类 12 处按契约改并回放；定下主材并列后的选取顺序；轴线折点、闭合、贴合改为按零件关系推断。
-2. 确定吊耳、夹板缺事实时的口径后，完成最后两项几何迁移。
+2. 视需要拆分 `l7_l8_material`、`roles`、`attachments` 等大模块的内部结构。
 3. 按 TASKLIST 推进人工复核积压。

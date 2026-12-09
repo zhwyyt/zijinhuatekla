@@ -118,6 +118,29 @@
 - 新基线为 `refactor-replay-20261209/base-a`，修复前的基线保留为 `base-a-before-order-fix`。
 - `replay_chain.py` 默认仍固定种子 0，可用环境变量 `PYTHONHASHSEED` 改变种子。
 
+## 第 5 批：吊耳、夹板几何迁移与 L7 文字依赖核查（本轮实测）
+
+**吊耳。** `t3/roles.py` 改为调用 `geometry_facts.installed_eye.installed_eye_contours` 测量，输入沿用原口径：附件根部接触、本构件邻件、角色阶段的吊耳模板。判定函数 `judge.lifting_lug` 只读第一个测得的轮廓及其净空是否被挡。
+- 事实函数修了两处：
+  - 邻件参数原来是生成器，第一个轮廓检查后就耗尽了。现在先转成列表，每个轮廓都按同一批邻件检查。
+  - 遇到缺面时保留已测得的轮廓，不再整体清空。
+- 删除 L3 中无人读取、也没有测试的 `liftingEyeFacts`，以及 `part-relations` 的 `--lifting-template` 参数。它的接触口径（所有同面接触）与角色层的根部接触不同，且正式批跑从未传入模板。
+- 新旧对拍：在 2640 个变体输入上结果一致。变体包括接触顺序与子集、净空挡与不挡、板厚不符、无模板、轮廓变形。旧实现遇缺面会抛异常，新流程按"无吊耳"处理。
+
+**夹板。** 拆成三步：
+1. `judge.splice_candidates`：只做按盖板配对等集合逻辑。
+2. `geometry_facts.splice_layout`：测量法向一致度、层位、螺栓包含、两端螺栓区段、轴与法向夹角、耳板跨度。
+3. `judge.splice_joints`：对测量值使用原有的比较表达式。
+
+集合运算改用 `-`、`&` 运算符，避免归属检查器把 `difference`、`intersection` 误判为几何运算。新旧对拍：2 组随机种子各 4000 个用例，全部一致，其中分别有 249 个和 237 个识别出夹板。
+
+**L7 是否读 L8 角色文字。** 逐处核对 `settle_nonmembers` 和 `identify_body`：L7 只把每站 `roles` 的键当作"站上有哪些主材实例"使用，不读角色名；`settle_nonmembers` 在 L8 命名 `describe_body` 之前执行。12-08 那轮已经去掉了这项依赖，本轮核实后关闭。
+
+**验证：**
+- 全套测试 519 项通过，14 项跳过。
+- 归属检查剩 18 个登记函数、0 条问题：3 个是 L1 读原始实体，2 个只有测试调用，13 个在 `trials/`。正式判定链上已经没有登记的几何运算。
+- 三批回放：吊耳改动后，`relations.json` 只少了 `liftingEyeFacts: {}`、`liftingTemplateSha256: null` 两个空字段，其余按值一致；夹板改动后，与吊耳改动后的结果逐字节一致。
+
 ## 第 4 批：分开 T3 判定、试验与旧主线（本轮实测）
 
 - `classifiers/` 中 9 个 T3 判定模块移到 `t3/judge/`：`section_main_material`、`body_membership`、`profile_body_sections`、`attachment_regions`、`profile_corbel_roles`、`plate_joint_roles`、`section_plate_roles`、`splice_plates`、`review_features`。
