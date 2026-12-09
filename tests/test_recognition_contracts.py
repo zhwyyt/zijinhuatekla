@@ -7,7 +7,7 @@ from test_staged_part_roles import slab
 from zijinhua_tekla.interpretation.instance_directions import instance_directions
 from zijinhua_tekla.classifiers.plate_joint_roles import plate_data, solid_points
 from zijinhua_tekla.classifiers.review_features import part_features
-from zijinhua_tekla.reports.assembly_part_roles import _joint_candidates
+from zijinhua_tekla.t3.roles import _joint_candidates
 
 
 def folded_plate_without_confirmed_faces():

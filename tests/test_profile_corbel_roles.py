@@ -235,7 +235,7 @@ class ProfileCorbelRolesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "重建跨件关系"):
             recognize_assembly_corbels(attachments,geometry,"柱",[0,0,1])
         from zijinhua_tekla.geometry_facts.part_relations import build_relations, SCHEMA
-        from tools.run_attachment_units import evidence
+        from zijinhua_tekla.t3.attachments import evidence
         graph = build_relations(geometry, set(geometry), [])
         roots = evidence(geometry, {"host"}, graph["relations"], {}, dict.fromkeys(geometry,"column"))[1]
         attachments["relationSchema"] = SCHEMA

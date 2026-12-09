@@ -2,7 +2,7 @@ import unittest
 
 from zijinhua_tekla.geometry_facts.prepared_cut_lands import backed_cut_lands
 from zijinhua_tekla.geometry_facts.material_boundary import plate_data
-from zijinhua_tekla.reports.assembly_part_roles import _joint_candidates
+from zijinhua_tekla.t3.roles import _joint_candidates
 from test_staged_part_roles import slab
 
 

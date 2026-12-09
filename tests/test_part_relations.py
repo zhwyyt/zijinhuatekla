@@ -116,7 +116,7 @@ class PartRelationsTests(unittest.TestCase):
 
     def test_connection_through_opposing_plate_edges_with_small_signed_offsets(self):
         from copy import deepcopy
-        from tools.run_attachment_units import evidence
+        from zijinhua_tekla.t3.attachments import evidence
         from zijinhua_tekla.classifiers.plate_joint_roles import opposite_edge_connection
         from zijinhua_tekla import tolerances as tol
 
@@ -145,7 +145,7 @@ class PartRelationsTests(unittest.TestCase):
         self.assertIsNone(evaluate(outer, dict(inner,contacts=[])))
 
     def test_signed_offsets_from_real_faces_through_axis_attachments_and_role(self):
-        from tools.run_attachment_units import evidence
+        from zijinhua_tekla.t3.attachments import evidence
         from zijinhua_tekla.t3.l6_axes import axis_links
         from zijinhua_tekla.classifiers.plate_joint_roles import opposite_edge_connection
 
@@ -186,7 +186,7 @@ class PartRelationsTests(unittest.TestCase):
                 self.assertEqual((proof["hosts"],proof["counterparts"]),(["h"],["z"]))
 
     def test_line_and_area_gap_limits_are_local_to_each_witness(self):
-        from tools.run_attachment_units import evidence
+        from zijinhua_tekla.t3.attachments import evidence
         from zijinhua_tekla.t3.l6_axes import axis_links
 
         def face(x,y,fid):
@@ -216,8 +216,8 @@ class PartRelationsTests(unittest.TestCase):
                         self.assertEqual(bool(roots["b"][0]["connectionFaces"]),not y and state=="COPLANAR")
 
     def test_broad_host_and_external_side_contact_do_not_prove_strip_connects_assemblies(self):
-        from tools.run_attachment_units import evidence
-        from zijinhua_tekla.reports.assembly_part_roles import _joint_candidates
+        from zijinhua_tekla.t3.attachments import evidence
+        from zijinhua_tekla.t3.roles import _joint_candidates
 
         p = dict(slab(0,100,0,12,0,4),id="p",assemblyId="one",boltGroups=[])
         p["localGeometry"]["regions"][0]["broadFaceIds"] = ["top","bottom"]
@@ -297,7 +297,7 @@ class PartRelationsTests(unittest.TestCase):
             self.assertFalse(bearings())
 
     def test_preinstalled_backing_needs_one_finite_host_edge_and_upstream_strip_facts(self):
-        from zijinhua_tekla.reports.assembly_part_roles import _joint_candidates
+        from zijinhua_tekla.t3.roles import _joint_candidates
         from zijinhua_tekla.reports.part_role_review import _explain
 
         def evaluate(y0, y1, *, second=False, missing=False, erase_witness=False, holes=False,

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from zijinhua_tekla.frozen_io import digest, read, target_ids
+from ..frozen_io import digest, read, target_ids
 from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.material_boundary import verify_probe_vertices
 from ..interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint

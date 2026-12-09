@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from tools.run_attachment_units import describe_component, evidence
+from zijinhua_tekla.t3.attachments import describe_component, evidence
 from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_relations
 from zijinhua_tekla.classifiers.attachment_regions import (
     attachment_clusters, end_witnesses, finite_contacts, group_branches, profile_branch,

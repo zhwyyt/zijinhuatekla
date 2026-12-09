@@ -90,7 +90,7 @@ def main(argv=None):
         return
 
     if args.command == "recognize-part-roles":
-        from .reports.assembly_part_roles import export_part_roles
+        from .t3.roles import export_part_roles
 
         result = export_part_roles(args.batch, args.geometry, args.sections, args.ledgers,
                                    args.attachments, args.host_types, args.lifting_template, args.out,

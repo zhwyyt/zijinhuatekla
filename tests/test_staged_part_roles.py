@@ -117,7 +117,7 @@ class StagedPartRoleTests(unittest.TestCase):
 
     def evaluate_rib(self, p, hosts, *, missing_web=False, welds=(), external=None):
         from zijinhua_tekla.geometry_facts.part_relations import build_relations
-        from tools.run_attachment_units import evidence
+        from zijinhua_tekla.t3.attachments import evidence
 
         p["id"] = "r"
         parts = dict(hosts, r=p)
@@ -136,7 +136,7 @@ class StagedPartRoleTests(unittest.TestCase):
             roots = [r for r in roots if r["host"] != "w"]
         supports = panel_supports(p, [1.,0,0], roots, hosts)
         if external is not None:
-            from zijinhua_tekla.reports.assembly_part_roles import _joint_candidates
+            from zijinhua_tekla.t3.roles import _joint_candidates
 
             p["boltGroups"] = []
             return _joint_candidates("r",plate_data(p),p,dict(roots=roots,externalRelations=[external], panelSupports=supports),
@@ -303,7 +303,7 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertNotIn("横向内隔板",findings.get("horizontal",{}))
 
     def test_backing_of_diaphragm_joint(self):
-        from tools.run_attachment_units import evidence
+        from zijinhua_tekla.t3.attachments import evidence
         from zijinhua_tekla.geometry_facts.part_relations import build_relations
         from zijinhua_tekla.geometry_facts.joint_lands import perimeter_wall_lands
 
