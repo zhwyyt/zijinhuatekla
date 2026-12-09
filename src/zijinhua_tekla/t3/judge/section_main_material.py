@@ -112,7 +112,7 @@ def strip(pid, geometry):
 def match_section(facts, system):
     """Map published strip layouts to roles without changing the candidate members."""
     if system == "BOX":
-        options = [(loop["envelopeAreaMm2"], dict.fromkeys(loop["members"], "箱体外壁"), loop["joints"])
+        options = [(loop["envelopeAreaMm2"], dict.fromkeys(loop["members"], "箱型柱壁"), loop["joints"])
                    for loop in facts["fourWallLoops"]]
     elif system == "H":
         options = [(item["envelopeAreaMm2"], {item["center"]: "腹板", item["upper"]: "上翼缘",
@@ -156,7 +156,7 @@ def name_plate_segment(members, stations):
             core, caps = layout["crossing"]
             if set(core) | set(caps) == members:
                 kind = "带翼缘十字" if caps else "十字形"
-                current[kind] = {**dict.fromkeys(core, "十字芯板"), **dict.fromkeys(caps, "臂端翼缘")}
+                current[kind] = {**dict.fromkeys(core, "十字柱柱身"), **dict.fromkeys(caps, "十字柱端部翼缘")}
         if not current and layout["spine"]:
             core, ribs = layout["spine"]
             if {core, *ribs} == members:

@@ -295,7 +295,7 @@ function initMaterialPage(){
     $("bodyView").setAttribute("aria-pressed",String(!part));
     $("detail").dataset.instance=part?.id??name;
     $("mark").textContent=part?.mark??name;
-    const section=({BOX:"箱形",H:"H 形",PROFILE:"整体型材"})[data.systems[name]]??data.systems[name];
+    const section=({BOX:"箱型",H:"H型",PROFILE:"整体型材"})[data.systems[name]]??data.systems[name];
     $("subtitle").textContent=part?name+" · 实例 "+part.id:section+"主体 · "+main.length+" 件主材 / "+rows.length+" 件";
     $("facts").replaceChildren();
     if(part){
@@ -330,11 +330,11 @@ function initMaterialPage(){
       const segments=data.bodySegments?.[name]??[];
       if(segments.length){
         const marks=new Map(rows.map(p=>[p.id,p.mark]));
-        const sectionName=k=>({BOX:"箱形",H:"H 形"})[k]??k;
+        const sectionName=k=>({BOX:"箱型",H:"H型"})[k]??k;
         field("主轴实测区段",segments.map(s=>s.startMm.toFixed(1)+" 至 "+s.endMm.toFixed(1)+" mm · "+sectionName(s.sectionType)+" · "+s.partIds.length+" 件\n"+s.partIds.map(id=>marks.get(id)+" ["+id+"]").join("、")).join("\n\n"));
       }
     }
-    $("legend").textContent=(part&&part.state!=="MAIN"?"橙色为选中的"+states[part.state]:section==="H 形"?"蓝绿为上翼缘，蓝色为腹板，紫色为下翼缘":"蓝绿色为主材")+"。拖动旋转，滚轮缩放。";
+    $("legend").textContent=(part&&part.state!=="MAIN"?"橙色为选中的"+states[part.state]:section==="H型"?"蓝绿为上翼缘，蓝色为腹板，紫色为下翼缘":"蓝绿色为主材")+"。拖动旋转，滚轮缩放。";
     if(part?.features.bevelFaceIndices?.length)$("legend").textContent+=" 玫红色为判定有剖口的实体面。";
     if(part?.features.holes && part.features.holes!=="无孔")
       $("legend").textContent+=" 绿色实线为实体孔口。浅蓝虚线为螺栓组孔位，按基准孔径示意；孔径未知时用十字标记。";

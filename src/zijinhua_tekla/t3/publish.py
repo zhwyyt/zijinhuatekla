@@ -14,6 +14,26 @@ from .l4_features import unavailable_parts
 from .. import tolerances as tol
 
 
+SECTION_TYPES = {"H": "H型", "BOX": "箱型", "带翼缘十字": "十字柱", "十字形": "十字柱"}
+SECTION_ORDER = ("箱型", "H型", "十字柱")
+
+
+def section_name(ledger):
+    """Name the main-material section; several section types along the axis make a 复杂截面."""
+    system = ledger["system"]
+    if system == "PROFILE":
+        profiles = {p["profile"] for p in ledger["parts"] if p["state"] == "MAIN"}
+        return "H型" if profiles and all(re.match(r"(BH|H[NWMPI]?)\d", p.upper()) for p in profiles) else "整体型材"
+    if system in SECTION_TYPES:
+        return SECTION_TYPES[system]
+    kinds = {SECTION_TYPES.get(s["sectionType"], s["sectionType"]) for s in ledger.get("bodySegments") or []
+             if not s["sectionType"].startswith("拼板（")}
+    kinds = sorted(kinds, key=lambda k: (SECTION_ORDER.index(k) if k in SECTION_ORDER else len(SECTION_ORDER), k))
+    if len(kinds) > 1:
+        return "复杂截面（" + "+".join(kinds) + "）"
+    return kinds[0] if kinds else system
+
+
 def publish_current(root):
     """Formal publish stage of tools/batch/offline.py."""
     root = Path(root).resolve()
@@ -33,7 +53,6 @@ def publish_current(root):
         types_path = Path(__file__).resolve().parents[3] / "cases/member-types.json"
     business = read(types_path)
     axes_hash = digest(root / layout.CANDIDATES)
-    systems = {"H":"H 形","BOX":"箱形","PROFILE":"整体型材"}
     summaries, display = {}, {}
     missing = unavailable_parts(read(geometry))
     for a in assemblies:
@@ -70,7 +89,7 @@ def publish_current(root):
             competitors = {frozenset(t["members"]) for t in trials if t["length"] > tol.SNAP_MM}
             if any(x-y and y-x for x in competitors for y in competitors):
                 warning = "本方向存在成员不同的主体候选，请对照三维复核。"
-        summaries[label] = dict(id=identity, prefix=prefix, type=kind, section=systems.get(ledger["system"],ledger["system"]),
+        summaries[label] = dict(id=identity, prefix=prefix, type=kind, section=section_name(ledger),
                                 bodyForm=ledger.get("bodyForm"),main=states["MAIN"],outside=states["OUTSIDE_BODY"],pending=states["REVIEW"],
                                 previous=None,reason=evidence["reason"] if not states["MAIN"] else "",competition=warning)
     assert len(summaries) == len(assemblies)

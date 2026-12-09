@@ -83,7 +83,7 @@ class MainSectionTests(unittest.TestCase):
         full = core | caps
         kind,roles = name([full]*3)
         self.assertEqual(kind,"带翼缘十字")
-        self.assertEqual({p for p,r in roles.items() if r=="臂端翼缘"},set(caps))
+        self.assertEqual({p for p,r in roles.items() if r=="十字柱端部翼缘"},set(caps))
         self.assertEqual(name([core]*3)[0],"十字形")
         self.assertEqual(name([dict(web=core["web"],across=box(-5,-60,5,80))]*3)[0],"十字形")
         offset = full | dict(low=translate(core["low"],xoff=25))
@@ -226,7 +226,7 @@ class MainSectionTests(unittest.TestCase):
         self.assertEqual(exposed_members(plates,{}),set(plates)-{"divider"})
 
     def test_membership_needs_body_coverage_at_every_observation(self):
-        group={k:"箱体外壁" for k in "abcd"}
+        group={k:"箱型柱壁" for k in "abcd"}
         frames=[dict(scan=0,stationMm=i,roles=group if i==0 else {},
                      participating=list(s)) for i,s in enumerate(["abcd","abct","u"])]
         ledger={pid:dict(state="MAIN") for pid in group}

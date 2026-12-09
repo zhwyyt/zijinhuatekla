@@ -196,7 +196,10 @@ def run(args):
     body_segments, system = describe_body(plate_groups,frames,ledger,main_ids)
     for pid in main_ids:
         roles = {h["role"] for h in ledger[pid]["hits"]}
-        ledger[pid]["role"] = next(iter(roles)) if len(roles)==1 else "分段主体板"
+        # "主体板" only marks stations whose section is not named; a single specific role elsewhere wins.
+        specific = roles - {"主体板"}
+        ledger[pid]["role"] = (next(iter(roles)) if len(roles)==1 else
+                               next(iter(specific)) if len(specific)==1 else "分段主体板")
     out=dict(assembly=name,system=system,batchId=geom["batchId"],sectionsSha256=digest(args.section),
              terminalContacts=terminals or [],
              parts=list(ledger.values()),frames=frames)

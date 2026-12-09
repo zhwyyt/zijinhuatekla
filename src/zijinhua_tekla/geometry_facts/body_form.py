@@ -38,7 +38,7 @@ def body_form_facts(section, frames, main_ids, parts):
             seen.update(members)
             centre = (high+low)/2
             samples.append((station, high-low, centre))
-            if scan_index==0 and len(members)==4 and set(traced["roles"].values())=={"箱体外壁"}:
+            if scan_index==0 and len(members)==4 and set(traced["roles"].values())=={"箱型柱壁"}:
                 wall_centres.setdefault(frozenset(members),[]).append((station,*centre))
         if len(samples)<2:
             measured.append(dict(scan=scan_index, count=len(samples), complete=False))

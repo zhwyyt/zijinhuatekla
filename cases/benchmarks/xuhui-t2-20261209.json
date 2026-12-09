@@ -5,40 +5,41 @@
   "柱内隔板": "横向内隔板",
   "箱体外壁": "箱型柱壁",
   "臂端翼缘": "十字柱端部翼缘",
-  "H型": "H 形",
-  "箱型": "箱形"
+  "十字芯板": "十字柱柱身",
+  "H 形": "H型",
+  "箱形": "箱型"
  },
  "assemblies": {
   "T2-5GL-6": {
-   "section": "H 形",
+   "section": "H型",
    "form": "变截面",
    "axis": "直线",
    "bends": 0,
    "corbels": 0
   },
   "T2-5GL-21": {
-   "section": "H 形",
+   "section": "H型",
    "form": "同截面",
    "axis": "圆弧与直段组合",
    "bends": 1,
    "corbels": 0
   },
   "T2-5GL-26": {
-   "section": "H 形",
+   "section": "H型",
    "form": "变截面",
    "axis": "直线",
    "bends": 0,
    "corbels": 0
   },
   "T2-3GKZ-4": {
-   "section": "箱形",
+   "section": "箱型",
    "form": "同截面",
    "axis": "直线",
    "bends": 0,
    "corbels": 2
   },
   "T2-5GL-8": {
-   "section": "H 形",
+   "section": "H型",
    "form": "同截面",
    "axis": "直线",
    "bends": 0,

@@ -18,7 +18,8 @@ from zijinhua_tekla.t3 import layout  # noqa: E402
 
 # User decisions of 2026-12-09 (docs/verification/2026-12-09-benchmark-xuhui-t2.md).
 SYNONYMS = {"发现场对夹板": "发现场对接夹板", "柱内隔板": "横向内隔板",
-            "箱体外壁": "箱型柱壁", "臂端翼缘": "十字柱端部翼缘", "H型": "H 形", "箱型": "箱形"}
+            "箱体外壁": "箱型柱壁", "臂端翼缘": "十字柱端部翼缘", "十字芯板": "十字柱柱身",
+            "H 形": "H型", "箱形": "箱型"}
 MAIN_ROLES = {"十字柱柱身", "十字柱端部翼缘", "箱型柱壁", "腹板", "上翼缘", "下翼缘", "整体型材段", "主体板", "分段主体板"}
 STATE = {"MAIN": "主材", "OUTSIDE_BODY": "主体之外", "REVIEW": "待核"}
 PART_FIELDS = ("state", "role", "shape", "holes", "bevel")

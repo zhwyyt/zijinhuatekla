@@ -283,7 +283,7 @@ class StagedPartRoleTests(unittest.TestCase):
             if s==0:
                 cuts["horizontal"] = box(-10,-10,-.5,10)
             frames.append(dict(stationMm=s,sections={p:mapping(poly) for p,poly in cuts.items()}))
-            roles.append(dict(scan=0,stationMm=s,roles={p:"箱体外壁" for p in walls}))
+            roles.append(dict(scan=0,stationMm=s,roles={p:"箱型柱壁" for p in walls}))
         scan = dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=frames)
         ledger = dict(system="BOX",frames=roles)
         sections = dict(primary=scan,local=[])
@@ -299,7 +299,7 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertNotIn("横向内隔板", missing["horizontal"])
         self.assertTrue(sustained(missing["divider"]["纵向分腔板"]))
 
-        isolated = dict(system="BOX",frames=[dict(scan=0,stationMm=s,roles={p:"箱体外壁" for p in walls})
+        isolated = dict(system="BOX",frames=[dict(scan=0,stationMm=s,roles={p:"箱型柱壁" for p in walls})
                                                for s in (-50,0,50)])
         inset_frames = [dict(stationMm=s,sections={**{p:mapping(poly) for p,poly in walls.items()},
                                                    **({"horizontal":mapping(box(-9.5,-9.5,9.5,9.5))} if s==0 else {})})
@@ -359,7 +359,7 @@ class StagedPartRoleTests(unittest.TestCase):
         frames,roles = [],[]
         for s in (-50,-30,0,10,45):
             frames.append(dict(stationMm=s,sections={k:mapping(v) for k,v in (walls|cuts).items()}))
-            roles.append(dict(scan=0,stationMm=s,roles={k:"箱体外壁" for k in walls} if s else {}))
+            roles.append(dict(scan=0,stationMm=s,roles={k:"箱型柱壁" for k in walls} if s else {}))
         scan = dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=frames)
         def findings():
             measured = internal_plate_section_facts(dict(system="BOX",frames=roles),dict(primary=scan,local=[]),parts,{})
