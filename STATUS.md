@@ -33,9 +33,10 @@ T3 识别链按 [L1–L8 分层契约](docs/design/2026-11-26-recognition-tolera
 - 本机 `pip install -e` 仍指向旧出图目录。直接运行脚本时请设置 `PYTHONPATH=src`；`offline.py` 已自行设置。
 - 吊耳 `lifting_match` 和夹板 `splice_joints` 仍在消费层做几何测量，迁移前需先确定缺事实时的角色口径。
 - 人工复核积压（垫板、隔板、剖口阳性等）见 [TASKLIST](TASKLIST.md)。
+- 本工作树的 `outputs/` 已于 12-09 误删，用户确认可以重跑。99 件样本批次需要从 Tekla 重新导出。回归参考清单已还原到 `I:/zijinhuatekla/outputs/regression-references-20261209/`，详见[整理记录](docs/verification/2026-12-09-structure-cleanup.md)。
 
 ## 下一步
 
-1. 按[阈值清单](docs/verification/2026-12-09-threshold-inventory.md)处理：A 类有 11 处 0.1 mm 判定与契约值冲突，B 类有 4 组口径待用户确认。
+1. 整体梳理完成后，按[阈值清单](docs/verification/2026-12-09-threshold-inventory.md)细调：A 类 12 处按契约改并回放；定下主材并列后的选取顺序；轴线折点、闭合、贴合改为按零件关系推断。
 2. 确定吊耳、夹板缺事实时的口径后，完成最后两项几何迁移。
 3. 按 TASKLIST 推进人工复核积压。

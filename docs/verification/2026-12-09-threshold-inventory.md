@@ -15,7 +15,7 @@
 
 契约的基本规则：0.1 mm / 0.01° 是测量与记录精度，不能作为判定门槛。判定只能用工程容差：同面 1 mm、接触 3 mm、平行 0.1°，等等。
 
-## A. 契约已给出数值，代码仍用 0.1 mm（11 处）
+## A. 契约已给出数值，代码仍用 0.1 mm（12 处）
 
 这一类不需要新的业务口径，只需要你同意按契约改。每改一处都会改变判定结果，改前应按项回放，统计受影响的实例。
 
@@ -27,6 +27,7 @@
 | `geometry_facts/single_part.py:310` `face_roles` | 面角色同向同高 | 距离 ≤ 0.1 mm | `CUT_FACE_MM` | ≤ 1 mm |
 | `geometry_facts/part_relations.py:161` `stacked_faces` | 两板面同层叠放 | 偏差 ≤ 0.1 mm | `COPLANAR_MM` | ≤ 1 mm（12-07 架构表已指出） |
 | `geometry_facts/single_part.py:203` `short_round` | 圆柱面半径吻合 | 偏差 ≤ 0.1 mm | `radius_fit_mm` | max(0.5 mm, 1% R) |
+| `geometry_facts/single_part.py:350` `contour_corners` | 整圆倒角半径吻合 | 偏差 ≤ 0.1 mm | `radius_fit_mm` | max(0.5 mm, 1% R) |
 | `geometry_facts/single_part.py:375,377` `contour_corners` | 倒角圆弧拟合 | 偏差 ≤ 0.1 mm | `radius_fit_mm` | max(0.5 mm, 1% R) |
 | `geometry_facts/installed_eye.py:15` | 吊耳板厚与模板一致 | ≤ 0.1 mm | `thickness_match_mm` | max(1 mm, 5% t) |
 | `classifiers/plate_joint_roles.py:22` `lifting_match` | 同上（旧实现，待迁移） | ≤ 0.1 mm | `thickness_match_mm` | max(1 mm, 5% t) |
@@ -80,6 +81,21 @@
 这些用 0.1 mm 做"端点吸附"或"长度是否为零"：区间包含 ±0.1、长度 > 0.1 才算有效边、两截面豪斯多夫距离 ≤ 0.1 视为相同等。它们处在测量精度量级，作用接近数值保护，但契约规定 0.1 mm 不作门槛。
 
 主要分布：`sections.py`（含模块常量 `PLANE_TOL = 0.1`，被 `curved_path`、`planar_shell`、`final_arc_features`、`single_part_features` 共用）、`body_occupancy.py`（7 处）、`axis_support.py`（6 处）、`single_part.py`（6 处）、`splice_plates.py`（4 处）、`internal_plate_sections.py`（3 处）、`profile_junctions.py`（2 处）、`instance_geometry_facts.py`（2 处）、`t3/l1_source.py`（3 处原生表示残差），以及模块常量 `single_part_features._MM = 0.1`、`profile_corbel_roles.TOL_MM = 0.1`。另有 `section_main_material.py:35`、`t3/publish.py:67`、`body_membership.py:85` 三处是"长度大于 0"的判断。
+
+## 处理结果（2026-12-09，用户确认后）
+
+- **C–F 类：已登记，数值不变。** 两遍替换共 142 处字面量，全部改为引用 `tolerances.py` 中"Provisional thresholds"一节的命名常量，每处按文件、行号、数值和出现次数核对。归属清单中 4 个登记函数的摘要已更新，登记的几何操作不变。三批回放逐字节一致，只有 `native.json` 记录的源码摘要不同。全套测试 519 项通过。
+- **B1 主材并列：已登记为 `MAIN_SUPPORT_TIE_MM = 0.1`，暂不切换。** 契约规定的值是 `main_length_tie_mm`，但契约没有定并列之后按什么顺序取舍，定下来之前无法切换。
+- **B2 轴线折点：试改后已撤回。** 4 处判定按契约改为"转角 ≥ `FOLD_TURN_DEG`（0.1°）"，用 511 件回归和 T2-5GL-21 批次回放，结果有两处变化：
+  - T3-5GKZ-10 经 12-04 人工确认的"折线，1 个折点，9.844°"变为"未知"。`_box_wall_turn` 检查其他箱段中心线是否另有转折，实测中心线的偏差超过 0.1°，转折识别因此放弃。
+  - T2-5GL-21 圆弧与直段相接处 0.306° 的偏差被计为 1 个折点，主材形态由"未知"变为"折弯"。
+
+  这项改动没有提交，暂保留 `AXIS_BEND_DEG = 5.0`。中心线直线度判定与路径折点判定需要分开定口径。
+- **B3/B4 闭合与贴合：按用户意见暂缓。** 建模时焊缝本身留有间隙，再加上误差，不宜用单一数值判断，后续改为从零件关系推断。目前已登记为 `JOINT_CLOSED_GAP_MM`、`PLATE_TOUCH_MM`，值仍为 0.1。
+- **A 类：未改。** 留到细调阶段处理。
+- **顺带发现的问题：**
+  - `classifiers/section_main_material.py` 的 `trace_body_sections` 引用了未定义的变量 `last`（pyflakes 报告），改前就存在。该函数只有测试在调用。
+  - 用 `tools/regression/run_frozen_sets.py` 回归时，T3-5GKZ-10 与 11-18 参考清单有 12 处不同，99 件样本的 T3-3GL-241 有 21 处不同。用整理前的提交 `a641567` 跑出的台账逐件相同，这些差异与本次整理无关。
 
 ## 建议的处理顺序
 

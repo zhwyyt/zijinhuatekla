@@ -88,6 +88,17 @@
 - 三批回放与基线逐文件一致。
 - 8 个命令行外壳的 `--help` 均能正常启动。
 
+## 误删 Codex 工作树 `outputs/`（2026-12-09）
+
+为了用 `a641567` 复跑回归，曾建立一个临时工作树，并用目录联接指向本工作树的 `outputs/`。删除临时工作树时执行了 `git worktree remove --force`，删除顺着联接进入目标目录，把该 `outputs/` 下的 37 个子目录全部删掉了。主目录 `I:\zijinhuatekla\outputs` 不受影响。用户确认可以重跑。
+
+无法重跑恢复的内容：
+
+- 99 件样本的冻结批次 `selected-review-20261123/batch`：需要从 Tekla 重新导出。
+- 回归参考清单 `main-material-20261118` 和 `selected-review-20261123/body-membership/*`：已按逐实例的状态与角色还原到 `I:/zijinhuatekla/outputs/regression-references-20261209/`。还原依据是删除前当天的一次回归，它保存了全部实际值，以及与参考不同之处的参考值。
+
+`tools/regression/run_frozen_sets.py` 默认从本工作树的 `outputs/` 读取输入，在补齐输入之前无法直接运行。
+
 ## 环境提示
 
 本机 `pip install -e` 指向 `I:\tmp\zijinhuatekla-part-drawing-engine\src`。不设 `PYTHONPATH=src` 直接运行时，导入的是那份旧出图代码。`offline.py` 和 `replay_chain.py` 显式设置了 PYTHONPATH，不受影响。
