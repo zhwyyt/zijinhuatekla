@@ -146,7 +146,7 @@ class PartRelationsTests(unittest.TestCase):
 
     def test_signed_offsets_from_real_faces_through_axis_attachments_and_role(self):
         from tools.run_attachment_units import evidence
-        from tools.run_spatial_axis_trial import axis_links
+        from zijinhua_tekla.t3.l6_axes import axis_links
         from zijinhua_tekla.classifiers.plate_joint_roles import opposite_edge_connection
 
         p = dict(slab(-30,30,0,60,0,6),id="p",assemblyId="one")
@@ -187,7 +187,7 @@ class PartRelationsTests(unittest.TestCase):
 
     def test_line_and_area_gap_limits_are_local_to_each_witness(self):
         from tools.run_attachment_units import evidence
-        from tools.run_spatial_axis_trial import axis_links
+        from zijinhua_tekla.t3.l6_axes import axis_links
 
         def face(x,y,fid):
             part = slab(x,x+10,y,y+6,0,5)

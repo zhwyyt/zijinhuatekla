@@ -11,7 +11,7 @@ from zijinhua_tekla.geometry_facts.sections import plate_layout_facts
 from zijinhua_tekla.classifiers.section_main_material import follow_shared_wall_cells, match_section, strip, trace_body_sections
 from zijinhua_tekla.geometry_facts.body_occupancy import occupancy_facts, side_attachment_facts
 from zijinhua_tekla.interpretation.body_occupancy import local_occupancy, local_side_attachment
-from tools.run_section_main_material import settle_nonmembers
+from zijinhua_tekla.t3.l7_l8_material import settle_nonmembers
 
 
 class MainSectionTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class MainSectionTests(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from types import SimpleNamespace
         from unittest.mock import patch
-        from tools import run_section_main_material as runner
+        from zijinhua_tekla.t3 import l7_l8_material as runner
 
         plates = dict(web=box(-5,-50,5,50), top=box(-30,50,30,60), bottom=box(-30,-60,30,-50))
         axis = [0,0,1]

@@ -15,5 +15,5 @@ if __name__ == "__main__":
     if args.stage == "geometry":
         geometry_stage(args.root)
     else:
-        from run_frozen_main_material import run
+        from zijinhua_tekla.t3.l7_assemblies import run
         run(args.root, args.root, args.stride, args.offset, None)

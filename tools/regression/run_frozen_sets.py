@@ -6,11 +6,11 @@ import sys
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT/"tools"), str(ROOT/"src")]
+sys.path[:0] = [str(ROOT/"src")]
 from zijinhua_tekla.t3.l2_geometry import generate
-from run_candidate_sections import run as sections
-from run_section_main_material import run as material
-from run_spatial_axis_trial import run as axes
+from zijinhua_tekla.t3.l7_sections import run as sections
+from zijinhua_tekla.t3.l7_l8_material import run as material
+from zijinhua_tekla.t3.l6_axes import run as axes
 from zijinhua_tekla.frozen_io import digest, read
 from zijinhua_tekla.interpretation.instance_directions import instance_directions
 from zijinhua_tekla.classifiers.local_direction_groups import group_instance_candidates

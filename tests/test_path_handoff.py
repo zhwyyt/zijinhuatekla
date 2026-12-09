@@ -4,7 +4,7 @@ from copy import deepcopy
 from test_recognition_contracts import folded_plate_without_confirmed_faces
 from zijinhua_tekla.geometry_facts.directions import group_instance_candidates
 from zijinhua_tekla.geometry_facts.instance_geometry_facts import local_geometry
-from tools.run_spatial_axis_trial import verify_path_handoff
+from zijinhua_tekla.t3.l6_axes import verify_path_handoff
 
 
 class PathHandoffTests(unittest.TestCase):

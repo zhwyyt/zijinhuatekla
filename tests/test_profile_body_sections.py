@@ -46,7 +46,7 @@ class ProfileBodyTests(unittest.TestCase):
         self.assertIsNotNone(end_face_contact(profile_part, full_host, [1, 0, 0], full_face=True))
 
     def test_short_legs_of_one_profile_share_the_long_legs_instance(self):
-        from tools.run_candidate_sections import profile_path_scans
+        from zijinhua_tekla.geometry_facts.sections import profile_path_scans
         points = [[0,0,0],[250,0,0],[1650,1,0],[1950,1,0]]
         members = {str(i): dict(partId="p",regionId=f"p/{i}",source="型材路径直段") for i in (1,2,3)}
         group = dict(groupId="g",members=members,components=[
