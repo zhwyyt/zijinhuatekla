@@ -36,6 +36,6 @@ T3 识别链按 [L1–L8 分层契约](docs/design/2026-11-26-recognition-tolera
 
 ## 下一步
 
-1. 整理散落在识别代码里的阈值和硬编码数值，列出出处及是否已登记到 `tolerances.py`，交用户逐项确认。
+1. 按[阈值清单](docs/verification/2026-12-09-threshold-inventory.md)处理：A 类有 11 处 0.1 mm 判定与契约值冲突，B 类有 4 组口径待用户确认。
 2. 确定吊耳、夹板缺事实时的口径后，完成最后两项几何迁移。
 3. 按 TASKLIST 推进人工复核积压。
