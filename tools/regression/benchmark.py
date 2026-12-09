@@ -30,7 +30,7 @@ def name(value):
     return SYNONYMS.get(value, value) if isinstance(value, str) else value
 
 
-def freeze(sheet_path, out):
+def freeze(sheet_path, out, corrections=None):
     from openpyxl import load_workbook
     book = load_workbook(sheet_path, data_only=True)
 
@@ -62,7 +62,12 @@ def freeze(sheet_path, out):
         assemblies[r["构件"]] = dict(section=name(pick(r, "截面")), form=pick(r, "主材形态"), axis=pick(r, "轴线"),
                                      bends=None if bends in (None, "") else int(bends),
                                      corbels=int(r["人工牛腿数"] or 0))
-    truth = dict(source=str(sheet_path), synonyms=SYNONYMS, assemblies=assemblies, parts=parts)
+    applied = []
+    if corrections:
+        for pid, fix in json.loads(Path(corrections).read_text("utf-8"))["parts"].items():
+            parts[pid].update({k: v for k, v in fix.items() if k != "source"})
+            applied.append(dict(id=pid, **fix))
+    truth = dict(source=str(sheet_path), corrections=applied, synonyms=SYNONYMS, assemblies=assemblies, parts=parts)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(truth, ensure_ascii=False, indent=1), encoding="utf-8")
     return len(assemblies), len(parts)
@@ -116,12 +121,13 @@ if __name__ == "__main__":
     f = sub.add_parser("freeze")
     f.add_argument("sheet", type=Path)
     f.add_argument("out", type=Path)
+    f.add_argument("--corrections", type=Path, help="user confirmations applied over the workbook")
     s = sub.add_parser("score")
     s.add_argument("truth", type=Path)
     s.add_argument("root", type=Path)
     s.add_argument("--detail")
     args = parser.parse_args()
     if args.command == "freeze":
-        print(freeze(args.sheet, args.out))
+        print(freeze(args.sheet, args.out, args.corrections))
     else:
         score(args.truth, args.root, args.detail)

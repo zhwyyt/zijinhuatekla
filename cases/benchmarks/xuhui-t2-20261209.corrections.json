@@ -1,0 +1,9 @@
+{
+  "note": "User confirmations after annotation (2026-12-09); applied on top of the workbook when freezing.",
+  "parts": {
+    "435953095": {"bevel": "有剖口", "source": "T2-3P-415 箱型柱壁端部为剖口"},
+    "435953090": {"bevel": "有剖口", "source": "T2-3P-419 箱型柱壁端部为剖口"},
+    "435953085": {"bevel": "有剖口", "source": "T2-3P-420 箱型柱壁端部为剖口"},
+    "434711829": {"shape": "异形", "source": "T2-3P-257 有 4 mm 台阶，原表漏标"}
+  }
+}

@@ -301,12 +301,12 @@ class PartRelationsTests(unittest.TestCase):
         from zijinhua_tekla.reports.part_role_review import _explain
 
         def evaluate(y0, y1, *, second=False, missing=False, erase_witness=False, holes=False,
-                     welds=(), owner="one", prepared=True):
+                     welds=(), owner="one", prepared=True, x=(-100,100), facts_only=False):
             host = dict(slab(-150,150,0,100,0,10),assemblyId=owner)
-            strip = dict(slab(-100,100,y0,y1,-2,0),assemblyId="one",boltGroups=[])
+            strip = dict(slab(x[0],x[1],y0,y1,-2,0),assemblyId="one",boltGroups=[])
             panel = strip["localGeometry"]["regions"][0]
             panel.update(broadFaceIds=["top","bottom"],candidates=[
-                dict(axis=[1,0,0],spanMm=200),dict(axis=[0,1,0],spanMm=y1-y0)])
+                dict(axis=[1,0,0],spanMm=x[1]-x[0]),dict(axis=[0,1,0],spanMm=y1-y0)])
             if missing:
                 panel["broadFaceIds"] = []
             parts = {"host":host,"strip":strip}
@@ -327,9 +327,14 @@ class PartRelationsTests(unittest.TestCase):
                 row["hostOuterEdgeRuns"] = hits
                 row["singleHostCutRoots"] = single_host_cut_roots(hits, parts)
             records = {frozenset(("strip","host")):[19]} if welds and welds[0]["secondaryObject"]["value"]["id"]=="host" else {}
+            if facts_only:
+                return row.get("singleHostCutRoots", [])
             return joint_candidates("strip",plate_data(strip),strip,row,body={"host":"主体板"},
                 sections=dict(primary=dict(direction=[1,0,0])),findings={},
                 system="BOX",geometry=parts,welds=records,template=None,bounds={},local_links={},adjacent=[])
+
+        def single_host_cut_roots_of(y0, y1, **kw):
+            return evaluate(y0, y1, facts_only=True, **kw)
 
         for welds in ([], [weld("strip","host")], [weld("strip","wrong")]):
             role,proof = evaluate(-10,10,welds=welds)
@@ -339,6 +344,12 @@ class PartRelationsTests(unittest.TestCase):
             self.assertGreater(proof["rootLengthMm"],190)
             self.assertNotIn("rootGapMm",proof)
             self.assertIn("单侧预装",str(_explain(dict(role=role,evidence=proof))))
+        # T2-3P-243 (2026-12-09 benchmark): a flat bar laid along the host whose narrow end meets
+        # the bevel root is a stiffener, not backing for that root.
+        role,proof = evaluate(-10,90,x=(-10,10),welds=[weld("strip","host")])
+        self.assertNotEqual(role,"焊接垫板",proof)
+        root, = single_host_cut_roots_of(-10,90,x=(-10,10))
+        self.assertLess(root["stripAlongRootMm"],root["stripAcrossRootMm"])
         for low,high in [(-10,10),(-40,40),(-100,100)]:
             role,proof = evaluate(low,high,prepared=False,welds=[weld("strip","host")])
             self.assertEqual((role,proof["candidate"]),("待核","焊接垫板或贴板"))

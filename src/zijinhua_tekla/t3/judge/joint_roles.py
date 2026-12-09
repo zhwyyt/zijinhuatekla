@@ -26,7 +26,10 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
     lands = row.get("jointLands", {})
     backing = findings.get("diaphragmBacking") or backed_joint(pid, lands, welds)
     overhangs = [w for w in row.get("hostOuterEdgeRuns", []) if w["host"] in body]
-    single_roots = [w for w in row.get("singleHostCutRoots", []) if w["host"] in body]
+    # A backing strip runs along the joint root; a plate whose root lies across its narrow end
+    # (a stiffener laid along the host) is not backing that root.
+    single_roots = [w for w in row.get("singleHostCutRoots", []) if w["host"] in body
+                    and w.get("stripAlongRootMm", 0.) >= w.get("stripAcrossRootMm", 0.)]
     if not backing and single_roots:
         root = single_roots[0]
         backing = dict(root, hosts=[root["host"]], singleHostCutRoots=single_roots,

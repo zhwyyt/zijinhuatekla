@@ -91,8 +91,14 @@ def single_host_cut_roots(runs, geometry):
                 cut_edge = LineString((ring[[i,j]]-origin) @ uv)
                 common = _along_boundary(supported, cut_edge)
                 if common.length > 0:
-                    facts.append(dict(run, bevelFace=face["id"], rootLengthMm=common.length,
-                                      rootEndpoints=(origin+np.asarray(common.coords)[[0,-1]] @ uv.T).tolist()))
+                    ends = origin+np.asarray(common.coords)[[0,-1]] @ uv.T
+                    # How far the strip runs along the root and away from it on the host face.
+                    line = (ends[1]-ends[0])/np.linalg.norm(ends[1]-ends[0])
+                    across = np.cross(n, line)
+                    strip = np.asarray(geometry[run["strip"]]["localGeometry"]["materialVertices"])
+                    facts.append(dict(run, bevelFace=face["id"], rootLengthMm=common.length, rootEndpoints=ends.tolist(),
+                                      stripAlongRootMm=float(np.ptp(strip @ line)),
+                                      stripAcrossRootMm=float(np.ptp(strip @ across))))
     return facts
 
 
