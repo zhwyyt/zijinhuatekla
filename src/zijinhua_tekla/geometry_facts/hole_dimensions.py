@@ -189,7 +189,7 @@ def _slot(xy, edges, lengths):
             if max(cap_errors) > min(error, np.linalg.norm(right-left)/4):
                 continue
             # Require samples at the crowns to distinguish shallow clips from caps.
-            if min(max(arcs[0] @ u), max(-arcs[1] @ u)) < 0.9 * radius:
+            if min(max(arcs[0] @ u), max(-arcs[1] @ u)) < tol.SLOT_ARC_REACH_RATIO * radius:
                 continue
             straight = float((right-left) @ u)
             return (dict(kind="SLOT", lengthMm=straight+2*radius, widthMm=2*radius,

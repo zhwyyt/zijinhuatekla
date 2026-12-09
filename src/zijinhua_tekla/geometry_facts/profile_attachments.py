@@ -134,9 +134,9 @@ def branch_contact_facts(branches, parts, contacts):
         cores = set()
         for (left, ln), (right, rn) in combinations(entries, 2):
             direction = branches[left]["direction"]
-            if np.dot(direction, branches[right]["direction"]) < np.cos(np.radians(5)):
+            if np.dot(direction, branches[right]["direction"]) < np.cos(np.radians(tol.NEAR_DEG_5)):
                 continue
-            if any(n@m < -np.cos(np.radians(5)) and abs(n@direction)<.1 for n in ln for m in rn):
+            if any(n@m < -np.cos(np.radians(tol.NEAR_DEG_5)) and abs(n@direction)<tol.PERP_COS_6 for n in ln for m in rn):
                 cores.update((left,right))
         if cores:
             opposed.append(dict(plate=plate,branches=sorted(cores)))
@@ -179,28 +179,28 @@ def component_root_facts(geometry, members, witnesses, points, body_axis):
             if face is None:
                 return dict(issue=f"{p} 缺少根部接触面法向，需重建单件几何")
             n = np.asarray(face["normal"])
-            if abs(n@body_axis)>=.866:
+            if abs(n@body_axis)>=tol.ALIGNED_COS_30:
                 continue
             if not local.get("materialVertices"):
                 return dict(issue=f"{p} 缺少根部实材顶点，需重建单件几何")
             anchor, outward = np.asarray(hit["point"]), -n
             reach = float(max((local["materialVertices"]-anchor)@outward))
             offset = np.median(points-anchor,axis=0)@outward
-            if reach <= .1 or offset < reach/2:
+            if reach <= tol.SNAP_MM or offset < reach/2:
                 continue
             if geometry[p]["family"] in ("直板","轮廓板"):
                 panel = plate_panel(geometry[p])
                 if panel is None:
                     return dict(issue=f"{p} 缺少板段宽面事实，需重建单件几何")
-                if abs(n @ panel["plateNormal"]) > .94:
+                if abs(n @ panel["plateNormal"]) > tol.ALIGNED_COS_20:
                     continue
             roots.append(dict(hit,member=p,direction=outward.tolist(),reachMm=reach))
-    if not roots or any(np.dot(a["direction"],b["direction"])<-.1 for a,b in combinations(roots,2)):
+    if not roots or any(np.dot(a["direction"],b["direction"])<-tol.PERP_COS_6 for a,b in combinations(roots,2)):
         return dict(roots=roots,lateral=False)
     offset = np.median(points,axis=0)-np.median([r["point"] for r in roots],axis=0)
     directions = np.asarray([r["direction"] for r in roots])
     axis = np.asarray(max(roots,key=lambda r:r["overlapMm2"])["direction"])
-    if np.min(directions@axis)<.9:
+    if np.min(directions@axis)<tol.ALIGNED_COS_26:
         horizontal = offset-np.dot(offset,body_axis)*np.asarray(body_axis)
         if np.linalg.norm(horizontal)>0:
             axis=horizontal/np.linalg.norm(horizontal)
@@ -224,7 +224,7 @@ def web_contact_facts(web, flange, contacts, web_id, flange_id):
             area = part.get("faceAreaFacts",{}).get("faces",{}).get(face_id,{})
             areas.append(area.get("areaMm2") if area.get("state")=="READY" else None)
         else:
-            if alignment[web_side]>.1 or alignment[1-web_side]<.99:
+            if alignment[web_side]>tol.PERP_COS_6 or alignment[1-web_side]<tol.ALIGNED_COS_8:
                 continue
             if None in areas:
                 measured.append(dict(faces=hit["faces"],issue="缺少单件有限面净面积事实，需重建单件几何"))
@@ -249,12 +249,12 @@ def component_section_facts(geometry, members, contacts, axis):
     layouts = []
     for a,b in combinations(sorted(normals),2):
         n = normals[a]
-        if abs(n@normals[b])<.996:
+        if abs(n@normals[b])<tol.ALIGNED_COS_5:
             continue
         for web in sorted(normals.keys()-{a,b}):
             wn = normals[web]
             longitudinal = np.cross(wn,n)
-            if abs(wn@n)>.09 or abs(longitudinal@axis)<.7:
+            if abs(wn@n)>tol.PERP_COS_5 or abs(longitudinal@axis)<tol.ALIGNED_COS_46:
                 continue
             levels = points[web]@n
             mid = (levels.min()+levels.max())/2
@@ -264,7 +264,7 @@ def component_section_facts(geometry, members, contacts, axis):
             intervals = [points[p]@longitudinal for p in (a,b,web)]
             overlap = min(v.max() for v in intervals)-max(v.min() for v in intervals)
             lengths = [np.ptp(v) for v in intervals]
-            if overlap<.7*max(lengths[2],min(lengths[:2])):
+            if overlap<tol.WEB_OVERLAP_RATIO*max(lengths[2],min(lengths[:2])):
                 continue
             layouts.append(dict(web=web,flanges=[a,b],overlapMm=float(overlap),
                                 contacts=[web_contact_facts(geometry[web],geometry[p],contacts,web,p)

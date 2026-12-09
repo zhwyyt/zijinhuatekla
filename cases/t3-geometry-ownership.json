@@ -1,6 +1,6 @@
 {
   "src/zijinhua_tekla/classifiers/attachment_regions.py#end_witnesses": {
-    "digest": "bee1948a5ffc74c111bd163c3c524be7573334b7d9e177b3d10bb8cf091dd3b5",
+    "digest": "6815dbea8e613c1c1383dd168de9001d7a9137f32f0a702e42b4e7f2a145c05b",
     "operations": [
       "@",
       "Polygon",
@@ -113,7 +113,7 @@
     ]
   },
   "src/zijinhua_tekla/classifiers/plate_joint_roles.py#lifting_match": {
-    "digest": "633d8966138a8310bb72cdd39c556ca611519694811235a79b4a09b3c0335100",
+    "digest": "ac39b8d31c86f772b6febf6b028d59e4166957662565ec2e3ccf2130bd0ba135",
     "operations": [
       "@",
       "Polygon",
@@ -133,7 +133,7 @@
     ]
   },
   "src/zijinhua_tekla/classifiers/splice_plates.py#splice_joints": {
-    "digest": "6e2145193b0b1afb4f62b8c85f1488ee4785d468b8f3dae36af321eb23db5a0d",
+    "digest": "c8d1fe7874d778d24c54df9992e2a9ed554badd1e3dfc1ec2eb4c1b8cca6698e",
     "operations": [
       "@",
       "Point",
@@ -160,7 +160,7 @@
     ]
   },
   "src/zijinhua_tekla/t3/l1_source.py#summarize_part": {
-    "digest": "4dee63ba4a335b95031f5f4e44735cac0888bf192836cccdcf64f566f42c17a3",
+    "digest": "312afe5b3717cc8d6507cd4fdec6b371ba59455ecf118b7710f06d0643d47e09",
     "operations": [
       "@",
       "cross",

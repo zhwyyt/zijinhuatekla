@@ -2,6 +2,7 @@
 from collections import defaultdict
 
 from ..geometry_facts.compound_ribs import compound_rib_measurements
+from .. import tolerances as tol
 
 
 def section_findings(facts, plate_ids, excluded, weld_hosts=None):
@@ -37,13 +38,13 @@ def compound_ribs(findings, plates, attachment, axis):
         root, member = fact["root"], fact["member"]
         if root not in confirmed or member in confirmed:
             continue
-        if (abs(fact["rootNormalAlignment"]) > .20
-                or abs(fact["memberAxisAlignment"]) > .20
+        if (abs(fact["rootNormalAlignment"]) > tol.PERP_COS_12
+                or abs(fact["memberAxisAlignment"]) > tol.PERP_COS_12
                 or fact["memberSpatialState"] != "主体包络内"
                 or fact["memberReachMm"] < 2 * fact["memberThicknessMm"]):
             continue
-        if (abs(fact["faceNormalAlignment"]) >= .9999
-                and fact["overlapAreaMm2"] >= .75 * fact["rootThicknessMm"] * fact["memberReachMm"]):
+        if (abs(fact["faceNormalAlignment"]) >= tol.ALIGNED_COS_0_8
+                and fact["overlapAreaMm2"] >= tol.RIB_ROOT_CONTACT_RATIO * fact["rootThicknessMm"] * fact["memberReachMm"]):
             result[member] = dict(orientation="纵向", supportedRib=root, faces=fact["faces"],
                                   overlapAreaMm2=fact["overlapAreaMm2"])
     return result

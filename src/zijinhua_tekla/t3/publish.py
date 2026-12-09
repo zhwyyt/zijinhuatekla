@@ -11,6 +11,7 @@ from ..reports import main_material_review
 from . import layout
 from .l1_source import unpack
 from .l4_features import unavailable_parts
+from .. import tolerances as tol
 
 
 def publish_current(root):
@@ -64,7 +65,7 @@ def publish_current(root):
             assert sha256(section).hexdigest() == ledger["sectionsSha256"]
             assert json.loads(section)["candidateSha256"] == sha256(axis).hexdigest()
             trials = next(g["trials"] for g in evidence["axes"] if g["group"] == ledger["axisGroup"])
-            competitors = {frozenset(t["members"]) for t in trials if t["length"] > .1}
+            competitors = {frozenset(t["members"]) for t in trials if t["length"] > tol.SNAP_MM}
             if any(x-y and y-x for x in competitors for y in competitors):
                 warning = "本方向存在成员不同的主体候选，请对照三维复核。"
         summaries[label] = dict(id=identity, prefix=prefix, type=kind, section=systems.get(ledger["system"],ledger["system"]),

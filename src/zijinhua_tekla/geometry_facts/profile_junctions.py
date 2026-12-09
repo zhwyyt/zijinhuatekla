@@ -12,7 +12,7 @@ def end_face_contact(profile, host, forward, *, full_face=False):
     forward = np.asarray(forward)
     for profile_face in profile["finalFaces"]:
         normal = np.asarray(profile_face["normal"])
-        if normal @ forward < np.cos(np.radians(45)):
+        if normal @ forward < np.cos(np.radians(tol.FACING_DEG)):
             continue
         origin = np.asarray(profile_face["loops"][0]["vertices"][0])
         uv = basis(normal)
@@ -25,7 +25,7 @@ def end_face_contact(profile, host, forward, *, full_face=False):
         if not profile_region.is_valid:
             continue
         if full_face and any(
-            np.max((np.asarray(loop["vertices"]) - origin) @ normal) > .1
+            np.max((np.asarray(loop["vertices"]) - origin) @ normal) > tol.SNAP_MM
             for face in profile["finalFaces"] for loop in face["loops"]
         ):
             continue
@@ -34,13 +34,13 @@ def end_face_contact(profile, host, forward, *, full_face=False):
             if normal @ host_face["normal"] > -tol.PARALLEL_COS:
                 continue
             offsets = (np.asarray(host_face["loops"][0]["vertices"]) - origin) @ normal
-            if max(abs(offsets)) > .1:
+            if max(abs(offsets)) > tol.SNAP_MM:
                 continue
             host_region = material(host_face)
             if not host_region.is_valid:
                 continue
             overlap = profile_region.intersection(host_region)
-            if overlap.area <= .01:
+            if overlap.area <= tol.AREA_PRESENT_MM2:
                 continue
             if not full_face:
                 return dict(faces=[profile_face["id"], host_face["id"]], overlapMm2=overlap.area)
@@ -48,7 +48,7 @@ def end_face_contact(profile, host, forward, *, full_face=False):
             host_faces.append(host_face["id"])
         if overlaps:
             covered = unary_union(overlaps)
-            if covered.buffer(.1).covers(profile_region):
+            if covered.buffer(tol.SNAP_MM).covers(profile_region):
                 return dict(faces=[profile_face["id"], *host_faces], overlapMm2=covered.area)
     return None
 
@@ -58,7 +58,7 @@ def junction_facts(pid, members, scan, near, tip, parts, lands):
     frames = scan["frames"]
     anchor = unary_union([shape(frames[near]["sections"][member]) for member in members])
     corridor = anchor.convex_hull.intersection(shape(frames[tip]["sections"][pid]).convex_hull)
-    if corridor.area <= .01:
+    if corridor.area <= tol.AREA_PRESENT_MM2:
         return {}
     if lands is None:
         return dict(issues=["缺少同批有限面接触，需重建跨件关系"])
@@ -89,7 +89,7 @@ def junction_facts(pid, members, scan, near, tip, parts, lands):
     candidates = set()
     for i, frame in enumerate(window):
         material = {part_id for part_id, section in frame["sections"].items()
-                    if shape(section).intersection(corridor).area > .01}
+                    if shape(section).intersection(corridor).area > tol.AREA_PRESENT_MM2}
         candidates.update(material & parts.keys())
         if 0 < i < len(window)-1:
             stations.append(dict(material=sorted(material), issues=frame["issues"]))

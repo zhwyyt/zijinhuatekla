@@ -2,6 +2,8 @@
 import numpy as np
 from shapely.geometry import MultiPoint, shape
 
+from .. import tolerances as tol
+
 
 def _projection(part, scan):
     vertices = part.get("localGeometry", {}).get("materialVertices")
@@ -27,12 +29,12 @@ def side_attachment_facts(pid, main, parts, links, scan, frames):
     for host in linked:
         low, high, _ = projections[host]
         overlap = min(hi, high) - max(lo, low)
-        if overlap > 0 and hi-lo < (high-low)/2 and (overlap >= (hi-lo)/2-.1 or hi-lo < cross_span):
+        if overlap > 0 and hi-lo < (high-low)/2 and (overlap >= (hi-lo)/2-tol.SNAP_MM or hi-lo < cross_span):
             hosts.append(host)
     if not hosts:
         return {}
     observed = [i for i, frame in enumerate(frames) if any(h in frame["roles"] for h in hosts)]
-    near = [i for i in observed if lo-.1 <= frames[i]["stationMm"] <= hi+.1]
+    near = [i for i in observed if lo-tol.SNAP_MM <= frames[i]["stationMm"] <= hi+tol.SNAP_MM]
     extrapolated = len(near) < 2
     if extrapolated:
         if len(main) != 1 or len(observed) < 2:
@@ -44,14 +46,14 @@ def side_attachment_facts(pid, main, parts, links, scan, frames):
         if native.get("pathStart") is None or native.get("pathEnd") is None:
             return dict(issue=f"{host} 缺少直型材轴线端点，需重建单件几何")
         path = np.subtract(native["pathEnd"], native["pathStart"])
-        if np.linalg.norm(path @ scan["basis"]) > .1:
+        if np.linalg.norm(path @ scan["basis"]) > tol.SNAP_MM:
             return {}
         near = sorted(observed, key=lambda i: abs(frames[i]["stationMm"]-(lo+hi)/2))[:2]
         reach = max(np.ptp(projections[host][2], axis=0))
         if any(max(lo-frames[i]["stationMm"], frames[i]["stationMm"]-hi) > reach for i in near):
             return {}
         refs = [shape(scan["frames"][i]["sections"][host]) for i in near]
-        if refs[0].boundary.hausdorff_distance(refs[1].boundary) > .1:
+        if refs[0].boundary.hausdorff_distance(refs[1].boundary) > tol.SNAP_MM:
             return {}
     footprint = MultiPoint(xy).convex_hull
     observations = []
@@ -59,7 +61,7 @@ def side_attachment_facts(pid, main, parts, links, scan, frames):
         source, frame = scan["frames"][i], frames[i]
         observations.append(dict(stationMm=frame["stationMm"], issues=source["issues"],
             intersectedHostIds=sorted(h for h in frame["roles"] if
-                footprint.intersects(shape(source["sections"][h]).buffer(-.1)))))
+                footprint.intersects(shape(source["sections"][h]).buffer(-tol.SNAP_MM)))))
     station_values = [observation["stationMm"] for observation in observations]
     return dict(rangeMm=[lo, hi], hostIds=hosts, stations=observations, extrapolated=extrapolated,
                 witnessRangeMm=[min(station_values), max(station_values)],
@@ -71,7 +73,7 @@ def occupancy_facts(pid, part, main, frames, scan, links, is_plate):
     if projection is None:
         return dict(issue=f"{pid} 缺少单件实材顶点，需重建单件几何")
     lo, hi, xy = projection
-    if hi-lo > max(np.ptp(xy, axis=0))+.1:
+    if hi-lo > max(np.ptp(xy, axis=0))+tol.SNAP_MM:
         return {}
     body = [set(f["roles"]) if f["roles"] and set(f["roles"]) <= main else set() for f in frames]
     inside = [i for i,f in enumerate(frames) if pid in f["participating"]]
@@ -99,7 +101,7 @@ def occupancy_facts(pid, part, main, frames, scan, links, is_plate):
     footprint = MultiPoint(xy).convex_hull
     free = all(set(frames[i]["participating"]) == {pid} for i in inside)
     polygons = [shape(scan["frames"][i]["sections"][pid]) for i in inside]
-    changing = free and any(polygons[0].boundary.hausdorff_distance(p.boundary) > .1 for p in polygons[1:])
+    changing = free and any(polygons[0].boundary.hausdorff_distance(p.boundary) > tol.SNAP_MM for p in polygons[1:])
     stations = []
     for i in near:
         raw = scan["frames"][i]

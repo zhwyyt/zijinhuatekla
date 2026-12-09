@@ -3,6 +3,7 @@ from collections import defaultdict
 from itertools import combinations
 
 from ..geometry_facts.sections import flat_spine_layout, plate_layout_facts, strip_facts
+from .. import tolerances as tol
 
 import numpy as np
 from shapely.geometry import shape
@@ -32,7 +33,7 @@ def trace_body_sections(frames, anchored, options):
         scores = [(max((support.get(key, 0.) for key in pairs(m)), default=0.), m) for m in candidates]
         best = max((score for score, _ in scores), default=0.)
         original = anchored_here[0] if anchored_here else None
-        if best <= .1 or (original and max(support.get(k, 0.) for k in pairs(original)) >= best):
+        if best <= tol.SNAP_MM or (original and max(support.get(k, 0.) for k in pairs(original)) >= best):
             result.append(anchored_here)
             continue
         selected = [m for score, m in scores if score == best]

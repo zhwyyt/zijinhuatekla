@@ -10,7 +10,7 @@ from shapely.geometry import LineString, MultiPoint, Point, Polygon, mapping, sh
 from shapely.ops import polygonize_full, unary_union
 
 NUM = 1e-6
-PLANE_TOL = 0.1
+PLANE_TOL = tol.SNAP_MM
 
 
 def polygons(geometry):
@@ -180,12 +180,12 @@ def stable_sections(pid, part, scan, *, intervals=None):
         station = frame["stationMm"]
         if previous is not None:
             start, lo, anchor = previous
-            if station - lo <= .1:
+            if station - lo <= tol.SNAP_MM:
                 continue
             delta = drift * (station - lo)
             moved = translate(anchor, *delta)
             if (len(moved.interiors) == len(section.interiors)
-                    and moved.boundary.hausdorff_distance(section.boundary) <= .1):
+                    and moved.boundary.hausdorff_distance(section.boundary) <= tol.SNAP_MM):
                 stable[start] = anchor
                 stable[index] = section
                 if intervals is not None:
@@ -204,7 +204,7 @@ def strip_facts(pid, geometry):
     edges = np.roll(bounds, -1, axis=0) - bounds
     lengths = np.linalg.norm(edges, axis=1)
     length, width = max(lengths), min(lengths)
-    if width <= 0 or length < 2 * width or geometry.area < .9 * width * length:
+    if width <= 0 or length < 2 * width or geometry.area < tol.STRIP_FILL_RATIO * width * length:
         return None
     axis = edges[np.argmax(lengths)] / length
     center = bounds.mean(axis=0)
@@ -238,12 +238,12 @@ def angle_section_dimensions(section):
     """Measure leg lengths and common thickness of a square-ended angle section."""
     if section.interiors:
         return None
-    corners = np.asarray(section.simplify(.1).exterior.coords)[:-1]
+    corners = np.asarray(section.simplify(tol.SNAP_MM).exterior.coords)[:-1]
     if len(corners) != 6:
         return None
     edges = np.roll(corners, -1, axis=0) - corners
     lengths = np.linalg.norm(edges, axis=1)
-    if min(lengths) <= .1:
+    if min(lengths) <= tol.SNAP_MM:
         return None
     directions = edges / lengths[:, None]
     before = np.roll(directions, 1, axis=0)
@@ -254,7 +254,7 @@ def angle_section_dimensions(section):
     if len(inner) != 1:
         return None
     _, first_leg, width, depth, second_leg, _ = np.roll(lengths, -inner[0])
-    if abs(first_leg - second_leg) > .1 or min(width, depth) <= max(first_leg, second_leg):
+    if abs(first_leg - second_leg) > tol.ANGLE_LEG_EQUAL_MM or min(width, depth) <= max(first_leg, second_leg):
         return None
     return tuple(round(float(x), 1) for x in (max(width, depth), min(width, depth),
                                                 (first_leg + second_leg) / 2))
@@ -379,11 +379,11 @@ def exposed_members(polygons, links):
     if len(polygons) == 1:
         return frozenset(polygons)
     neighbours = {pid: set() for pid in polygons}
-    gap = .1
+    gap = tol.SNAP_MM
     for a, b in combinations(polygons, 2):
         left, right = polygons[a], polygons[b]
         distance = left.distance(right)
-        if distance > .1:
+        if distance > tol.PLATE_TOUCH_MM:
             if frozenset((a,b)) not in links:
                 continue
             # Twice the area divided by perimeter is a lower bound on plate width.
@@ -416,7 +416,7 @@ def exposed_members(polygons, links):
 
 
 def longitudinal_plate(axis, normals):
-    return any(abs(np.dot(axis, n)) <= np.sin(np.radians(20)) for n in normals)
+    return any(abs(np.dot(axis, n)) <= np.sin(np.radians(tol.LONGITUDINAL_PLATE_DEG)) for n in normals)
 
 
 def axial_end_pairs(scan, parts, lands):
@@ -501,9 +501,9 @@ def flat_spine_layout(polygons, links):
         pts = np.asarray(rib.exterior.coords)-middle
         inset = pts @ along
         outward = pts @ across
-        if (max(abs(inset)) >= width/2-.1 or np.ptp(inset) >= width/2
+        if (max(abs(inset)) >= width/2-tol.SNAP_MM or np.ptp(inset) >= width/2
                 or min(outward)<0<max(outward) or max(abs(outward))>=width/2
-                or (plate.distance(rib)>.1 and frozenset((pid,main)) not in links)):
+                or (plate.distance(rib)>tol.PLATE_TOUCH_MM and frozenset((pid,main)) not in links)):
             return None
         sides.add(np.sign(outward.mean()))
         ribs.append(pid)
@@ -589,19 +589,19 @@ def plate_layout_facts(strips, polygons_by_id, links, up, reference=None, tracke
     # is the candidate search window; distances below are measured independently.
     corners, flange_links = {}, {}
     for a,b in combinations(strips,2):
-        if abs(a["axis"]@b["axis"]) > np.sin(np.radians(5)):
+        if abs(a["axis"]@b["axis"]) > np.sin(np.radians(tol.NEAR_DEG_5)):
             continue
         key = frozenset((a["pid"],b["pid"]))
         dist = a["geometry"].distance(b["geometry"])
-        if dist > .1 and ((key not in links and key not in tracked) or dist > min(a["width"],b["width"])/2):
+        if dist > tol.PLATE_TOUCH_MM and ((key not in links and key not in tracked) or dist > min(a["width"],b["width"])/2):
             continue
         evidence=dict(parts=sorted(key),gapMm=dist,connectionIds=links.get(key,[]),
                       priorGeometryPair=key in tracked)
         # Centre-line intersection locates the contact relative to the two ends.
         ta,tb=np.linalg.solve(np.column_stack([a["axis"],-b["axis"]]),b["center"]-a["center"])
         ea,eb=abs(ta)-a["length"]/2,abs(tb)-b["length"]/2
-        allowance_a=b["width"]+dist+.1
-        allowance_b=a["width"]+dist+.1
+        allowance_a=b["width"]+dist+tol.SNAP_MM
+        allowance_b=a["width"]+dist+tol.SNAP_MM
         if abs(ea)<=allowance_a and abs(eb)<=allowance_b:
             corners[key]=evidence
         for web,flange,t,remaining,allow,other,end_tol in [

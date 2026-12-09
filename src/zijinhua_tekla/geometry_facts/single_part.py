@@ -210,7 +210,7 @@ def short_round(row, chain):
                     inward=np.cross(np.array(cf["normal"]),sides)
                     inward/=np.linalg.norm(inward,axis=1)[:,None]
                     inside=np.einsum("vec,ec->ve",p[:,None,:]-verts,inward)
-                    if np.min(inside)>=-.1 or np.max(inside)<=.1:
+                    if np.min(inside)>=-tol.SNAP_MM or np.max(inside)<=tol.SNAP_MM:
                         support[f["id"]] = cf["id"]
         if len(support)>=2:
             incidence=Counter()
@@ -222,7 +222,7 @@ def short_round(row, chain):
                 pts=loop["vertices"]
                 for j,edge in enumerate(edge_keys(loop)):
                     endpoints=[pts[j],pts[(j+1)%len(pts)]]
-                    if abs(unit(np.subtract(*endpoints))@axis)>.99:
+                    if abs(unit(np.subtract(*endpoints))@axis)>tol.ALIGNED_COS_8:
                         incidence[edge]+=1
                         exact[edge]=endpoints
             ends=[exact[e] for e,count in incidence.items() if count==1]
@@ -362,7 +362,7 @@ def contour_corners(row):
             center=vertex
         matched=[]
         for f in row["faces"]:
-            if str(f["originPartId"])!=row["id"] or abs(np.array(f["normal"])@normal)>.001:
+            if str(f["originPartId"])!=row["id"] or abs(np.array(f["normal"])@normal)>tol.PERP_COS_0_06:
                 continue
             p=np.array(f["loops"][0]["vertices"])
             q=p-center

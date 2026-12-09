@@ -3,6 +3,7 @@ from collections import defaultdict
 from shapely.geometry import shape
 
 from ..geometry_facts.sections import exposed_members, longitudinal_plate, seam_limits, seams_continue
+from .. import tolerances as tol
 
 
 def direct_replacement(before, after, bridge, end_pairs):
@@ -82,7 +83,7 @@ def longitudinal_body(scan, group, normals, links, end_pairs=()):
     for members, indices in witnesses.items():
         clean = sum(frames[b]["stationMm"]-frames[a]["stationMm"]
                     for a,b in zip(indices,indices[1:]) if b==a+1)
-        if clean <= .1:
+        if clean <= tol.SNAP_MM:
             continue
         if len(members) == 1:
             observed = sorted(i for outer,stations in witnesses.items() if members <= outer for i in stations)

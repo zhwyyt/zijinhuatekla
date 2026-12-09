@@ -5,6 +5,7 @@ from collections import Counter
 from .direction_groups import _interval_union
 from ..geometry_facts.sections import angle_section_dimensions, stable_sections
 from ..geometry_facts.profile_junctions import junction_facts
+from .. import tolerances as tol
 
 
 def angle_dimensions(section):
@@ -94,7 +95,7 @@ def profile_body_sections(scan, group, parts, plate_frames, links, profile_syste
     # supports on independent profiles keep the body choice open.
     if not anchors and group["components"]:
         best = group["components"][0]["prioritySupportMm"]
-        top = [c for c in group["components"] if best-c["prioritySupportMm"] <= .1]
+        top = [c for c in group["components"] if best-c["prioritySupportMm"] <= tol.MAIN_SUPPORT_TIE_MM]
         segment_id = scan.get("profileSegment", {}).get("partId")
         if segment_id and any(segment_id not in c["partIds"] for c in top):
             return {}, {segment_id}

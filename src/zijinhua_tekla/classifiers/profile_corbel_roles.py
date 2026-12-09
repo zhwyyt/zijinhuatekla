@@ -7,9 +7,10 @@ from ..geometry_facts.profile_attachments import (
     bolt_positions_at_profile_end, component_root_facts, component_section_facts, profile_plate_position,
 )
 from ..rules import norm_spec
+from .. import tolerances as tol
 
 
-TOL_MM = 0.1
+TOL_MM = tol.SNAP_MM
 DIM = r"(\d+(?:\.\d+)?)"
 H_SECTION = re.compile(r"(?:BH|H)" + r"\*".join([DIM] * 4))
 

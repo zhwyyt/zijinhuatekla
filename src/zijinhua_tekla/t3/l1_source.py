@@ -14,6 +14,7 @@ from ..geometry_facts import final_arc_features
 from ..geometry_facts.hole_sites import bolt_frames
 from ..geometry_facts.instance_geometry_facts import face_points
 from ..geometry_facts.material_boundary import material_support
+from .. import tolerances as tol
 
 
 def value(field):
@@ -120,7 +121,7 @@ def summarize_part(record, source_hash):
         projection = (np.asarray(points, dtype=float) - origin) @ (axis_x / length)
         range_error = max(abs(float(projection.min())), abs(float(projection.max()) - length))
         row["nativeRepresentation"] = {
-            "state": "SOURCE_FORM_READY" if range_error <= 0.1 else "SOURCE_FORM_NEEDS_REVIEW",
+            "state": "SOURCE_FORM_READY" if range_error <= tol.SOURCE_FORM_MM else "SOURCE_FORM_NEEDS_REVIEW",
             "kind": "STRAIGHT_BEAM_PATH_AND_PROFILE",
             "pathStart": origin.tolist(),
             "pathEnd": (origin + axis_x).tolist(),
@@ -182,7 +183,7 @@ def summarize_part(record, source_hash):
                     contourPlanarityResidualMm=residual,
                     contourPlaneOrigin=points[0],
                 )
-                if residual > 0.1:
+                if residual > tol.SOURCE_FORM_MM:
                     row["nativeRepresentation"]["state"] = "SOURCE_FORM_NEEDS_REVIEW"
                     row["nativeRepresentation"]["reason"] = "CONTOUR_NON_PLANAR_OVER_0_1_MM"
                 raw_solid = value(evidence.get("rawSolid")) or {}
@@ -198,7 +199,7 @@ def summarize_part(record, source_hash):
                         rawSolidThicknessMm=raw_thickness,
                         thicknessConsistencyResidualMm=thickness_residual,
                     )
-                    if thickness_residual > 0.1:
+                    if thickness_residual > tol.SOURCE_FORM_MM:
                         row["nativeRepresentation"]["state"] = "SOURCE_FORM_NEEDS_REVIEW"
                         row["nativeRepresentation"]["reason"] = "PROFILE_RAW_SOLID_THICKNESS_MISMATCH"
                 else:

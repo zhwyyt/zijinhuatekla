@@ -194,7 +194,7 @@ def profile_end_faces(faces, points, section):
     ends = []
     for face in faces:
         normal = unit(face["normal"])
-        if abs(normal @ axis) < .9:
+        if abs(normal @ axis) < tol.ALIGNED_COS_26:
             continue
         anchor = np.asarray(face["loops"][0]["vertices"][0])
         if np.max((points-anchor) @ normal) > 1e-5:
@@ -230,7 +230,7 @@ def contour_region(row, pts):
         for loop in f["loops"][:1]:
             p = np.array(loop["vertices"])
             for edge in np.roll(p,-1,axis=0)-p:
-                if np.linalg.norm(edge)>.1:
+                if np.linalg.norm(edge)>tol.SNAP_MM:
                     edges.append(unit(edge))
     actual = np.array(edges)
     axes = []
@@ -238,7 +238,7 @@ def contour_region(row, pts):
         if "CHAMFER_ARC_POINT" in (control["chamferType"], following["chamferType"]):
             continue
         vector = np.subtract(following["point"], control["point"])
-        if np.linalg.norm(vector)<=.1:
+        if np.linalg.norm(vector)<=tol.SNAP_MM:
             continue
         axis = unit(vector-normal*(vector@normal))
         if np.max(abs(actual@axis)) >= COS and all(abs(axis@other)<COS for _,other in axes):

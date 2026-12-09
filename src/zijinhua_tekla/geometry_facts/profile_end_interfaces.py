@@ -86,7 +86,7 @@ def end_interfaces(parts, targets, cache, bounds, bolt_groups, issues):
                     if h["areaMm2"]<=0 or h["contactState"]=="INTERFERENCE":
                         continue
                     coverage = min(1.,h["areaMm2"]/end_area)
-                    whole_face = coverage>=.99 and Polygon((np.array(h["boundary"])-origin)@uv).buffer(tol.COPLANAR_MM).covers(_region(rings,origin,uv))
+                    whole_face = coverage>=tol.WHOLE_FACE_COVER_RATIO and Polygon((np.array(h["boundary"])-origin)@uv).buffer(tol.COPLANAR_MM).covers(_region(rings,origin,uv))
                     blockers = []
                     gap = max(h["signedOffsetsMm"])
                     if h["contactState"] != "COPLANAR":

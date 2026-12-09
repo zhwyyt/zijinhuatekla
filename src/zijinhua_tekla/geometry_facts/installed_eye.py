@@ -4,6 +4,8 @@ from itertools import combinations
 import numpy as np
 from shapely.geometry import Polygon
 
+from .. import tolerances as tol
+
 
 def installed_eye_contours(plate, contacts, template, neighbours):
     if not template:
@@ -23,7 +25,7 @@ def installed_eye_contours(plate, contacts, template, neighbours):
         if first not in plate["faces"] or right[1] not in plate["faces"] or "point" not in hit:
             return dict(state="UNAVAILABLE", missing="耳根接触面或接触位置", contours=[])
         up = -np.asarray(plate["faces"][first]["normal"])
-        if abs(up @ normal) > .001 or np.dot(plate["faces"][right[1]]["normal"], up) > -.9999:
+        if abs(up @ normal) > tol.PERP_COS_0_06 or np.dot(plate["faces"][right[1]]["normal"], up) > -tol.OPPOSED_COS_0_8:
             continue
         horizontal = np.cross(up, normal)
         horizontal /= np.linalg.norm(horizontal)
@@ -33,12 +35,12 @@ def installed_eye_contours(plate, contacts, template, neighbours):
         start = xy[:, 0].min()
         contour = Polygon(xy - [start, 0])
         deviation = contour.boundary.hausdorff_distance(reference.boundary)
-        if deviation > .1:
+        if deviation > tol.LIFTING_TEMPLATE_MM:
             continue
         center = origin + uv @ (np.array(template["eyeCenterMm"]) + [start, 0])
         levels = plate["points"] @ normal
         center += normal * ((levels.min() + levels.max()) / 2 - center @ normal)
-        radius = template["eyeRadiusMm"] - .1
+        radius = template["eyeRadiusMm"] - tol.LIFTING_TEMPLATE_MM
         depth = plate["thickness"] / 2 + template["eyeRadiusMm"]
         half = abs(horizontal) * radius + abs(up) * radius + abs(normal) * depth
         intersects = any(np.all(lo <= center + half) and np.all(hi >= center - half)

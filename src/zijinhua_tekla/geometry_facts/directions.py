@@ -1,6 +1,8 @@
 """Measured local direction intervals in a common assembly frame."""
 import numpy as np
 
+from .. import tolerances as tol
+
 
 def _interval_union(intervals):
     result = []
@@ -16,7 +18,7 @@ def _angle(a, b):
     return float(np.rad2deg(np.arccos(np.clip(abs(np.dot(a, b)), 0, 1))))
 
 
-def group_local_members(members, origin, window_deg=5.0):
+def group_local_members(members, origin, window_deg=tol.DIRECTION_GROUP_DEG):
     """Assign each local candidate once; coverage is a union, not a material sum."""
     if not 0 < window_deg < 90:
         raise ValueError("direction search window must be between zero and 90 degrees")
@@ -61,7 +63,7 @@ def group_local_members(members, origin, window_deg=5.0):
     return groups
 
 
-def group_instance_candidates(geometry, directions, window_deg=5.0):
+def group_instance_candidates(geometry, directions, window_deg=tol.DIRECTION_GROUP_DEG):
     """Group all straight candidates from one assembly in a common projection frame."""
     parts = {r["id"]: r for r in geometry}
     if (not parts or len(parts) != len(geometry) or len(parts) != len(directions)

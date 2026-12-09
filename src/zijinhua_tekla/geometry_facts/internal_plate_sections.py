@@ -3,6 +3,7 @@ import numpy as np
 from shapely.geometry import LineString, Point, Polygon, shape
 
 from .sections import cavity_facts, polygons, strip_facts
+from .. import tolerances as tol
 
 
 def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
@@ -26,14 +27,14 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
         cuts = lookup[k][station]["sections"]
         walls = {i:shape(cuts[i]) for i in roles}
         cavity = cavity_facts(walls)
-        cells = [cavity] if cavity is not None and cavity.area > .01 else []
+        cells = [cavity] if cavity is not None and cavity.area > tol.AREA_PRESENT_MM2 else []
         transverse, longitudinal = [], []
         for pid in cuts.keys() & plates.keys() - roles.keys():
             plate = plates[pid]
             cosine = abs(plate["normal"] @ axis)
-            if cosine >= .94:
+            if cosine >= tol.ALIGNED_COS_20:
                 transverse.append(pid)
-            elif cosine <= .20:
+            elif cosine <= tol.PERP_COS_12:
                 longitudinal.append(pid)
         def record(pid, field, hosts, **evidence):
             facts[pid][field].append(dict(scan=k, frame=index, stationMm=station, hosts=sorted(hosts), **evidence))
@@ -41,7 +42,7 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
         # Split once per spanning plate, then allow subsequent plates to span an
         # established subcell. A disconnected internal frame cannot create a cell.
         remaining = set(longitudinal)
-        closed = all(j["gapMm"] <= .1 for j in frame.get("joints", []))
+        closed = all(j["gapMm"] <= tol.JOINT_CLOSED_GAP_MM for j in frame.get("joints", []))
         while cells and closed:
             changed = False
             for pid in sorted(remaining):
@@ -50,12 +51,12 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
                 if not band:
                     continue
                 for j, cell in enumerate(cells):
-                    if cut.difference(cell.buffer(.1)).area > .01:
+                    if cut.difference(cell.buffer(tol.SNAP_MM)).area > tol.AREA_PRESENT_MM2:
                         continue
-                    pieces = [p for p in polygons(cell.difference(cut.buffer(.1)))
-                              if p.area > .01 and p.buffer(-.1).area > .01]
+                    pieces = [p for p in polygons(cell.difference(cut.buffer(tol.SNAP_MM)))
+                              if p.area > tol.AREA_PRESENT_MM2 and p.buffer(-tol.SNAP_MM).area > tol.AREA_PRESENT_MM2]
                     if len(pieces) == 2:
-                        touching = [w for w, poly in walls.items() if poly.distance(cut) <= .1]
+                        touching = [w for w, poly in walls.items() if poly.distance(cut) <= tol.PLATE_TOUCH_MM]
                         record(pid, "cellSplits", touching)
                         cells[j:j+1] = pieces
                         remaining.remove(pid)
@@ -71,7 +72,7 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
                 continue
             for wid, wall in walls.items():
                 host = strip_facts(wid, wall)
-                if not host or abs(host["axis"] @ band["axis"]) > .20:
+                if not host or abs(host["axis"] @ band["axis"]) > tol.PERP_COS_12:
                     continue
                 distances = sorted(Point(end).distance(wall) for end in band["ends"])
                 allowance = min(host["width"],band["width"])/2
@@ -83,7 +84,7 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
                 if Point(free).distance(wall) < band["length"]/2:
                     continue
                 for cap, cover in bands.items():
-                    if (not cover or abs(cover["axis"] @ band["axis"]) > .20
+                    if (not cover or abs(cover["axis"] @ band["axis"]) > tol.PERP_COS_12
                             or not cavity.covers(Point(cover["center"]))):
                         continue
                     # The free end lands inside the cap with material on BOTH sides.
@@ -119,11 +120,11 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
             # The outer ring defines the partition boundary even for a holed diaphragm.
             # Explicitly require host material on both sides of the plate.
             ends = (plate["points"]-scan["origin"]) @ axis
-            if not (min(complete[k]) < min(ends)-.1 and max(complete[k]) > max(ends)+.1):
+            if not (min(complete[k]) < min(ends)-tol.SNAP_MM and max(complete[k]) > max(ends)+tol.SNAP_MM):
                 continue
             for cell in cells:
-                if (footprint.intersection(cell).area < .85*cell.area
-                        or footprint.difference(cell.buffer(.1)).area > .02*cell.area):
+                if (footprint.intersection(cell).area < tol.INNER_PLATE_COVER_RATIO*cell.area
+                        or footprint.difference(cell.buffer(tol.SNAP_MM)).area > tol.INNER_PLATE_SPILL_RATIO*cell.area):
                     continue
                 # A large floating plate can cover most of the section. Require
                 # its actual peripheral extent to reach the surrounding boundaries.
@@ -132,8 +133,8 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
                 supported = []
                 rooted = (contact_hosts or {}).get(pid, set()) & walls.keys()
                 for side in sides:
-                    if (side.length < .1*cell.length or
-                            side.intersection(footprint.buffer(.2)).length < .1*side.length):
+                    if (side.length < tol.INNER_PLATE_EDGE_RATIO*cell.length or
+                            side.intersection(footprint.buffer(tol.INNER_PLATE_EDGE_BUFFER_MM)).length < tol.INNER_PLATE_EDGE_RATIO*side.length):
                         continue
                     vector = np.diff(np.asarray(side.coords),axis=0)[0]
                     supported.append(vector/side.length)
@@ -145,8 +146,8 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
                     direction = wall["center"]-np.array(cell.centroid.coords[0])
                     normals.append(direction/np.linalg.norm(direction))
                 # The panel crosses this cavity and the box continues on both sides.
-                if (any(a@b < -.94 for j,a in enumerate(supported) for b in supported[j+1:])
-                        or any(a@b < -.94 for j,a in enumerate(normals) for b in normals[j+1:])):
+                if (any(a@b < -tol.OPPOSED_COS_20 for j,a in enumerate(supported) for b in supported[j+1:])
+                        or any(a@b < -tol.OPPOSED_COS_20 for j,a in enumerate(normals) for b in normals[j+1:])):
                     record(pid, "transverseCoverage", roles, boundarySides=len(supported),
                            rootIds=sorted(rooted),
                            cavityCoverage=footprint.intersection(cell).area/cell.area)

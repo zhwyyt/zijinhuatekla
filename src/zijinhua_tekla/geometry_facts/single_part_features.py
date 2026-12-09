@@ -36,7 +36,7 @@ def _unit(vector):
     return vector / length if length > 1e-9 else None
 
 
-_MM = 0.1
+_MM = tol.SNAP_MM
 _ANGLE = tol.PARALLEL_SIN
 
 

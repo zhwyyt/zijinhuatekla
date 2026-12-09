@@ -2,6 +2,7 @@
 import numpy as np
 
 from .material_boundary import plate_panel
+from .. import tolerances as tol
 
 
 def panel_supports(part, axis, roots, geometry):
@@ -21,7 +22,7 @@ def panel_supports(part, axis, roots, geometry):
             land_ids = [i for i in ids[1-side] if i in lands and land in lands[i]["broadFaceIds"]]
             if (panel["regionId"] not in ids[side] or not land_ids or not h.get("areaMm2")
                     or edge in panel["broadFaceIds"] or h["contactState"] not in ("COPLANAR", "CLEARANCE")
-                    or abs(np.dot(part["localGeometry"]["facePlanes"][edge]["normal"], panel["plateNormal"])) >= .35):
+                    or abs(np.dot(part["localGeometry"]["facePlanes"][edge]["normal"], panel["plateNormal"])) >= tol.PERP_COS_20):
                 continue
             supports[host] = dict(kind="板边与板面贴合" if h["contactState"]=="COPLANAR" else "板边投影落在母材上",
                                   faces=[edge,land],regionIds=[[panel["regionId"]],land_ids],
@@ -43,7 +44,7 @@ def panel_supports(part, axis, roots, geometry):
             height = abs(direction @ (depth/norm))
             # A long transverse edge must span the panel, not just touch a corner.
             spans = [c["spanMm"] for c in panel.get("candidates",[])
-                     if abs(np.dot(c["axis"],direction)) >= .98*h["lengthMm"]]
+                     if abs(np.dot(c["axis"],direction)) >= tol.SUPPORT_LENGTH_RATIO*h["lengthMm"]]
             if not spans or height < max(panel["thicknessMm"],max(spans)/2,abs(direction @ path)):
                 continue
             supports[host] = dict(kind="成品板边沿深度承接",faces=[h["faces"][side],h["faces"][1-side]],

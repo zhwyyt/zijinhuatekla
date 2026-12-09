@@ -7,7 +7,7 @@ from .. import tolerances as tol
 
 def section_span_varies(values):
     # Same dimensional variation rule as the member complexity report.
-    return bool(len(values) >= 2 and max(values)-min(values) > max(5.0, .02*max(values)))
+    return bool(len(values) >= 2 and max(values)-min(values) > max(tol.SECTION_VARIES_MM, tol.SECTION_VARIES_RATIO*max(values)))
 
 
 def body_form_facts(section, frames, main_ids, parts):
@@ -123,7 +123,7 @@ def _box_wall_turn(primary, local, centres, main_ids, parts):
             if len(run)<2:
                 continue
             delta = run[-1]-run[0]
-            if np.degrees(np.arctan2(np.linalg.norm(delta[1:]),delta[0]))>5.0:
+            if np.degrees(np.arctan2(np.linalg.norm(delta[1:]),delta[0]))>tol.AXIS_BEND_DEG:
                 return None
     lines = []
     for leg,run in enumerate((rows[rows[:,0]<min(pivots)],rows[rows[:,0]>max(pivots)])):
@@ -137,7 +137,7 @@ def _box_wall_turn(primary, local, centres, main_ids, parts):
             return None
         lines.append((slope,intercept))
     angle = float(np.degrees(np.arccos(np.clip(mean[0] @ mean[1],-1,1))))
-    if angle<=5.0:
+    if angle<=tol.AXIS_BEND_DEG:
         return None
     (a,b),(c,d) = lines
     diff = a-c
@@ -171,7 +171,7 @@ def _profile_axis(paths, measured, main_ids, parts):
         return None
     unit = vectors/lengths[:,None]
     angles = np.degrees(np.arccos(np.clip((unit[:-1]*unit[1:]).sum(axis=1),-1,1)))
-    bends = [i for i,angle in enumerate(angles,1) if angle>5.0+1e-9]
+    bends = [i for i,angle in enumerate(angles,1) if angle>tol.AXIS_BEND_DEG+1e-9]
     return dict(shape="折线" if bends else "直线",bendCount=len(bends),
                 source="已确认型材的有序实测路径段",partId=pid,turnIndices=bends,
                 turnAnglesDeg=angles.tolist())

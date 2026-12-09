@@ -6,6 +6,7 @@ import numpy as np
 from shapely.geometry import MultiPoint, Point
 
 from ..geometry_facts.sections import basis
+from .. import tolerances as tol
 
 
 def bolt_stack(record):
@@ -37,7 +38,7 @@ def splice_joints(stacks, plates, axes, main_ids):
         if not known:
             continue
         normal = ends[ears[0]][0][1]
-        if any(abs(n @ normal) < .999 for group in ends.values() for _, n, _ in group):
+        if any(abs(n @ normal) < tol.ALIGNED_COS_2_6 for group in ends.values() for _, n, _ in group):
             continue
         ranges = [np.sort(plates[i] @ normal)[[0,-1]] for i in covers]
         lower, upper = sorted(ranges, key=lambda r:r[0])
@@ -45,14 +46,14 @@ def splice_joints(stacks, plates, axes, main_ids):
             continue
         between = np.array([lower[1], upper[0]])
         # Finite solids constrain both surfaces of every available ear.
-        if any(max(abs(np.sort(plates[i] @ normal)[[0,-1]] - between)) > .1
+        if any(max(abs(np.sort(plates[i] @ normal)[[0,-1]] - between)) > tol.SNAP_MM
                for i in ears if i in plates):
             continue
         bolt_points = [np.concatenate([p for _, _, p in ends[i]]) for i in ears]
         uv = basis(normal)
         origin = bolt_points[0][0]
         def contains_axes(pid, points):
-            outline = MultiPoint((plates[pid]-origin) @ uv).convex_hull.buffer(.1)
+            outline = MultiPoint((plates[pid]-origin) @ uv).convex_hull.buffer(tol.SNAP_MM)
             return all(outline.covers(Point(q)) for q in (points-origin) @ uv)
         if any(not contains_axes(i, np.vstack(bolt_points)) for i in covers):
             continue
@@ -60,9 +61,9 @@ def splice_joints(stacks, plates, axes, main_ids):
             continue
         axis = axes[known[0]]
         zones = sorted((float(min(p @ axis)), float(max(p @ axis))) for p in bolt_points)
-        if zones[0][1] >= zones[1][0] - .1:
+        if zones[0][1] >= zones[1][0] - tol.SNAP_MM:
             continue
-        if abs(axis @ normal) > .2:
+        if abs(axis @ normal) > tol.PERP_COS_12:
             continue
         # A splice lug must terminate before the opposite bolt zone. A continuous
         # host wall/web traversing both zones is not an ear.
@@ -70,7 +71,7 @@ def splice_joints(stacks, plates, axes, main_ids):
             if ear in plates:
                 extent = plates[ear] @ axis
                 opposite = bolt_points[1-index] @ axis
-                if min(extent)-.1 <= np.mean(opposite) <= max(extent)+.1:
+                if min(extent)-tol.SNAP_MM <= np.mean(opposite) <= max(extent)+tol.SNAP_MM:
                     break
         else:
             results.append(dict(ears=ears, covers=list(covers),

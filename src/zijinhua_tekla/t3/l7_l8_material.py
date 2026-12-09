@@ -17,6 +17,7 @@ from ..geometry_facts.body_form import body_form_facts
 from ..geometry_facts.sections import measure_body_layouts
 from ..geometry_facts.profile_junctions import end_face_contact
 from ..geometry_facts.sections import axial_end_pairs, longitudinal_plate, seam_limits, stable_sections, wall_gaps
+from .. import tolerances as tol
 
 
 def write_report(out, folder):
@@ -123,7 +124,7 @@ def identify_body(section,candidate,parts,normals,links,lands,frames,ledger):
     # must yield the same review decision whichever candidate is tried first.
     support = group["components"][0]["prioritySupportMm"]
     if any(g is not group and ("curvedPathId" in g or "curvedPathId" in group)
-           and g["components"][0]["prioritySupportMm"] >= support - .1 for g in candidate["groups"]):
+           and g["components"][0]["prioritySupportMm"] >= support - tol.MAIN_SUPPORT_TIE_MM for g in candidate["groups"]):
         return frozenset(), (), set()
     if "curvedPathId" in group:
         pid = group["curvedPathId"]
@@ -184,7 +185,7 @@ def identify_body(section,candidate,parts,normals,links,lands,frames,ledger):
                 stable_sections(pid,parts[pid],scan,intervals=ranges[pid])
             leader = dominant_profile(ranges)
             if leader and leader[0] in top["partIds"] and sum(
-                    top["prioritySupportMm"]-c["prioritySupportMm"]<=.1 for c in group["components"])==1:
+                    top["prioritySupportMm"]-c["prioritySupportMm"]<=tol.MAIN_SUPPORT_TIE_MM for c in group["components"])==1:
                 group = dict(group,components=[dict(top,partIds=[leader[0]])])
         junction_issues = {}
         profiles,pending=profile_body_sections(scan,group,parts,scan_frames,links,False,

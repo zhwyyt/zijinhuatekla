@@ -58,7 +58,7 @@ def coplanar_land_pairs(plate, contacts, geometry):
         x,y = outlines
         overlap = x.intersection(y).area
         gap = x.distance(y)
-        if overlap <= .01 and gap < np.ptp((plate["outline"]-origin)@uv,axis=0).max():
+        if overlap <= tol.AREA_PRESENT_MM2 and gap < np.ptp((plate["outline"]-origin)@uv,axis=0).max():
             pairs.append(dict(hosts=[h1,h2],face=fid, gapMm=gap, overlapMm2=overlap))
     return pairs
 
@@ -180,7 +180,7 @@ def opposing_cut_root(pid, plate, contacts, geometry, bounds):
             ring = np.asarray(bevel["loops"][0]["vertices"])
             heights = (ring-origin) @ n
             low, high = min(heights), max(heights)
-            if not -tol.COPLANAR_MM <= low <= plate["thickness"] or high-low < .1:
+            if not -tol.COPLANAR_MM <= low <= plate["thickness"] or high-low < tol.SNAP_MM:
                 continue
             for a,b in zip(ring,np.roll(ring,-1,axis=0)):
                 if max(abs((np.array([a,b])-origin)@n-low)) > .1:
@@ -195,7 +195,7 @@ def opposing_cut_root(pid, plate, contacts, geometry, bounds):
                         continue
                     for face in geometry[other]["finalFaces"]:
                         m = np.asarray(face["normal"])
-                        if m @ outward > -.98:
+                        if m @ outward > -tol.OPPOSED_COS_11:
                             continue
                         o = np.asarray(face["loops"][0]["vertices"][0])
                         gaps = ((o-ends)@m)/(outward@m)
@@ -203,7 +203,7 @@ def opposing_cut_root(pid, plate, contacts, geometry, bounds):
                             continue
                         far = ends + gaps[:,None]*outward
                         plane = basis(m)
-                        region = _face_region(face,o,plane).buffer(.1)
+                        region = _face_region(face,o,plane).buffer(tol.SNAP_MM)
                         # Check the same length of joint through the root and the groove mouth.
                         common = local
                         traces = [(LineString((far-origin)@uv), strip)]

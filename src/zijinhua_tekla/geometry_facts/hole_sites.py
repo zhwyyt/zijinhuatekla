@@ -133,4 +133,4 @@ def hole_sites(part, axes, stud_ids):
 
 
 # Historical hole-record association distance. Kept visible in each fact for the tolerance review.
-SITE_MATCH_MM = 0.1
+SITE_MATCH_MM = tol.HOLE_SITE_MATCH_MM

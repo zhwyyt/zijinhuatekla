@@ -31,7 +31,7 @@ def contour_edges(part, direction):
             return np.linalg.norm(np.cross(q, np.roll(q,-1,axis=0)).sum(axis=0))
         p = max(loops,key=area)
         for index, (a,b) in enumerate(zip(p,np.roll(p,-1,axis=0))):
-            if np.linalg.norm(b-a)>.1 and abs(unit(b-a)@direction)>=COS:
+            if np.linalg.norm(b-a)>tol.SNAP_MM and abs(unit(b-a)@direction)>=COS:
                 edges.append(dict(face=face["id"], edgeIndex=index, ends=[a.tolist(),b.tolist()]))
     return edges
 
@@ -50,7 +50,7 @@ def opposing_boundaries(part, edge, reference_axis):
     # Use the chosen edge's own origin to avoid georeferenced coordinate error.
     start,end=np.asarray(edge["ends"])
     length=(end-start)@axis
-    if abs(length)<=.1 or abs(unit(end-start)@axis)>=COS:
+    if abs(length)<=tol.SNAP_MM or abs(unit(end-start)@axis)>=COS:
         return []
     if length<0:
         start,end=end,start
@@ -58,10 +58,10 @@ def opposing_boundaries(part, edge, reference_axis):
     across=(end-start)@lateral
     matches=[]
     for i,(p,q) in enumerate(zip(ring,np.roll(ring,-1,axis=0))):
-        if np.linalg.norm(q-p)<=.1 or abs(unit(q-p)@axis)<COS:
+        if np.linalg.norm(q-p)<=tol.SNAP_MM or abs(unit(q-p)@axis)<COS:
             continue
         x,y=(p-start)@axis,(q-start)@axis
-        if min(x,y)>.1 or max(x,y)<length-.1:
+        if min(x,y)>tol.SNAP_MM or max(x,y)<length-tol.SNAP_MM:
             continue
         offsets=[(p+(q-p)*(t-x)/(y-x)-start)@lateral for t in (0,length)]
         gaps=[offsets[0],offsets[1]-across]
@@ -116,7 +116,7 @@ def group_support(group, origin, parts, regions, links):
                 lo,hi=0.,1.
                 for m in (first,second):
                     for plane in regions[m["regionId"]].get("sectionPlanes",[]):
-                        h=(start-plane["point"])@plane["inward"]+.1
+                        h=(start-plane["point"])@plane["inward"]+tol.SNAP_MM
                         rate=(end-start)@plane["inward"]
                         if abs(rate)<1e-12:
                             if h<0:
@@ -128,14 +128,14 @@ def group_support(group, origin, parts, regions, links):
                 if lo<=hi:
                     projected=(start+np.outer([lo,hi],end-start)-origin)@axis
                     wlow,whigh=sorted(projected)
-                    if any(max(x[0],y[0],wlow)<=min(x[1],y[1],whigh)+.1
+                    if any(max(x[0],y[0],wlow)<=min(x[1],y[1],whigh)+tol.SNAP_MM
                            for x,y in product(first["spans"],second["spans"])):
                         matches.append([float(wlow),float(whigh)])
             if not matches:
                 continue
             overlap=[s for x,y in product(first["spans"],second["spans"]) if (s:=shared(x,y))]
             normals=[regions[m["regionId"]]["plateNormal"] for m in (first,second)]
-            cross_planes=all(n is not None for n in normals) and abs(np.dot(*normals))<np.cos(np.radians(5))
+            cross_planes=all(n is not None for n in normals) and abs(np.dot(*normals))<np.cos(np.radians(tol.NEAR_DEG_5))
             graph[a].add(b)
             graph[b].add(a)
             joints.append(dict(id=link["id"],kind=link["kind"],candidates=[a,b],witnessIntervals=_interval_union(matches),

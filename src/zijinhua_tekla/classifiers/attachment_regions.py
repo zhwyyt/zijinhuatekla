@@ -8,13 +8,14 @@ from ..geometry_facts.sections import positions
 from ..geometry_facts.sections import basis
 from ..geometry_facts.contacts import face_cache, finite_contacts, edge_bearings
 from ..spatial_features import _collect_appendage_clusters
+from .. import tolerances as tol
 
 
 def spatial_state(samples):
     if not samples:
         return "无完整主体同站"
-    inside=any(s["areaMm2"]-s["outsideMm2"]>.01 for s in samples)
-    outside=any(s["outsideMm2"]>.01 for s in samples)
+    inside=any(s["areaMm2"]-s["outsideMm2"]>tol.AREA_PRESENT_MM2 for s in samples)
+    outside=any(s["outsideMm2"]>tol.AREA_PRESENT_MM2 for s in samples)
     return "跨主体包络" if inside and outside else "主体外侧" if outside else "主体包络内"
 
 
@@ -22,7 +23,7 @@ def end_witnesses(core, hosts, axis):
     """Project a finite cut end onto an opposing finite host face; retain signed offsets."""
     options=[]
     for fid,n,rings,lo,hi in core:
-        if abs(n@axis)<.9:
+        if abs(n@axis)<tol.ALIGNED_COS_26:
             continue
         uv=basis(n)
         origin=rings[0][0]
@@ -34,15 +35,15 @@ def end_witnesses(core, hosts, axis):
         end=region(rings)
         for host,faces in hosts.items():
             for hid,m,other,low,high in faces:
-                if n@m>-.98 or np.any(lo>high+10) or np.any(low>hi+10):
+                if n@m>-tol.OPPOSED_COS_11 or np.any(lo>high+tol.END_WITNESS_SLACK_MM) or np.any(low>hi+tol.END_WITNESS_SLACK_MM):
                     continue
                 overlap=end.intersection(region(other))
-                if overlap.area<=.01:
+                if overlap.area<=tol.AREA_PRESENT_MM2:
                     continue
                 hull=overlap.convex_hull
                 xyz=origin+np.array(hull.exterior.coords)@uv.T
                 distances=((other[0][0]-xyz)@m)/(n@m)
-                if max(abs(distances))>10:
+                if max(abs(distances))>tol.END_WITNESS_SLACK_MM:
                     continue
                 xy=overlap.representative_point().coords[0]
                 options.append(dict(host=host,faces=[fid,hid],overlapMm2=overlap.area,
@@ -77,10 +78,10 @@ def profile_branch(part_id, facts, state, family):
     if facts.get("state") != "READY":
         return None
     axis = np.asarray(facts["axis"])
-    if facts["bodyAxisAlignment"] >= np.cos(np.radians(30)):
+    if facts["bodyAxisAlignment"] >= np.cos(np.radians(tol.BRANCH_AXIS_DEG)):
         return None
     witnesses = [hit for hit in facts["rootWitnesses"]
-                 if hit["overlapMm2"] > 0 and hit["axisAlignment"] >= .9]
+                 if hit["overlapMm2"] > 0 and hit["axisAlignment"] >= tol.ALIGNED_COS_26]
     if len(facts["endRoots"]) > 1:
         return None
     joint = facts["endRoots"][0] if facts["endRoots"] else None
@@ -96,7 +97,7 @@ def profile_branch(part_id, facts, state, family):
     near = int(np.argmin(abs(projections)))
     far = 1 - near
     radii = facts["radialDistancesMm"]
-    if radii[far] <= radii[near] + .1:
+    if radii[far] <= radii[near] + tol.SNAP_MM:
         return None
     outward = axis * np.sign(projections[far] - projections[near])
     root_state = "根部成品几何接触" if facts["contactRootHosts"] else "根部端面投影邻近"

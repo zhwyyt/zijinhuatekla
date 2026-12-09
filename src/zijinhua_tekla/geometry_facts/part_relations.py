@@ -161,7 +161,7 @@ def stacked_faces(left, right, normal, host_normal):
             if max(abs((b-a[0]) @ normal)) > .1:
                 continue
             area = Polygon((a-a[0]) @ uv).intersection(Polygon((b-a[0]) @ uv)).area
-            if area > .01:
+            if area > tol.AREA_PRESENT_MM2:
                 return dict(kind="STACKED_FACES", faceIds=[fid, gid], overlapAreaMm2=area)
     return None
 
