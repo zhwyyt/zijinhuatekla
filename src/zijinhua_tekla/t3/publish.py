@@ -26,10 +26,12 @@ def publish_current(root):
         raise ValueError("发布输入缺少同批零件特征，请重跑 geom")
     assemblies = unpack(read(root / "batch/assemblies.json"))
     duplicates = Counter(a["position"] for a in assemblies)
-    prefix_path = root / "member-prefixes.json"
-    if not prefix_path.exists():
-        prefix_path = Path(__file__).resolve().parents[3] / "cases/t3-member-prefixes.json"
-    business = read(prefix_path)
+    # Business type comes from the letter code of the numbering prefix (T2-3GKZ- -> GKZ),
+    # independent of project and floor. A batch may supply its own member-types.json.
+    types_path = root / "member-types.json"
+    if not types_path.exists():
+        types_path = Path(__file__).resolve().parents[3] / "cases/member-types.json"
+    business = read(types_path)
     axes_hash = digest(root / layout.CANDIDATES)
     systems = {"H":"H 形","BOX":"箱形","PROFILE":"整体型材"}
     summaries, display = {}, {}
@@ -40,9 +42,9 @@ def publish_current(root):
         label = mark if mark and duplicates[mark] == 1 else f"{mark} [{identity}]"
         display[key] = label
         prefix = a["numbering"]["prefix"].upper()
-        family = prefix.removeprefix(business["projectPrefix"]).strip("-")
-        kind = next((label for token,label in business["contains"].items() if token in family),
-                    business["exact"].get(family, "业务类型待核"))
+        code = re.sub(r"^\d+", "", prefix.strip("-").split("-")[-1])
+        kind = next((label for token,label in business["contains"].items() if token in prefix),
+                    business["exact"].get(code, "业务类型待核"))
         ledger = read(root/layout.LEDGERS/(key+".json"))
         if (ledger["batchId"] != manifest["batchId"] or ledger["assembly"] != key
                 or ledger.get("candidateSha256") != axes_hash):

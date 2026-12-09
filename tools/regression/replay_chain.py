@@ -17,7 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/"src"))
 from zijinhua_tekla.t3 import layout
-INPUTS = ("batch", "selection", "host-types.json", "member-prefixes.json")
+INPUTS = ("batch", "selection", "host-types.json", "member-types.json")
 
 
 def stage(root, log, *args):

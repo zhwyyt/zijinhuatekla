@@ -77,7 +77,7 @@
 
 - `run_candidate_sections` 和 `run_frozen_main_material` 都有名为 `run` 的函数，因此分成 `l7_sections` 和 `l7_assemblies` 两个模块，不改函数名。
 - `geometry_stage` 原先经试验模块 `local_direction_groups` 转发取得 `group_instance_candidates`，现在直接从 `geometry_facts.directions` 导入，是同一个函数。
-- `publish_current` 找不到项目前缀配置时，回退到仓库中的 `cases/t3-member-prefixes.json`。代码移进包后改为向上四级定位，仍然指向同一个文件；三个回放批次都走了这条回退路径。
+- `publish_current` 找不到项目前缀配置时，回退到仓库中的 `cases/t3-member-prefixes.json`。代码移进包后改为向上四级定位，仍然指向同一个文件；三个回放批次都走了这条回退路径。（该配置已于同日取消，改为按编号代号查 `cases/member-types.json`，见[基准集记录](2026-12-09-benchmark-xuhui-t2.md)。）
 - 测试和回归脚本改为导入包模块，不再从 `tools` 导入，也不再往 `sys.path` 插入 `tools`。`offline.py` 和 `replay_chain.py` 的子进程 PYTHONPATH 只保留 `src`。
 - 归属清单里 3 条 `tools/...` 键改为 `src/zijinhua_tekla/t3/l1_source.py#...`，摘要不变。`LEGACY` 中的 `reports/assembly_part_roles.py` 改为 `t3/roles.py`。
 

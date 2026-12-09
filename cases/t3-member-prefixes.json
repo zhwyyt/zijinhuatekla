@@ -1,5 +1,0 @@
-{
-  "projectPrefix": "T3-",
-  "exact": {"3GZ": "柱", "3HXZ": "柱", "4GL": "梁", "4GKL": "梁", "4HXL": "梁"},
-  "contains": {"MJ": "埋件", "YC": "隅撑"}
-}

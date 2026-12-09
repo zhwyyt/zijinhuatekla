@@ -7,11 +7,11 @@
 ## 输入与运行
 
 - 模型：`徐汇T1地块.db1`（`G:\tekla模型\徐汇T1地块`）。
-- 冻结导出：`I:/zijinhuatekla/outputs/benchmark-20261209/`，包含 `batch/`、`selection/`、`host-types.json`、`member-prefixes.json`。
+- 冻结导出：`I:/zijinhuatekla/outputs/benchmark-20261209/`，包含 `batch/`、`selection/`、`host-types.json`。
   - 用 `TeklaRecognitionExporter.exe` 导出，耗时 52 s，退出码 0。
   - 6 个构件、324 个目标零件、18 个上下文零件、139 个螺栓组、385 条焊缝。
   - 一致性检查为 `UNCHANGED_OBSERVED_FIELDS`，错误 0。
-- `host-types.json`：两根 GKZ 为柱，四根 GL 为梁。`member-prefixes.json`：前缀 `T2-`，3GKZ 为柱、5GL 为梁。
+- `host-types.json`：两根 GKZ 为柱，四根 GL 为梁。构件业务类型按编号前缀中的字母代号判断，不需要项目前缀配置（见下文）。
 - 运行：`python tools/regression/replay_chain.py run I:/zijinhuatekla/outputs/benchmark-20261209-run I:/zijinhuatekla/outputs/benchmark-20261209`，依次跑 `offline.py all`、附件、角色与承托架、牛腿，用时约 53 s。单件几何没有报告问题。
 
 ## 产物（`I:/zijinhuatekla/outputs/benchmark-20261209-run/benchmark-20261209/`）
@@ -43,6 +43,14 @@
 ## 本轮发现并修复
 
 `reports/part_role_review.py` 原先把证据中所有名为 `joints` 的字段都当作夹板。`interpretation/joint_lands.lap_joint`（搭接连接板）的 `joints` 是每个宿主的接触列表，因此本批生成复核页时报错。之前的 T3 批次没有出现过搭接连接板，所以没有暴露。现在只渲染带 `boltGroups` 的夹板记录，并新增一条测试。去掉修复时该测试失败，加上后通过。识别结果不变。
+
+## 取消项目前缀限制
+
+发布阶段原先要求编号前缀以配置中的 `T3-` 开头，再去掉楼层前的部分查表（`cases/t3-member-prefixes.json`）。换到其他项目时，所有构件都显示"业务类型待核"。按用户要求取消这一限制：
+
+- 现在只取编号前缀最后一段的字母代号，例如 `T2-3GKZ-` 取 `GKZ`，`T3-4GL-` 取 `GL`。按 `cases/member-types.json` 查表：GZ、GKZ、HXZ 为柱，GL、GKL、HXL 为梁；含 MJ、YC 的分别为埋件、隅撑。
+- 某个批次需要不同代号时，可以在批次根目录放一份 `member-types.json` 覆盖默认表。
+- 该类型只用于发布页显示，不参与识别。三批回放中只有 T2-3GKZ-12 由"业务类型待核"变为"柱"，两个 T3 批次不变。本批 6 个构件不需要额外配置，全部得到类型。
 
 ## 待人工标注后核对
 
