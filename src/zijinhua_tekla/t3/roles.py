@@ -9,11 +9,12 @@ import numpy as np
 
 from ..frozen_io import digest, read, target_ids, write
 from ..geometry_facts.part_relations import SCHEMA, load_relations
+from ..geometry_facts.installed_eye import installed_eye_contours
 from ..geometry_facts.material_boundary import verify_probe_vertices
 from ..interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint
 from ..interpretation.terminal_plate import terminal_hosts
 from .judge.plate_joint_roles import (
-    lifting_match, local_contacts, plate_data, solid_points,
+    lifting_lug, local_contacts, plate_data, solid_points,
     transverse_h_rib, opposite_edge_connection,
 )
 from .judge.section_plate_roles import compound_ribs, section_findings, sustained
@@ -95,7 +96,7 @@ def _joint_candidates(pid, plate, part, row, body, sections, findings, system,
     if backing:
         matches["焊接垫板"] = backing
     if not external and not local_links and not part["boltGroups"]:
-        lug = lifting_match(plate,row,contacts,template,(box for i,box in bounds.items() if i!=pid))
+        lug = lifting_lug(installed_eye_contours(plate,contacts,template,(box for i,box in bounds.items() if i!=pid)))
         if lug:
             matches["吊耳"] = lug
     broad = set(part["localGeometry"]["regions"][0]["broadFaceIds"])

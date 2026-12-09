@@ -112,18 +112,6 @@
       "norm"
     ]
   },
-  "src/zijinhua_tekla/t3/judge/plate_joint_roles.py#lifting_match": {
-    "digest": "ac39b8d31c86f772b6febf6b028d59e4166957662565ec2e3ccf2130bd0ba135",
-    "operations": [
-      "@",
-      "Polygon",
-      "boundary",
-      "cross",
-      "dot",
-      "hausdorff_distance",
-      "norm"
-    ]
-  },
   "src/zijinhua_tekla/t3/judge/section_main_material.py#follow_shared_wall_cells": {
     "digest": "a006666878afadf9ee9b32a210e8e258fa69e9154ae9f5c0e132d5b03e597d4a",
     "operations": [

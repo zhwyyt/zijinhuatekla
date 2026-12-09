@@ -6,7 +6,7 @@ import numpy as np
 from shapely.geometry import Point, box, mapping
 
 from zijinhua_tekla.t3.judge.plate_joint_roles import (
-    lifting_match, plate_data,
+    lifting_lug, plate_data,
     transverse_h_rib, solid_points,
 )
 from zijinhua_tekla.t3.judge.section_plate_roles import (
@@ -15,6 +15,7 @@ from zijinhua_tekla.t3.judge.section_plate_roles import (
 from zijinhua_tekla.geometry_facts.sections import cavity_facts
 from zijinhua_tekla.geometry_facts.internal_plate_sections import internal_plate_section_facts
 from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_stack_measurements
+from zijinhua_tekla.geometry_facts.installed_eye import installed_eye_contours
 from zijinhua_tekla.t3.judge.splice_plates import bolt_stack, splice_joints
 
 
@@ -249,12 +250,16 @@ class StagedPartRoleTests(unittest.TestCase):
         outline = np.column_stack((ring[:,0], np.full(len(ring),5.),ring[:,1]))
         plate = dict(normal=np.array([0.,1.,0.]), points=np.vstack([outline,outline-[0,10,0]]),
                      thickness=10.,outline=outline,faces={f:dict(normal=[0,0,-1]) for f in ("a","b")})
-        row = dict(roots=[dict(host="wall",relations=[dict(kind="模型焊缝")])])
         contacts = [("wall",f,"top",dict(point=[x,0,0])) for f,x in (("a",20),("b",70))]
-        self.assertIsNotNone(lifting_match(plate,row,contacts,template,[]))
-        self.assertIsNone(lifting_match(plate,row,contacts[:1],template,[]))
-        self.assertIsNone(lifting_match(plate,row,contacts,template,[(np.array([40,-2,30]),np.array([50,2,50]))]))
-        self.assertIsNotNone(lifting_match(plate,dict(roots=[]),contacts,template,[]))
+        blocker = (np.array([40,-2,30]),np.array([50,2,50]))
+        def lug(contacts, neighbours):
+            return lifting_lug(installed_eye_contours(plate,contacts,template,neighbours))
+        self.assertIsNotNone(lug(contacts,[]))
+        self.assertIsNone(lug(contacts[:1],[]))
+        self.assertIsNone(lug(contacts,[blocker]))
+        # Every measured contour checks the same neighbours, even when they arrive as a generator.
+        facts = installed_eye_contours(plate,contacts+contacts[:1],template,(b for b in [blocker]))
+        self.assertEqual([c["clearanceObstructed"] for c in facts["contours"]], [True,True])
 
     def test_partition_rib_and_diaphragm_in_same_box(self):
         walls = dict(left=box(-11,-10,-10,10),right=box(10,-10,11,10),

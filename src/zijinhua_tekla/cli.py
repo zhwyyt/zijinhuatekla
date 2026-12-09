@@ -37,7 +37,6 @@ def build_parser():
     rel_parser = sub.add_parser("part-relations", help="Measure finite relationships within and between assemblies.")
     for flag in ("batch","geometry","out"):
         rel_parser.add_argument("--"+flag,type=Path,required=True)
-    rel_parser.add_argument("--lifting-template", type=Path, help="Project-approved lifting lug geometry")
     roles_parser = sub.add_parser("recognize-part-roles", help="Recognize staged assembly part roles and list site splice plates.")
     for flag in ("batch","geometry","sections","ledgers","attachments","host-types","out"):
         roles_parser.add_argument("--"+flag, type=Path, required=True)
@@ -85,7 +84,7 @@ def main(argv=None):
 
     if args.command == "part-relations":
         from .geometry_facts.part_relations import export_relations
-        result = export_relations(args.batch,args.geometry,args.out,args.lifting_template)
+        result = export_relations(args.batch,args.geometry,args.out)
         print(f"Relations={len(result['relations'])} Output={args.out}")
         return
 

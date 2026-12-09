@@ -12,6 +12,7 @@ def installed_eye_contours(plate, contacts, template, neighbours):
         return dict(state="DISABLED", contours=[])
     if plate is None:
         return dict(state="UNAVAILABLE", missing="板段轮廓或材料范围", contours=[])
+    neighbours = list(neighbours)  # checked once per contour
     contours = []
     facts = dict(state="MEASURED", contours=contours)
     if abs(plate["thickness"] - template["thicknessMm"]) > .1:
@@ -23,7 +24,7 @@ def installed_eye_contours(plate, contacts, template, neighbours):
         if (right[0], right[2]) != (host, host_face) or first == right[1]:
             continue
         if first not in plate["faces"] or right[1] not in plate["faces"] or "point" not in hit:
-            return dict(state="UNAVAILABLE", missing="耳根接触面或接触位置", contours=[])
+            return dict(state="UNAVAILABLE", missing="耳根接触面或接触位置", contours=contours)
         up = -np.asarray(plate["faces"][first]["normal"])
         if abs(up @ normal) > tol.PERP_COS_0_06 or np.dot(plate["faces"][right[1]]["normal"], up) > -tol.OPPOSED_COS_0_8:
             continue
