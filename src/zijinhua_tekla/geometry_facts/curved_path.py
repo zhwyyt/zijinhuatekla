@@ -63,6 +63,11 @@ def path_leg(points):
     return float(station(end)), at, station, centre
 
 
+def bend_count(legs, angles):
+    """An arc meeting a straight leg is a bend point (user definition); like legs need a real turn."""
+    return sum(a["kind"] != b["kind"] or angle > tol.AXIS_BEND_DEG+1e-9 for a, b, angle in zip(legs, legs[1:], angles))
+
+
 def measure_curved_path(part, faces):
     segments = part["segments"]
     points = np.asarray(part["native"]["contourPoints"], dtype=float)
@@ -160,7 +165,7 @@ def measure_curved_path(part, faces):
     angles = [float(np.degrees(np.arccos(np.clip(np.dot(a["endTangent"],b["startTangent"]),-1,1))))
               for a,b in zip(legs,legs[1:])]
     axis = dict(shape="圆弧与直段组合" if any(s["kind"]=="控制直段" for s in legs) else "圆弧",
-                bendCount=sum(angle>tol.AXIS_BEND_DEG+1e-9 for angle in angles),turnAnglesDeg=angles,
+                bendCount=bend_count(legs,angles),turnAnglesDeg=angles,
                 source="有序路径切线及最终实体沿弧截面")
     return dict(state="CONTINUOUS",segments=legs,stations=selected,axis=axis,
                 materialStartMm=spans[first][0],materialEndMm=spans[last][1],

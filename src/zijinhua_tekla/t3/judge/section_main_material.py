@@ -192,11 +192,12 @@ def describe_longitudinal_form(segments, facts):
     elif (len(measured)==1 and measured[0].get("complete") and known==names
           and set(measured[0].get("partIds",[]))==set(facts["mainIds"]) and "sizeVaries" in measured[0]):
         variation, reason = "同截面", "已核对主材站位的类型和外包尺寸一致"
+    elif len(facts["mainIds"])==1 and facts.get("prismaticProfile"):
+        variation, reason = "同截面", "主材为单根整体型材，原生规格沿长度不变"
     else:
         variation, reason = "未知", "站位覆盖、区段命名或跨方向截面对照不足"
-    count = facts["axis"]["bendCount"]
-    form = "多个折弯" if count and count>1 else "折弯" if count==1 else variation
-    return dict(form=form,sectionVariation=variation,reason=reason,**facts)
+    # The main-material form is its section variation; bends are reported on the axis.
+    return dict(form=variation,sectionVariation=variation,reason=reason,**facts)
 
 
 def unresolved_body_form(reason):

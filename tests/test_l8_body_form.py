@@ -38,9 +38,10 @@ class BodyFormTests(unittest.TestCase):
     def test_native_turns_require_all_legs_and_keep_variation(self):
         points = [[0,0,0],[100,0,0],[100,100,0],[200,100,0]]
         one = run_form([100]*3,path=points[:3])
-        self.assertEqual((one["form"],one["axis"]["bendCount"]),("折弯",1))
+        # The form is the section variation; bends stay on the axis (user definition, 2026-12-09).
+        self.assertEqual((one["form"],one["axis"]["bendCount"]),(one["sectionVariation"],1))
         both = run_form([100,120,140],path=points)
-        self.assertEqual((both["form"],both["sectionVariation"],both["axis"]["bendCount"]),("多个折弯","变截面",2))
+        self.assertEqual((both["form"],both["sectionVariation"],both["axis"]["bendCount"]),("变截面","变截面",2))
         self.assertIsNone(run_form([100]*3,path=points,missing_leg=1)["axis"]["bendCount"])
 
     def test_unsupported_middle_and_single_station(self):
@@ -64,3 +65,39 @@ class BodyFormTests(unittest.TestCase):
         self.assertIsNone(_box_wall_turn(primary,local,centres,walls,parts))
         del parts["a"]["native"]["contourPoints"]
         self.assertIsNone(_box_wall_turn(primary,local,centres,walls,parts))
+
+class BenchmarkFormRules(unittest.TestCase):
+    """Rules confirmed on the Xuhui T2 benchmark (docs/verification/2026-12-09-benchmark-xuhui-t2.md)."""
+
+    def test_one_straight_side_each_way_keeps_a_haunched_member_straight(self):
+        import numpy as np
+        from zijinhua_tekla.geometry_facts.body_form import envelope_sides
+        stations = np.arange(0., 1001., 100.)
+        def rows(v_max, u_shift=lambda s: 0.):
+            return [(s, np.array([u_shift(s), 0.]), np.array([u_shift(s)+200., v_max(s)])) for s in stations]
+        haunch = envelope_sides(rows(lambda s: 450.+max(0., s-600.)*.2))
+        self.assertLessEqual(min(haunch["uMin"], haunch["uMax"]), 1.)
+        self.assertLessEqual(min(haunch["vMin"], haunch["vMax"]), 1.)
+        bent = envelope_sides(rows(lambda s: 450., u_shift=lambda s: max(0., s-500.)*.2))
+        self.assertGreater(min(bent["uMin"], bent["uMax"]), 1.)       # both lateral sides turn together
+        end_cut = rows(lambda s: 450.)
+        end_cut[0] = (0., np.array([10., 24.]), np.array([190., 474.]))  # shifted end station
+        self.assertEqual(max(envelope_sides(end_cut).values()), 0.)
+        self.assertIsNone(envelope_sides(end_cut[:3]))
+
+    def test_single_prismatic_profile_is_same_section(self):
+        from zijinhua_tekla.geometry_facts.body_form import prismatic_profile
+        from zijinhua_tekla.t3.judge.section_main_material import describe_longitudinal_form
+        self.assertTrue(prismatic_profile("BH400*150*8*8"))
+        self.assertFalse(prismatic_profile("PHI500-300-10*200"))
+        axis = dict(shape="圆弧与直段组合", bendCount=1)
+        facts = dict(scans=[dict(complete=True, partIds=["p"])], mainIds=["p"], axis=axis, prismaticProfile=True)
+        self.assertEqual(describe_longitudinal_form([], facts)["form"], "同截面")
+        self.assertEqual(describe_longitudinal_form([], dict(facts, prismaticProfile=False))["form"], "未知")
+
+    def test_arc_meeting_straight_leg_counts_one_bend(self):
+        from zijinhua_tekla.geometry_facts.curved_path import bend_count
+        arc, line = dict(kind="三点圆弧"), dict(kind="控制直段")
+        self.assertEqual(bend_count([arc, line], [0.3]), 1)
+        self.assertEqual(bend_count([line, line], [0.3]), 0)
+        self.assertEqual(bend_count([line, line], [12.]), 1)
