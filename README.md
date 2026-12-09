@@ -115,7 +115,12 @@ node tools/export_part_feature_workbook.mjs outputs/t3-main-material-review-2026
 
 上游主材清单由 `tools/run_section_main_material.py` 读取同批几何、方向、端面关系和构件切片生成。入口默认按 BODY 判定成员。相邻站位的实材占位和板端接续决定拼板主体，整体型材按实例跨站证据识别。成员确定后逐段命名，支持十字形和带翼缘十字。逐件报告和三维复核页同时显示沿轴截面变化、主材形态、轴线形状及折点数量。截面类型待定时仍交付主材清单。
 
-- `src/zijinhua_tekla/`、`tests/`：正式识别代码及回归。
+- `src/zijinhua_tekla/`、`tests/`：正式识别代码及回归。T3 链按层分布：
+  - `geometry_facts/`：L2 单件、L3 跨件和按站位的几何事实
+  - `interpretation/`、`classifiers/`：解释与判定函数
+  - `t3/`：各批跑阶段（`l1_source`、`l2_geometry`、`l4_features`、`l6_axes`、`l7_sections`、`l7_assemblies`、`l7_l8_material`、`attachments`、`roles`、`publish`），以及批次文件名 `layout`
+
+  `tools/` 中的同名脚本只保留命令行，参数不变。`classifiers/` 里的 box/composite/member 等模块属于旧 bundle 主线，已冻结。
 - `docs/design/`：当前设计与验收要求；`docs/verification/`：验证证据与历史记录。
 - `cache/`、`outputs/` 及根目录 CAD/Excel：被忽略的本地业务现场，不是版本基线。
 - 零件出图单独保留在 `I:\tmp\zijinhuatekla-part-drawing-engine`、`codex/offline-part-drawing-engine`，后续独立开发。

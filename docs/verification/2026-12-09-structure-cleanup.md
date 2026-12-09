@@ -55,6 +55,39 @@
 - 归属检查剩 20 个登记函数，边界问题 0 条。
 - 三批回放与基线逐文件一致。
 
+## 第 3 批：流水线代码移入 `zijinhua_tekla.t3`（本轮实测）
+
+函数按原文移动，只改了导入路径；`tools/` 下同名脚本保留原有参数，只做命令行外壳。
+
+| 新模块 | 来源 |
+|---|---|
+| `t3/l1_source.py` | `tools/run_native_model_representation_audit.py` 全部，以及 `audit_instance_geometry` 的 `unpack`、`extract`、`assembly_context` |
+| `t3/l2_geometry.py` | `tools/batch/run_batch.geometry_stage`、`audit_instance_geometry.generate` |
+| `t3/l4_features.py` | `tools/batch/publish_review` 的 `collect_features`、`unavailable_parts` |
+| `t3/l6_axes.py` | `tools/run_spatial_axis_trial.py` |
+| `t3/l7_sections.py` | `tools/run_candidate_sections.py` |
+| `t3/l7_assemblies.py` | `tools/run_frozen_main_material.py` |
+| `t3/l7_l8_material.py` | `tools/run_section_main_material.py` |
+| `t3/attachments.py` | `tools/run_attachment_units.py` |
+| `t3/roles.py` | `reports/assembly_part_roles.py` |
+| `t3/publish.py` | `tools/batch/publish_current.py`（模块级脚本改为 `publish_current(root)` 函数），以及 `publish_review.publish` |
+| `t3/layout.py` | 新建：批次内各阶段共用的文件名 |
+
+几点说明：
+
+- `run_candidate_sections` 和 `run_frozen_main_material` 都有名为 `run` 的函数，因此分成 `l7_sections` 和 `l7_assemblies` 两个模块，不改函数名。
+- `geometry_stage` 原先经试验模块 `local_direction_groups` 转发取得 `group_instance_candidates`，现在直接从 `geometry_facts.directions` 导入，是同一个函数。
+- `publish_current` 找不到项目前缀配置时，回退到仓库中的 `cases/t3-member-prefixes.json`。代码移进包后改为向上四级定位，仍然指向同一个文件；三个回放批次都走了这条回退路径。
+- 测试和回归脚本改为导入包模块，不再从 `tools` 导入，也不再往 `sys.path` 插入 `tools`。`offline.py` 和 `replay_chain.py` 的子进程 PYTHONPATH 只保留 `src`。
+- 归属清单里 3 条 `tools/...` 键改为 `src/zijinhua_tekla/t3/l1_source.py#...`，摘要不变。`LEGACY` 中的 `reports/assembly_part_roles.py` 改为 `t3/roles.py`。
+
+结果：每一步都跑了验证。
+
+- 全套测试 519 项通过，14 项跳过。
+- 归属检查剩 20 个登记函数，边界问题 0 条。
+- 三批回放与基线逐文件一致。
+- 8 个命令行外壳的 `--help` 均能正常启动。
+
 ## 环境提示
 
 本机 `pip install -e` 指向 `I:\tmp\zijinhuatekla-part-drawing-engine\src`。不设 `PYTHONPATH=src` 直接运行时，导入的是那份旧出图代码。`offline.py` 和 `replay_chain.py` 显式设置了 PYTHONPATH，不受影响。
