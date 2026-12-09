@@ -25,9 +25,20 @@ def flat_outline(part, normal):
     if outline.geom_type != "Polygon":
         return dict(shape="外形待核", faceIds=source_faces)
     rectangle = outline.minimum_rotated_rectangle
-    return dict(shape="方块" if outline.exterior.hausdorff_distance(rectangle.exterior) <= tol.COPLANAR_MM else "异形",
-                faceIds=source_faces, projectionOrigin=origin.tolist(), axes=uv.T.tolist(),
-                exteriorMm=list(map(list, outline.exterior.coords)))
+    rectangular = outline.exterior.hausdorff_distance(rectangle.exterior) <= tol.COPLANAR_MM
+    # A block also keeps one thickness: faces parallel to the plate sit on two levels only.
+    levels = []
+    for face in part["finalFaces"]:
+        if abs(np.dot(face["normal"], normal)) >= tol.PARALLEL_COS:
+            level = float(np.mean(np.asarray(face["loops"][0]["vertices"]) @ normal))
+            if all(abs(level - other) > tol.COPLANAR_MM for other in levels):
+                levels.append(level)
+    result = dict(shape="方块" if rectangular and len(levels) <= 2 else "异形",
+                  faceIds=source_faces, projectionOrigin=origin.tolist(), axes=uv.T.tolist(),
+                  exteriorMm=list(map(list, outline.exterior.coords)), faceLevelsMm=sorted(levels))
+    if rectangular and len(levels) > 2:
+        result["reason"] = "外轮廓为矩形，但板面有多个厚度层位"
+    return result
 
 
 def _unit(vector):
@@ -64,10 +75,20 @@ def _cut_section(face, axis, levels, skins=()):
     setback = float(abs(ends[1, 0] - ends[0, 0]))
     if setback <= NUM:
         return None
-    # Match the two finite ridges. Keep a stepped or varying cut unresolved.
+    # Match the two finite ridges. Keep a stepped or varying cut unresolved, except a single plane
+    # whose ridges only run out beyond their common span (rounded or sniped ends of one bevel).
     resolution = min(_MM, np.linalg.norm(ends[1]-ends[0]) / 4)
-    if np.min(np.linalg.norm(profile[:, None]-ends, axis=2), axis=1).max() > resolution:
-        return "切面沿边的厚度截面不一致"
+    distance = np.linalg.norm(profile[:, None]-ends, axis=2)
+    off = distance.min(axis=1) > resolution
+    varying = bool(off.any())
+    if varying:
+        run = points @ along
+        ridges = [run[distance[:, k] <= resolution] for k in (0, 1)]
+        if min(len(r) for r in ridges) < 2 or np.max(np.abs((points - points[0]) @ normal)) > _MM:
+            return "切面沿边的厚度截面不一致"
+        start, end = max(r.min() for r in ridges), min(r.max() for r in ridges)
+        if end - start <= resolution or np.any((run[off] >= start - resolution) & (run[off] <= end + resolution)):
+            return "切面沿边的厚度截面不一致"
     # Evaluate the already identified reference surfaces at this cut. Their
     # separation at the panel witness may differ on a slightly tapered plate.
     references = sorted(skins, key=lambda skin: np.mean(_points(skin) @ axis))
@@ -87,7 +108,7 @@ def _cut_section(face, axis, levels, skins=()):
                 referenceFaceIds=[f["id"] for f in references], thicknessMm=float(levels[1]-levels[0]),
                 depthMm=depth, setbackMm=setback, landMm=max(0., max(gaps)) if extent_known else None,
                 reachedSides=sides if extent_known else [], sideOffsetsMm=gaps,
-                sectionPoints=[points[lo].tolist(), points[hi].tolist()])
+                sectionPoints=[points[lo].tolist(), points[hi].tolist()], depthVariesAlongEdge=varying)
 
 
 def _inspect(face, normal, levels, panel, skins, hits, pending, scope="LOCAL_EDGE"):

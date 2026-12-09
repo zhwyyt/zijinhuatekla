@@ -89,8 +89,9 @@ def _bevel_features(cuts):
             continue
         kind = "全厚度剖口" if len(sides) == 2 else "部分厚度剖口"
         labels.append(dict(faceId=cut["faceId"], kind=kind))
+        varies = "，沿边深度变化，按最大深度计" if cut.get("depthVariesAlongEdge") else ""
         descriptions.append(f"{cut['faceId']} {kind}（切深 {cut['depthMm']:.3f}、"
-                            f"退让 {cut['setbackMm']:.3f}、剩余 {cut['landMm']:.3f} mm）")
+                            f"退让 {cut['setbackMm']:.3f}、剩余 {cut['landMm']:.3f} mm{varies}）")
     if pending:
         descriptions.append("待核 " + "、".join(pending))
     whole = cuts.get("fullEndFaceIds", []) + cuts.get("wholeSectionEndFaceIds", [])

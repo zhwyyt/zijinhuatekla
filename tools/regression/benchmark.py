@@ -51,8 +51,11 @@ def freeze(sheet_path, out):
         # role was confirmed to lie outside the body.
         if state == "待核" and role not in MAIN_ROLES:
             state = "主体之外"
+        shape = pick(r, "外形")
+        if isinstance(shape, str) and "（" in shape:
+            shape = shape.split("（")[0]          # "异形（主要是厚度不一样）": the note is not the label
         parts[str(r["实例ID"])] = dict(assembly=r["构件"], position=r["零件编号"], state=state, role=role,
-                                       shape=pick(r, "外形"), holes=pick(r, "孔"), bevel=pick(r, "剖口"))
+                                       shape=shape, holes=pick(r, "孔"), bevel=pick(r, "剖口"))
     assemblies = {}
     for r in rows("构件"):
         bends = pick(r, "折点数")

@@ -74,11 +74,29 @@ class ReviewFeatureTest(unittest.TestCase):
         self.assertEqual(_cut_section(face_with_transition, np.array([0., 0., 1.]),
                                       (0, 10)), "切面沿边的厚度截面不一致")
 
+    def test_bevel_running_out_at_its_ends_is_measured_at_full_depth(self):
+        # T2-3P-148 (2026-12-09 benchmark): full-depth ridges over the edge, rounded run-out at both ends.
+        runout = face("runout", [1, 0, 1], [[0, 0, 0], [0, 60, 0], [-8, 55, 8], [-4, 57, 4],
+                                            [-4, 3, 4], [-8, 5, 8]])
+        cut = _cut_section(runout, np.array([0., 0., 1.]), (0, 10))
+        self.assertTrue(cut["depthVariesAlongEdge"])
+        self.assertAlmostEqual(cut["depthMm"], 8.)
+
     def test_stud_groups_are_excluded_from_holes_and_unlocated_markers(self):
         group = dict(id=71, boltSizeMm=19, toleranceMm=2,
                      holeType="HOLE_TYPE_SLOTTED", positions=[[1, 2, 3]])
         part = dict(openings=[], boltGroups=[group], finalFaces=[])
         self.assertEqual(measure_then_describe(part, {}, {71}), ("无孔", dict(rims=[], bolts=[], unlocated=0)))
+
+    def test_rectangular_plate_with_a_thickness_step_is_not_a_block(self):
+        # T2-3P-511 (2026-12-09 benchmark): square outline, part of the plate thinned by 4 mm.
+        bottom = face("bottom", [0, 0, -1], [[0, 0, 0], [80, 0, 0], [80, 40, 0], [0, 40, 0]])
+        top = face("top", [0, 0, 1], [[0, 0, 16], [40, 0, 16], [40, 40, 16], [0, 40, 16]])
+        step = face("step", [0, 0, 1], [[40, 0, 12], [80, 0, 12], [80, 40, 12], [40, 40, 12]])
+        outline = flat_outline(dict(finalFaces=[bottom, top, step]), np.array([0., 0., 1.]))
+        self.assertEqual((outline["shape"], len(outline["faceLevelsMm"])), ("异形", 3))
+        level = face("top", [0, 0, 1], [[0, 0, 16], [80, 0, 16], [80, 40, 16], [0, 40, 16]])
+        self.assertEqual(flat_outline(dict(finalFaces=[bottom, level]), np.array([0., 0., 1.]))["shape"], "方块")
 
     def test_hole_inside_rectangular_plate_does_not_change_outline_class(self):
         plate = face("land", [0, 0, 1], [[0, 0, 0], [80, 0, 0], [80, 40, 0], [0, 40, 0]])
