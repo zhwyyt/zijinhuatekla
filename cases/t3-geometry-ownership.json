@@ -145,13 +145,13 @@
       "intersection"
     ]
   },
-  "tools/audit_instance_geometry.py#assembly_context": {
+  "src/zijinhua_tekla/t3/l1_source.py#assembly_context": {
     "digest": "77e9c02782cbe75a0d2bc9255adeef344fc403a944f4bbbe1c37195977cb35cd",
     "operations": [
       "finalSolid"
     ]
   },
-  "tools/audit_instance_geometry.py#extract": {
+  "src/zijinhua_tekla/t3/l1_source.py#extract": {
     "digest": "682b2d774a645af64418d2655de685bfb30cc87a83dbebe630cdabad0a3e002e",
     "operations": [
       "finalSolid",
@@ -159,7 +159,7 @@
       "rawSolid"
     ]
   },
-  "tools/run_native_model_representation_audit.py#summarize_part": {
+  "src/zijinhua_tekla/t3/l1_source.py#summarize_part": {
     "digest": "4dee63ba4a335b95031f5f4e44735cac0888bf192836cccdcf64f566f42c17a3",
     "operations": [
       "@",

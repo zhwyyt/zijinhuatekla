@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/"tools"), str(ROOT/"src")]
-from audit_instance_geometry import generate
+from zijinhua_tekla.t3.l2_geometry import generate
 from run_candidate_sections import run as sections
 from run_section_main_material import run as material
 from run_spatial_axis_trial import run as axes

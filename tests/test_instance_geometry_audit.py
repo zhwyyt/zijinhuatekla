@@ -1,9 +1,6 @@
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from audit_instance_geometry import base_form, openings, separation
+from zijinhua_tekla.geometry_facts.single_part import base_form, openings, separation
 
 
 def square(z, side):

@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import time
 
-from run_native_model_representation_audit import summarize_part
+from zijinhua_tekla.t3.l1_source import summarize_part
 
 root = Path(sys.argv[1]).resolve()
 cache = root/"native-cache"
