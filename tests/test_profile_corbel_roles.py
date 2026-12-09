@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from zijinhua_tekla.classifiers.profile_corbel_roles import (
-    H_SECTION, TOL_MM, _contact_index, recognize_assembly_corbels, recognize_profile_corbels,
+    H_SECTION, TOL_MM, _contact_index, prepare_corbel_evidence, prepare_profile_evidence, recognize_assembly_corbels, recognize_profile_corbels,
 )
 from zijinhua_tekla.geometry_facts.face_measurements import face_area_facts
 from zijinhua_tekla.geometry_facts.profile_attachments import profile_branch_position_facts, profile_plate_position
@@ -87,6 +87,10 @@ class ProfileCorbelRolesTests(unittest.TestCase):
         for case in self.cases:
             data = case["attachments"]
             kind = "梁" if data["assembly"] == "T3-6GL-199" else "柱"
+            data = prepare_profile_evidence(data, case["geometry"])
+            for part in case["geometry"].values():
+                part.pop("finalFaces",None)
+                part.pop("localGeometry",None)
             result = recognize_profile_corbels(data, case["geometry"], kind)
             expected = EXPECTED[data["assembly"]]
             self.assertEqual([], result["review"])
@@ -180,7 +184,7 @@ class ProfileCorbelRolesTests(unittest.TestCase):
         core = next(iter(data["profileBranches"]))
         plate, _, _ = EXPECTED[data["assembly"]][core]
         data["parts"][plate]["externalRelations"] = []
-        result = recognize_profile_corbels(data, case["geometry"], "柱")
+        result = recognize_profile_corbels(prepare_profile_evidence(data, case["geometry"]), case["geometry"], "柱")
         self.assertEqual([core], [r["core"] for r in result["review"]])
         self.assertNotIn(core, {u["core"] for u in result["units"]})
 
@@ -191,7 +195,7 @@ class ProfileCorbelRolesTests(unittest.TestCase):
         plate, _, _ = EXPECTED[data["assembly"]][core]
         case["geometry"][plate].pop("localGeometry")
 
-        result = recognize_profile_corbels(data, case["geometry"], "柱")
+        result = recognize_profile_corbels(prepare_profile_evidence(data, case["geometry"]), case["geometry"], "柱")
 
         finding = result["units"][0]["roles"][plate]
         self.assertEqual("待核附件", finding["role"])
@@ -200,7 +204,7 @@ class ProfileCorbelRolesTests(unittest.TestCase):
 
     def test_unknown_host_type_does_not_guess_from_assembly_name(self):
         case = self.cases[0]
-        result = recognize_profile_corbels(case["attachments"], case["geometry"], None)
+        result = recognize_profile_corbels(prepare_profile_evidence(case["attachments"], case["geometry"]), case["geometry"], None)
         self.assertFalse(result["units"])
         self.assertEqual(len(case["attachments"]["profileBranches"]), len(result["review"]))
 
@@ -237,7 +241,15 @@ class ProfileCorbelRolesTests(unittest.TestCase):
         attachments["relationSchema"] = SCHEMA
         for pid, row in attachments["parts"].items():
             row["roots"] = roots[pid]
-        result = recognize_assembly_corbels(attachments,geometry,"柱",[0,0,1])
+        def replay():
+            published = prepare_corbel_evidence(attachments,geometry,[0,0,1])
+            identities = {p:{k:part[k] for k in ("part","family","native")} for p,part in geometry.items()}
+            return recognize_assembly_corbels(published,identities,"柱",[0,0,1])
+
+        missing = recognize_assembly_corbels(attachments,geometry,"柱",[0,0,1])
+        self.assertFalse(missing["units"])
+        self.assertIn("缺少",missing["review"][0]["reason"])
+        result = replay()
 
         self.assertEqual(1,len(result["units"]))
         unit = result["units"][0]
@@ -247,7 +259,7 @@ class ProfileCorbelRolesTests(unittest.TestCase):
         self.assertEqual({"lower","upper","web"},set(result["materialInstances"]))
 
         saved_area_facts = geometry["web"].pop("faceAreaFacts")
-        unresolved = recognize_assembly_corbels(attachments,geometry,"柱",[0,0,1])
+        unresolved = replay()
         unresolved_unit, = unresolved["units"]
         self.assertEqual("待核",unresolved_unit["section"])
         self.assertEqual("缺少单件有限面净面积事实，需重建单件几何",unresolved_unit["memberReview"])
@@ -255,16 +267,16 @@ class ProfileCorbelRolesTests(unittest.TestCase):
 
         attachments["betweenAttachments"].pop()
         # Removing this interface removes the associated member proof, despite its intact solid.
-        recovered, = recognize_assembly_corbels(attachments,geometry,"柱",[0,0,1])["units"]
+        recovered, = replay()["units"]
         self.assertNotIn("upper",recovered["roles"])
         self.assertFalse(recovered["edgeBearings"])
         del attachments["parts"]["upper"]
-        other, = recognize_assembly_corbels(attachments,geometry,"柱",[0,0,1])["units"]
+        other, = replay()["units"]
         self.assertEqual("待核",other["section"])
         self.assertEqual({"lower","web"},set(other["members"]))
         del attachments["parts"]["lower"]
-        single = recognize_assembly_corbels(attachments,geometry,"柱",[0,0,1])
+        single = replay()
         self.assertFalse(single["units"] or single["review"])
         self.assertEqual({"web":{"interface":[1]}},single["standaloneConnections"])
         attachments["parts"]["web"]["externalRelations"] = []
-        self.assertFalse(recognize_assembly_corbels(attachments,geometry,"柱",[0,0,1])["units"])
+        self.assertFalse(replay()["units"])

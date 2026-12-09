@@ -6,7 +6,7 @@ from pathlib import Path
 from hashlib import sha256
 
 from ..geometry_facts.part_relations import SCHEMA
-from ..classifiers.profile_corbel_roles import assembly_corbel_roles
+from ..classifiers.profile_corbel_roles import assembly_corbel_roles, prepare_corbel_evidence
 
 
 def export_profile_corbels(geometry_file, attachments_dir, host_types_file, output_dir, sections_dir=None):
@@ -59,6 +59,7 @@ def export_profile_corbels(geometry_file, attachments_dir, host_types_file, outp
             if sections["assembly"] != name or sections["batchId"] != geometry["batchId"]:
                 raise ValueError(f"{name} 的切片轴与几何快照不匹配")
             axis = sections["primary"]["direction"]
+        evidence = prepare_corbel_evidence(evidence, parts, axis)
         result = assembly_corbel_roles(evidence, parts, kind, axis)
         result.update(inputState="PARTIAL" if pending else "READY", pendingParts=pending)
         results.append(result)

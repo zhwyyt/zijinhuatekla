@@ -16,6 +16,7 @@ def profile(lo, hi, outline, offset=0):
             dict(vertices=[[x, y+offset, z] for y, z in list(ring.coords)[:-1]])
             for ring in [outline.exterior, *outline.interiors]]))
     return dict(native=dict(pathStart=[lo, offset, 0], pathEnd=[hi, offset, 0]),
+                localGeometry=dict(facePlanes={f["id"]: dict(normal=f["normal"]) for f in faces}),
                 finalFaces=faces)
 
 
@@ -128,9 +129,12 @@ class ProfileBodyTests(unittest.TestCase):
         section = box(-5,-5,5,5)
         parts = {p: profile(lo,hi,section) for p,lo,hi in [("a",0,20),("b",20,40)]}
         scan = scan_at([(5,{"a":section}),(15,{"a":section}),(25,{"b":section}),(35,{"b":section})])
-        hits, pending = recognize(scan,parts,{"a":20,"b":20})
+        lands = {("a","b"): ["20"], ("b","a"): ["20"]}
+        for part in parts.values():
+            del part["finalFaces"]
+        hits, pending = recognize(scan,parts,{"a":20,"b":20},lands=lands)
         self.assertEqual(set(hits),set(parts))
-        self.assertTrue(hits["b"]["endContacts"]["a"]["overlapMm2"])
+        self.assertEqual(hits["b"]["bodyPartIds"], ["a"])
         shifted = translate(section, yoff=40)
         parallel = scan_at([(5,{"a":section,"b":shifted}),(15,{"a":section,"b":shifted})])
         hits, pending = recognize(parallel,parts,{"a":20,"b":20})
@@ -144,6 +148,19 @@ class ProfileBodyTests(unittest.TestCase):
         hits,_ = recognize(scan,parts,{"a":21,"b":20},links={frozenset(parts):[1]})
         self.assertEqual(set(hits),{"a"})
         self.assertFalse(stable_sections("a",parts["a"],scan_at([(5,{"a":section})])))
+
+    def test_connection_and_unrelated_occupancy_cannot_bridge_profiles(self):
+        sect = box(-5,-5,5,5)
+        scan = scan_at([(5,{"a":sect}),(15,{"a":sect}),(25,{"other":sect}),
+                        (35,{"b":sect}),(45,{"b":sect})])
+        parts = {"a":profile(0,25,sect), "b":profile(25,60,sect)}
+        links = {frozenset(parts): ["model-link"]}
+        lands = {("a","b"): ["25"], ("b","a"): ["25"]}
+        hits,_ = recognize(scan,parts,{"a":25,"b":20},links=links,lands=lands)
+        self.assertEqual(set(hits), {"a"})
+        scan["frames"].pop(2)
+        hits,_ = recognize(scan,parts,{"a":25,"b":20},links=links,lands={})
+        self.assertEqual(set(hits), {"a"})
 
     def test_drift_and_holes_preserved(self):
         section = box(-9,-9,9,9).difference(box(-5,-5,5,5))
@@ -160,10 +177,11 @@ class ProfileBodyTests(unittest.TestCase):
         parts["p"] = profile(20,60,section)
         scan = scan_at([(5,plates),(15,plates),(30,after),(50,after)])
         roles = [dict.fromkeys(plates,"板"),dict.fromkeys(plates,"板"),{},{}]
-        hits,pending = recognize(scan,parts,{"p":40},roles)
+        lands = {("p",m): ["20"] for m in plates} | {(m,"p"): ["20"] for m in plates}
+        hits,pending = recognize(scan,parts,{"p":40},roles,lands=lands)
         self.assertEqual(set(hits),{"p"})
         self.assertFalse(pending)
-        self.assertEqual(set(recognize(scan,parts,{"p":40},roles,primary=False,established=set(plates))[0]),{"p"})
+        self.assertEqual(set(recognize(scan,parts,{"p":40},roles,primary=False,established=set(plates),lands=lands)[0]),{"p"})
         alongside = scan_at([(5,{**plates,**after}),(15,{**plates,**after})])
         self.assertFalse(recognize(alongside,parts,{"p":40},roles[:2])[0])
 
@@ -177,6 +195,14 @@ class ProfileBodyTests(unittest.TestCase):
         lands = {("end","p"):["25"],("end","web"):["20"],("end","flange"):["20"]}
         hits,_ = recognize(scan,parts,{"p":35},roles,lands=lands)
         self.assertEqual(hits["p"]["intermediateLand"]["partId"],"end")
+        del parts["end"]["localGeometry"]["facePlanes"]["20"]
+        issues = {}
+        missing,pending = recognize(scan,parts,{"p":35},roles,lands=lands,issues=issues)
+        self.assertEqual((missing,pending), ({},{"p"}))
+        self.assertIn("end/20", " ".join(issues["p"]))
+        parts["end"]["localGeometry"]["facePlanes"]["20"] = dict(normal=[-1,0,0])
+        del parts["end"]["finalFaces"]
+        self.assertIn("p",recognize(scan,parts,{"p":35},roles,lands=lands)[0])
         lands["end","web"] = ["25"]
         self.assertFalse(recognize(scan,parts,{"p":35},roles,lands=lands)[0])
 
@@ -187,6 +213,8 @@ class ProfileBodyTests(unittest.TestCase):
         parts.update({p:profile(20,60,v) for p,v in sections.items()})
         scan = scan_at([(5,plates),(15,plates),(30,sections),(50,sections)])
         roles = [dict.fromkeys(plates,"板"),dict.fromkeys(plates,"板"),{},{}]
-        hits,pending = recognize(scan,parts,dict.fromkeys(sections,40),roles)
+        lands = {(pid,m): ["20"] for pid in sections for m in plates}
+        lands.update({(m,pid): ["20"] for pid in sections for m in plates})
+        hits,pending = recognize(scan,parts,dict.fromkeys(sections,40),roles,lands=lands)
         self.assertFalse(hits)
         self.assertEqual(pending,set(sections))

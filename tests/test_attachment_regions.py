@@ -7,7 +7,7 @@ from zijinhua_tekla.classifiers.bolt_interfaces import bolt_relations
 from zijinhua_tekla.classifiers.attachment_regions import (
     attachment_clusters, end_witnesses, finite_contacts, group_branches, profile_branch,
 )
-from zijinhua_tekla.geometry_facts.profile_attachments import profile_branch_position_facts
+from zijinhua_tekla.geometry_facts.profile_attachments import branch_contact_facts, profile_branch_position_facts
 
 
 def square(x, sign):
@@ -60,11 +60,12 @@ class AttachmentRegionTests(unittest.TestCase):
     def test_two_instances_one_common_plate(self):
         branches = {p:dict(direction=[1,0,0], rootEndVertices=[[0,0,0]], projectedLengthMm=10,
                            members=[p], shared=[], contactNeighbors=[]) for p in ("a","b")}
-        parts = {p:dict(part="same position", finalFaces=[dict(id="f", normal=[0,n,0])])
+        parts = {p:dict(part="same position", localGeometry=dict(facePlanes={"f":dict(normal=[0,n,0])}))
                  for p,n in (("a",1),("b",-1))}
         parts["plate"] = dict(family="轮廓板")
         hits = [dict(point=[5,0,0], faces=["f","p"])]
-        shared = group_branches(branches, parts, {("a","plate"):hits, ("b","plate"):hits}, {})
+        facts = branch_contact_facts(branches, parts, {("a","plate"):hits, ("b","plate"):hits})
+        shared = group_branches(branches, facts, {})
         self.assertEqual(shared, [dict(plate="plate", branches=["a","b"])])
         self.assertEqual([b["members"] for b in branches.values()], [["a"],["b"]])
 
@@ -82,12 +83,13 @@ class AttachmentRegionTests(unittest.TestCase):
 
     def test_transverse_plate_seated_on_two_distinct_lands_near_root(self):
         part = dict(family="轮廓板",localGeometry={"regions":[dict(plateNormal=[1,0,0],broadFaceIds=["p"])]})
-        parts = {"a":dict(finalFaces=[dict(id="web",normal=[0,1,0]),dict(id="flange",normal=[0,0,1])]),"p":part}
+        parts = {"a":dict(localGeometry=dict(facePlanes={"web":dict(normal=[0,1,0]),"flange":dict(normal=[0,0,1])})),"p":part}
         def members(faces):
             branch = dict(direction=[1,0,0],rootEndVertices=[[0,0,0]],projectedLengthMm=10,
                           members=["a"],contactNeighbors=[],shared=[])
             hits = [dict(point=[2,0,0],faces=[face,"q"],kind="FACE_CONTACT",contactState="COPLANAR",areaMm2=2.) for face in faces]
-            group_branches({"a":branch},parts,{("a","p"):hits},{})
+            facts = branch_contact_facts({"a":branch},parts,{("a","p"):hits})
+            group_branches({"a":branch},facts,{})
             return branch["members"]
         self.assertEqual(members(["web","flange"]),["a","p"])
         self.assertEqual(members(["web","web"]),["a"])

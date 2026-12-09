@@ -1,12 +1,12 @@
 """Planar section kernel shared by part and assembly measurements."""
 from collections import defaultdict
-from itertools import combinations
+from itertools import combinations, product
 
 from .. import tolerances as tol
 
 import numpy as np
 from shapely.affinity import translate
-from shapely.geometry import LineString, Point, Polygon, mapping, shape
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, mapping, shape
 from shapely.ops import polygonize_full, unary_union
 
 NUM = 1e-6
@@ -581,3 +581,81 @@ def cross_layout(strips):
             else:
                 layouts.add((frozenset(core),frozenset(s["pid"] for s in caps)))
     return layouts.pop() if len(layouts)==1 else None
+
+
+def plate_layout_facts(strips, polygons_by_id, links, up, reference=None, tracked=()):
+    """Measure strip intersections and closed or opposed contacts at one station."""
+    # The section may be oblique at a transition. The 5-degree neighbourhood
+    # is the candidate search window; distances below are measured independently.
+    corners, flange_links = {}, {}
+    for a,b in combinations(strips,2):
+        if abs(a["axis"]@b["axis"]) > np.sin(np.radians(5)):
+            continue
+        key = frozenset((a["pid"],b["pid"]))
+        dist = a["geometry"].distance(b["geometry"])
+        if dist > .1 and ((key not in links and key not in tracked) or dist > min(a["width"],b["width"])/2):
+            continue
+        evidence=dict(parts=sorted(key),gapMm=dist,connectionIds=links.get(key,[]),
+                      priorGeometryPair=key in tracked)
+        # Centre-line intersection locates the contact relative to the two ends.
+        ta,tb=np.linalg.solve(np.column_stack([a["axis"],-b["axis"]]),b["center"]-a["center"])
+        ea,eb=abs(ta)-a["length"]/2,abs(tb)-b["length"]/2
+        allowance_a=b["width"]+dist+.1
+        allowance_b=a["width"]+dist+.1
+        if abs(ea)<=allowance_a and abs(eb)<=allowance_b:
+            corners[key]=evidence
+        for web,flange,t,remaining,allow,other,end_tol in [
+                (a,b,ta,ea,allowance_a,eb,a["width"]/2),
+                (b,a,tb,eb,allowance_b,ea,b["width"]/2)]:
+            if abs(remaining)<=allow and other < -end_tol:
+                flange_links.setdefault(web["pid"],[[],[]])[int(t>0)].append((flange,evidence))
+    loops, opposed = [], []
+    # Two opposite walls and two common neighbours define a four-wall cycle.
+    neighbours={s["pid"]:set() for s in strips}
+    by_id={s["pid"]:s for s in strips}
+    for key in corners:
+        a,b=key
+        neighbours[a].add(b)
+        neighbours[b].add(a)
+    found=set()
+    for a,b in combinations(neighbours,2):
+        for c,d in combinations(sorted(neighbours[a]&neighbours[b]),2):
+            key=tuple(sorted((a,b,c,d)))
+            if key in found:
+                continue
+            found.add(key)
+            env=MultiPoint([p for i in key for p in by_id[i]["ends"]]).convex_hull
+            if reference is not None and not env.covers(Point(reference)):
+                continue
+            pairs=[corners[frozenset((x,y))] for x,y in product((a,b),(c,d))]
+            loops.append(dict(members=list(key), envelopeAreaMm2=env.area, joints=pairs))
+    for web,(left,right) in flange_links.items():
+        w=next(s for s in strips if s["pid"]==web)
+        for (a,ea),(b,eb) in product(left,right):
+            if a["pid"]==b["pid"]:
+                continue
+            envelope=MultiPoint([p for s in (w,a,b) for p in s["ends"]]).convex_hull
+            if reference is not None and not envelope.covers(Point(reference)):
+                continue
+            upper,lower=sorted([a,b],key=lambda s:s["center"]@up,reverse=True)
+            opposed.append(dict(center=web, upper=upper["pid"], lower=lower["pid"],
+                                envelopeAreaMm2=envelope.area, joints=[ea,eb]))
+    crossing = cross_layout(strips) if polygons_by_id and {s["pid"] for s in strips} == polygons_by_id.keys() else None
+    spine = flat_spine_layout(polygons_by_id, links) if polygons_by_id and all(
+        g.geom_type == "Polygon" for g in polygons_by_id.values()) else None
+    return dict(fourWallLoops=loops, opposedStrips=opposed,
+                crossing=[sorted(group) for group in crossing] if crossing else None,
+                spine=[spine[0], sorted(spine[1])] if spine else None)
+
+
+def measure_body_layouts(primary, plate_groups, samples, links, frames):
+    """Publish station layouts after continuous plate membership has been fixed."""
+    for members, indices in plate_groups:
+        for i in indices:
+            raw = primary["frames"][i]
+            if raw["issues"] or not members <= raw["sections"].keys():
+                continue
+            strips, up = samples[i]
+            frames[i]["plateLayout"] = plate_layout_facts(
+                [s for s in strips if s["pid"] in members],
+                {p: shape(raw["sections"][p]) for p in members}, links, up)

@@ -9,23 +9,14 @@ from .native_section_trial import basis
 
 
 def bolt_stack(record):
-    if record["properties"]["Bolt"].get("value") is not True:
+    if record.get("state") != "MEASURED":
         return None
-    refs = record.get("targets", record)
-    fields = [refs[k] for k in ("partToBoltTo", "partToBeBolted", "otherParts")]
-    if any(f["status"] != "READ" for f in fields):
-        return None
-    members = frozenset(str(v["id"]) for v in [fields[0]["value"], fields[1]["value"], *fields[2]["value"]])
+    members = frozenset(record["members"])
     if len(members) != 3:
         return None
-    frame = record["coordinateSystem"]["value"]
-    points = record["positions"]["value"]
-    if not frame or not points:
+    if not record["points"]:
         return None
-    normal = np.cross(frame["axisX"], frame["axisY"])
-    if np.linalg.norm(normal) == 0:
-        return None
-    return members, normal/np.linalg.norm(normal), np.asarray(points)
+    return members, np.asarray(record["normal"]), np.asarray(record["points"])
 
 
 def splice_joints(stacks, plates, axes, main_ids):

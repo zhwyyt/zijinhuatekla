@@ -9,12 +9,14 @@ import numpy as np
 
 from zijinhua_tekla.frozen_io import read
 from zijinhua_tekla.geometry_facts.bracket_support import side_relations
+from zijinhua_tekla.geometry_facts.internal_plate_sections import internal_plate_section_facts
 from zijinhua_tekla.geometry_facts.part_relations import horizontal_edge_lands, load_relations
 from zijinhua_tekla.geometry_facts.joint_lands import joint_land_facts, perimeter_wall_lands, single_host_cut_roots
 from zijinhua_tekla.geometry_facts.panel_support import panel_supports
 from zijinhua_tekla.geometry_facts.prepared_cut_lands import backed_cut_lands
 from zijinhua_tekla.geometry_facts.material_boundary import end_position, measured_vertices, plate_data
-from zijinhua_tekla.geometry_facts.profile_attachments import profile_branch_position_facts
+from zijinhua_tekla.geometry_facts.profile_attachments import branch_contact_facts, profile_branch_position_facts
+from zijinhua_tekla.classifiers.profile_corbel_roles import prepare_profile_evidence
 from zijinhua_tekla.classifiers.attachment_regions import (
     attachment_clusters, group_branches, positions, profile_branch, spatial_state,
 )
@@ -224,12 +226,15 @@ def run(args):
                     neighbours[a].append((b,fa,fb,h))
                     neighbours[b].append((a,fb,fa,h))
         cut_topology = {}
+        measured_plates = {}
         body_vertices = {pid: measured_vertices(parts[pid]) for pid in body}
         for pid in other:
             if parts[pid]["family"] in ("直板", "轮廓板"):
                 touching = [(r["host"], h["faces"][int(pid > r["host"])], h["faces"][int(pid < r["host"])], h)
                             for r in roots[pid] for h in r["contacts"]]
                 plate = plate_data(parts[pid])
+                if plate is not None:
+                    measured_plates[pid] = plate
                 rows[pid]["backedCutLands"] = backed_cut_lands(pid, plate, roots[pid], geometry, cut_topology)
                 rows[pid]["jointLands"] = joint_land_facts(pid, plate,
                     touching + neighbours[pid], geometry, bounds)
@@ -254,7 +259,7 @@ def run(args):
                 parts[pid], np.asarray(primary["origin"]), np.asarray(primary["direction"]),
                 row["roots"], end_roots[pid])
             if branch_measurements[pid]["state"] in ("UNAVAILABLE", "UNRESOLVED"):
-                pending[pid] = branch_measurements[pid]["reason"]
+                row["branchReview"] = branch_measurements[pid]["reason"]
             branch = profile_branch(pid, branch_measurements[pid], row["spatialState"], parts[pid]["family"])
             if branch:
                 branches[pid] = branch
@@ -271,7 +276,8 @@ def run(args):
             hits=[h for h in edge["contacts"] if h["areaMm2"]>0 and h["contactState"]=="COPLANAR"]
             if hits:
                 branch_interfaces[pair]=hits
-        shared = group_branches(branches, parts, branch_interfaces, verified)
+        branch_contacts = branch_contact_facts(branches, parts, branch_interfaces)
+        shared = group_branches(branches, branch_contacts, verified)
         for core, b in branches.items():
             b["interfaceMembers"] = [p for p in b["members"] if external[p]]
             for p in b["members"]:
@@ -285,11 +291,16 @@ def run(args):
                 rows[p].update(componentId=unit["id"], componentDescription=unit["description"])
         out=dict(source_info, inputState="PARTIAL" if pending else "READY", pendingParts=pending,
                  bodyAxis=primary["direction"],bodyIds=sorted(body),parts=rows,modelComponents=units,
-                 profileBranchMeasurements=branch_measurements,profileBranches=branches,sharedPlates=shared,
+                 profileBranchMeasurements=branch_measurements, branchContactMeasurements=branch_contacts,
+                 profileBranches=branches,sharedPlates=shared,
                  branchInterfaces=[dict(parts=pair,contacts=h) for pair,h in branch_interfaces.items()],
                  betweenAttachments=[dict(parts=pair,contacts=h,horizontalEdgeLands=horizontal_edge_lands(pair,h,parts))
                                      for pair,h in local.items()])
+        out = prepare_profile_evidence(out, geometry)
         out["bodySideRelations"] = side_relations(parts, rows, out["betweenAttachments"], out["bodyAxis"])
+        if ledger["system"] == "BOX":
+            contact_hosts = {pid:{r["host"] for r in row["roots"] if r["contacts"]} for pid,row in rows.items()}
+            out["internalPlateSectionFacts"] = internal_plate_section_facts(ledger, sections, measured_plates, contact_hosts)
         out["sourceLabels"] = source_labels(args.batch, manifest, other | {
             e["other"] for row in rows.values() for e in row["externalRelations"]})
         (args.output/f"{name}.json").write_text(json.dumps(out,ensure_ascii=False,allow_nan=False),encoding="utf8")

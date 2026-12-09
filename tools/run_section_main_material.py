@@ -7,13 +7,16 @@ import json
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import MultiPoint, shape
+from shapely.geometry import shape
 
 from zijinhua_tekla.frozen_io import read
 from zijinhua_tekla.classifiers.section_main_material import describe_longitudinal_form, name_plate_segment, strip
 from zijinhua_tekla.classifiers.body_membership import longitudinal_body
 from zijinhua_tekla.classifiers.profile_body_sections import profile_body_sections, scan_group, dominant_profile
+from zijinhua_tekla.geometry_facts.body_occupancy import occupancy_facts, side_attachment_facts
+from zijinhua_tekla.interpretation.body_occupancy import local_occupancy, local_side_attachment
 from zijinhua_tekla.geometry_facts.body_form import body_form_facts
+from zijinhua_tekla.geometry_facts.sections import measure_body_layouts
 from zijinhua_tekla.geometry_facts.profile_junctions import end_face_contact
 from zijinhua_tekla.geometry_facts.sections import axial_end_pairs, longitudinal_plate, seam_limits, stable_sections, wall_gaps
 
@@ -50,117 +53,6 @@ def write_report(out, folder):
         roles="、".join(f"{pid} {role}" for pid,role in frames[0]["roles"].items()) or "主体截面未确认"
         lines.append(f"|{scan}|{frames[0]['stationMm']:.2f}|{frames[-1]['stationMm']:.2f}|{len(frames)}|{roles}|")
     (folder/f"{name}.md").write_text("\n".join(lines),encoding="utf8")
-
-
-def local_side_attachment(pid, main, parts, links, scan, main_frames):
-    """A connected local plate beside the actual material bands of a continuing body."""
-    linked = {host for host in main if links.get(frozenset((pid,host)))}
-    if not linked:
-        return None
-    axis,uv,origin = map(np.asarray,(scan["direction"],scan["basis"],scan["origin"]))
-    def vertices(part_id):
-        return np.asarray([v for f in parts[part_id]["finalFaces"] for loop in f["loops"] for v in loop["vertices"]])-origin
-    points = vertices(pid)
-    lo,hi = np.min(points@axis),np.max(points@axis)
-    bounds = []
-    cross_span = max(np.ptp(points@uv,axis=0))
-    for host in linked:
-        along = vertices(host)@axis
-        overlap = min(hi,along.max())-max(lo,along.min())
-        if overlap > 0 and hi-lo < np.ptp(along)/2 and (overlap >= (hi-lo)/2-.1 or hi-lo < cross_span):
-            bounds.append(host)
-    if not bounds:
-        return None
-    observed = [i for i,f in enumerate(main_frames) if set(f["roles"]).intersection(bounds)]
-    near = [i for i in observed if lo-.1<=main_frames[i]["stationMm"]<=hi+.1]
-    if len(near)<2:
-        # A cut or connection plate at the tip can start beyond the last
-        # stable sample. Only project nearby, unchanged straight profiles.
-        if len(main)!=1:
-            return None
-        native = parts[bounds[0]]["native"]
-        if native.get("kind")!="STRAIGHT_BEAM_PATH_AND_PROFILE":
-            return None
-        path = np.subtract(native["pathEnd"],native["pathStart"])
-        if np.linalg.norm(path@uv)>.1:
-            return None
-        reach = max(np.ptp(vertices(bounds[0])@uv,axis=0))
-        near = sorted(observed,key=lambda i:abs(main_frames[i]["stationMm"]-(lo+hi)/2))[:2]
-        if len(near)<2 or any(max(lo-main_frames[i]["stationMm"],main_frames[i]["stationMm"]-hi)>reach for i in near):
-            return None
-        reference = [shape(scan["frames"][i]["sections"][bounds[0]]) for i in near]
-        if reference[0].boundary.hausdorff_distance(reference[1].boundary)>.1:
-            return None
-    footprint = MultiPoint(points@uv).convex_hull
-    stations = []
-    for i in near:
-        f,raw = main_frames[i],scan["frames"][i]
-        if raw["issues"]:
-            return None
-        for host in f["roles"]:
-            material = shape(raw["sections"][host])
-            if footprint.intersects(material.buffer(-.1)):
-                return None
-        stations.append(f["stationMm"])
-    return dict(hostIds=sorted(bounds),connectionIds=sorted({w for h in bounds for w in links[frozenset((pid,h))]},key=str),
-                rangeMm=[lo,hi],witnessRangeMm=[min(stations),max(stations)])
-
-
-def local_occupancy(pid, part, main, frames, scan, links, is_plate):
-    """Resolve local occupancy relative to the continuing or terminal body section."""
-    points = np.array([v for face in part["finalFaces"] for loop in face["loops"] for v in loop["vertices"]])
-    points = points-scan["origin"]
-    stations = points@scan["direction"]
-    lo,hi = float(stations.min()),float(stations.max())
-    transverse = MultiPoint(points@scan["basis"]).convex_hull
-    width = max(transverse.bounds[2]-transverse.bounds[0],transverse.bounds[3]-transverse.bounds[1])
-    if hi-lo > width+.1:
-        return None
-    body = [frozenset(f["roles"]) if f["roles"] and set(f["roles"])<=main else frozenset() for f in frames]
-    before = [i for i,f in enumerate(frames) if f["stationMm"]<lo]
-    after = [i for i,f in enumerate(frames) if f["stationMm"]>hi]
-    inside = [i for i,f in enumerate(frames) if pid in f["participating"]]
-    if not inside or any(scan["frames"][i]["issues"] for i in inside):
-        return None
-    if before and after:
-        start,end = before[-1],after[0]
-        if body[start] and all(body[i]==body[start] for i in range(start,end+1)):
-            return dict(rangeMm=[lo,hi],hostIds=sorted(body[start]),
-                        reason="该件仅在局部占位，进入前、占位期间和离开后均由相同实例连续组成主体截面。")
-    if not is_plate:
-        return None
-    # At either extremity compare two consecutive complete body sections.
-    # A short splice aligned with an existing material band must remain open.
-    supported = [i for i,ids in enumerate(body) if ids]
-    if len(supported)<2:
-        return None
-    if hi<frames[supported[0]]["stationMm"]:
-        near=supported[:2]
-    elif lo>frames[supported[-1]]["stationMm"]:
-        near=supported[-2:]
-    else:
-        return None
-    first,last=near
-    hosts=body[first]
-    if last!=first+1 or hosts!=body[last] or not any(links.get(frozenset((pid,h))) for h in hosts):
-        return None
-    free_tip = all(set(frames[i]["participating"])=={pid} for i in inside)
-    shapes = [shape(scan["frames"][i]["sections"][pid]) for i in inside]
-    changing_free_tip = free_tip and any(shapes[0].boundary.hausdorff_distance(s.boundary)>.1 for s in shapes[1:])
-    for i in near:
-        raw = scan["frames"][i]
-        if raw["issues"]:
-            return None
-        bands = [shape(raw["sections"][h]) for h in hosts]
-        envelope = MultiPoint([v for g in bands for v in g.convex_hull.exterior.coords]).bounds
-        if max(lo-frames[i]["stationMm"],frames[i]["stationMm"]-hi,hi-lo)>max(envelope[2]-envelope[0],envelope[3]-envelope[1]):
-            return None
-        for band in bands:
-            overlap=transverse.intersection(band).area
-            if overlap>=band.area/2 or (not changing_free_tip and overlap>=transverse.area/2):
-                return None
-    return dict(rangeMm=[lo,hi],hostIds=sorted(hosts),stationsMm=[frames[i]["stationMm"] for i in near],
-                reason="端部局部板与主体相连，截面未接替原主体材料带。")
 
 
 def settle_nonmembers(ledger, frames, section, candidate, parts, pending_profiles):
@@ -296,9 +188,12 @@ def identify_body(section,candidate,parts,normals,links,lands,frames,ledger):
             if leader and leader[0] in top["partIds"] and sum(
                     top["prioritySupportMm"]-c["prioritySupportMm"]<=.1 for c in group["components"])==1:
                 group = dict(group,components=[dict(top,partIds=[leader[0]])])
+        junction_issues = {}
         profiles,pending=profile_body_sections(scan,group,parts,scan_frames,links,False,
-                                               primary=i==0,lands=lands,established={p for p,row in ledger.items() if row["hits"]})
+                                               primary=i==0,lands=lands,issues=junction_issues,established={p for p,row in ledger.items() if row["hits"]})
         pending_profiles.update(pending)
+        for pid in pending & junction_issues.keys():
+            ledger[pid].setdefault("geometryFactIssues", {})["profileJunction"] = "；".join(sorted(junction_issues[pid]))
         for pid,evidence in profiles.items():
             row=ledger[pid]
             row.setdefault("profileEvidence",[]).append(dict(scan=i,**evidence))
@@ -317,19 +212,14 @@ def identify_body(section,candidate,parts,normals,links,lands,frames,ledger):
 
 
 
-def describe_body(section, plate_groups, samples, links, frames, ledger, main_ids):
+def describe_body(plate_groups, frames, ledger, main_ids):
     """Attach names to existing hits. Segment membership comes directly from the trace."""
     segments = []
-    primary = section["primary"]["frames"]
     local_roles = None
     for members, indices in plate_groups:
-        stations = (
-            (primary[i]["stationMm"], [s for s in samples[i][0] if s["pid"] in members],
-             {p:shape(primary[i]["sections"][p]) for p in members}, samples[i][1])
-            for i in indices
-        )
-        kind, roles = name_plate_segment(members, stations, links)
-        segments.append(dict(startMm=primary[indices[0]]["stationMm"],endMm=primary[indices[-1]]["stationMm"],
+        stations = ((frames[i]["stationMm"], frames[i].get("plateLayout")) for i in indices)
+        kind, roles = name_plate_segment(members, stations)
+        segments.append(dict(startMm=frames[indices[0]]["stationMm"],endMm=frames[indices[-1]]["stationMm"],
                              partIds=sorted(members),sectionType=kind))
         for i in indices:
             for pid in members:
@@ -435,7 +325,8 @@ def run(args):
         elif row["hits"] or row["alternatives"]:
             row.update(state="REVIEW",role=None)
         elif pid in pending_profiles:
-            row.update(state="REVIEW",role=None,reason="纵向型材的主体空间分量或跨站截面尚未确定")
+            row.update(state="REVIEW",role=None,reason=row.get("geometryFactIssues", {}).get(
+                "profileJunction", "纵向型材的主体空间分量或跨站截面尚未确定"))
         elif not normals[pid]:
             row.update(state="OUTSIDE_BODY",role=None,reason="未参与已识别的主体方向和截面接续")
         else:
@@ -487,7 +378,11 @@ def run(args):
         if (pid in unresolved or row["state"]!="REVIEW" or row["hits"] or row["alternatives"] or not normals[pid]
                 or any(i for i,_ in row["observations"]) or not main or "curvedPathId" in section["primary"]):
             continue
-        fact = local_side_attachment(pid,main,parts,links,section["primary"],main_frames)
+        measured = side_attachment_facts(pid, main, parts, links, section["primary"], main_frames)
+        if "issue" in measured:
+            row.setdefault("geometryFactIssues", {})["sideAttachment"] = measured["issue"]
+            row["reason"] = measured["issue"]
+        fact = local_side_attachment(measured)
         if fact:
             row.update(state="OUTSIDE_BODY",role=None,sideAttachmentEvidence=fact,
                        reason="与主体直接连接，局部搭接；板件位于已确认主体材料带侧方，未接替主体。")
@@ -495,10 +390,15 @@ def run(args):
         if (pid in unresolved or row["state"]!="REVIEW" or row["hits"] or row["alternatives"] or not main
                 or section["local"] or "curvedPathId" in section["primary"]):
             continue
-        fact=local_occupancy(pid,parts[pid],main,main_frames,section["primary"],links,bool(normals[pid]))
+        measured = occupancy_facts(pid, parts[pid], main, main_frames, section["primary"], links, bool(normals[pid]))
+        if "issue" in measured:
+            row.setdefault("geometryFactIssues", {})["occupancy"] = measured["issue"]
+            row["reason"] = "；".join(dict.fromkeys(row["geometryFactIssues"].values()))
+        fact = local_occupancy(measured)
         if fact:
             row.update(state="OUTSIDE_BODY",role=None,occupancyEvidence=fact,reason=fact["reason"])
-    body_segments, system = describe_body(section,plate_groups,samples,links,frames,ledger,main_ids)
+    measure_body_layouts(section["primary"], plate_groups, samples, links, frames)
+    body_segments, system = describe_body(plate_groups,frames,ledger,main_ids)
     for pid in main_ids:
         roles = {h["role"] for h in ledger[pid]["hits"]}
         ledger[pid]["role"] = next(iter(roles)) if len(roles)==1 else "分段主体板"

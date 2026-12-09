@@ -5,6 +5,38 @@ import numpy as np
 from shapely.geometry import Polygon, Point
 
 
+def bolt_stack_measurements(groups):
+    results = {}
+    for group in groups:
+        identity = group.get("identity", {}).get("id", group.get("id"))
+        if identity is None:
+            continue
+        if group.get("properties", {}).get("Bolt", {}).get("value") is not True:
+            results[str(identity)] = dict(state="NOT_BOLT")
+            continue
+        refs = group.get("targets", group)
+        fields = [refs.get(key, {}) for key in ("partToBoltTo", "partToBeBolted", "otherParts")]
+        if any(field.get("status") != "READ" for field in fields):
+            results[str(identity)] = dict(state="UNAVAILABLE", reason="螺栓组参与实例字段缺失")
+            continue
+        members = [fields[0]["value"], fields[1]["value"], *fields[2]["value"]]
+        members = [member.get("value", member) for member in members]
+        members = sorted({str(value["id"]) for value in members})
+        frame = group.get("coordinateSystem", {}).get("value")
+        points = group.get("positions", {}).get("value")
+        if not frame or not points:
+            results[str(identity)] = dict(state="UNAVAILABLE", reason="螺栓组坐标或位置缺失")
+            continue
+        normal = np.cross(frame["axisX"], frame["axisY"])
+        length = np.linalg.norm(normal)
+        if length == 0:
+            results[str(identity)] = dict(state="UNAVAILABLE", reason="螺栓组轴向无效")
+            continue
+        results[str(identity)] = dict(state="MEASURED", members=members,
+                                      normal=(normal / length).tolist(), points=points)
+    return results
+
+
 def bolt_face_hits(part, point, axis, reach):
     hits=[]
     for face in part["finalFaces"]:

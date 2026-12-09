@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from zijinhua_tekla.frozen_io import read
-from ..geometry_facts.part_relations import SCHEMA
+from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.material_boundary import verify_probe_vertices
 from ..interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint
 from ..interpretation.terminal_plate import terminal_hosts
@@ -48,11 +48,11 @@ def supplement_joint_geometry(path, manifest, geometry):
         raise ValueError("接头补采缺少冻结目标参照")
 
 
-def r1_splices(context, connections, geometry, axes, main_ids):
+def r1_splices(context, connections, geometry, axes, main_ids, bolt_stack_facts):
     stacks = {}
     neighbours = set()
     for b in connections["boltGroups"]:
-        stack = bolt_stack(b)
+        stack = bolt_stack(bolt_stack_facts.get(str(b["identity"]["id"]), {}))
         if stack:
             stacks[b["identity"]["id"]] = stack
             neighbours.update(stack[0])
@@ -65,7 +65,7 @@ def r1_splices(context, connections, geometry, axes, main_ids):
         plates[pid] = solid_points(part)
         for b in part["boltGroupRecords"]:
             if b["id"] not in stacks:
-                stack = bolt_stack(b)
+                stack = bolt_stack(bolt_stack_facts.get(str(b["id"]), {}))
                 if stack:
                     stacks[b["id"]] = stack
     return splice_joints(stacks, plates, axes, main_ids)
@@ -172,7 +172,7 @@ def _joint_candidates(pid, plate, part, row, body, sections, findings, system,
 
 
 def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachments_dir,
-                      host_types, lifting_template, out, joint_context=None):
+                      host_types, lifting_template, out, relations_file, joint_context=None):
     manifest = read(batch/"manifest.json")
     raw = (batch/"connections.json").read_bytes()
     digest = next(f["sha256"] for f in manifest["files"] if f["path"]=="connections.json")
@@ -231,7 +231,8 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
     for p in [*geom["parts"], *context]:
         if "materialVertices" not in p.get("localGeometry", {}) or "boundsGlobalMm" not in p["localGeometry"]:
             raise ValueError(f"{p['id']} 缺少单件材料范围，需重建单件几何")
-    joints = r1_splices(context,connections,geometry,axes,bodies)
+    relation_facts = load_relations(relations_file, geometry_file, batch)
+    joints = r1_splices(context,connections,geometry,axes,bodies,relation_facts["boltStackFacts"])
     geometry.update({p["id"]:p for p in context if p["localGeometry"]["materialVertices"]})
     if joint_context:
         supplement_joint_geometry(joint_context, manifest, geometry)
@@ -260,8 +261,9 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                   if (p := plate_data(parts[i])) is not None}
         weld_hosts = {i:{r["host"] for r in row["roots"] if frozenset((i,r["host"])) in welds}
                       for i,row in att["parts"].items()}
-        contact_hosts = {i:{r["host"] for r in row["roots"] if r["contacts"]} for i,row in att["parts"].items()}
-        facts = section_findings(ledger,scans,plates,weld_hosts,contact_hosts)
+        nested = {item["partId"] for item in ledger["parts"] if item.get("nestedEvidence")}
+        facts = section_findings(att.get("internalPlateSectionFacts"), plates if ledger["system"] == "BOX" else (),
+                                 nested, weld_hosts)
         diaphragms = {p: dict(f['横向内隔板'][0], broadFaceIds=parts[p]["localGeometry"]["regions"][0]["broadFaceIds"])
                       for p,f in facts.items() if f.get('横向内隔板')}
         for entry in ledger["parts"]:
@@ -336,6 +338,10 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                           if p["family"] in ("直板","轮廓板") else "该几何形式尚无已确认的用途判据")
                 role,proof = "待核",dict(reason=reason)
             entry = dict(assembly=name,id=pid,position=p["part"],role=role,main=pid in body,evidence=proof)
+            if pid in facts and "sectionIssue" in facts[pid]:
+                proof["sectionReview"] = facts[pid]["sectionIssue"]
+                if role == "待核":
+                    proof["reason"] = facts[pid]["sectionIssue"]
             cut_lands = att["parts"].get(pid, {}).get("backedCutLands", [])
             backing_candidate = proof.get("competing", {}).get("焊接垫板") or proof.get("localBacking")
             if role == "焊接垫板" or cut_lands or backing_candidate:

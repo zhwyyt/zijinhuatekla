@@ -53,20 +53,55 @@ def end_face_contact(profile, host, forward, *, full_face=False):
     return None
 
 
-def bridging_land(pid, members, scan, near, tip, corridor, parts, lands):
-    """Measure a plate's opposing axial interfaces between two profile stations."""
-    direction = np.sign(near - tip) * np.asarray(scan["direction"])
-    window = scan["frames"][min(near, tip):max(near, tip) + 1]
-    candidates = {part_id for frame in window for part_id, section in frame["sections"].items()
-                  if (part_id, pid) in lands and shape(section).intersection(corridor).area > .01}
-    for part_id in sorted(candidates - members - {pid}):
-        normals = {face["id"]: np.asarray(face["normal"]) @ direction
-                   for face in parts[part_id]["finalFaces"]}
-        entry = [face_id for face_id in lands[part_id, pid]
-                 if normals[face_id] < -np.cos(np.radians(45))]
-        exits = {member: [face_id for face_id in lands.get((part_id, member), [])
-                          if normals[face_id] > np.cos(np.radians(45))]
-                 for member in members}
-        exits = {member: face_ids for member, face_ids in exits.items() if face_ids}
-        if entry and len(exits) >= min(2, len(members)):
-            return dict(partId=part_id, profileSideFaces=entry, bodySideFaces=exits)
+def junction_facts(pid, members, scan, near, tip, parts, lands):
+    """Measure axial interfaces and the material present between two end stations."""
+    frames = scan["frames"]
+    anchor = unary_union([shape(frames[near]["sections"][member]) for member in members])
+    corridor = anchor.convex_hull.intersection(shape(frames[tip]["sections"][pid]).convex_hull)
+    if corridor.area <= .01:
+        return {}
+    if lands is None:
+        return dict(issues=["缺少同批有限面接触，需重建跨件关系"])
+    direction = np.sign(near-tip) * np.asarray(scan["direction"])
+    limit = np.cos(np.radians(45))
+    issues = set()
+
+    def axial_faces(part_id, peer, sign):
+        planes = parts[part_id].get("localGeometry", {}).get("facePlanes", {})
+        faces = []
+        for face_id in lands.get((part_id, peer), ()):
+            normal = planes.get(face_id, {}).get("normal")
+            if normal is None:
+                issues.add(f"{part_id}/{face_id} 缺少面法向，需重建单件几何")
+                faces.append(False)
+            else:
+                faces.append(float(np.dot(normal, direction)) * sign > limit)
+        return faces
+
+    direct = []
+    for member in sorted(members):
+        profile_faces = axial_faces(pid, member, 1)
+        host_faces = axial_faces(member, pid, -1)
+        if any(a and b for a, b in zip(profile_faces, host_faces)):
+            direct.append(member)
+    window = frames[min(near, tip):max(near, tip)+1]
+    stations = []
+    candidates = set()
+    for i, frame in enumerate(window):
+        material = {part_id for part_id, section in frame["sections"].items()
+                    if shape(section).intersection(corridor).area > .01}
+        candidates.update(material & parts.keys())
+        if 0 < i < len(window)-1:
+            stations.append(dict(material=sorted(material), issues=frame["issues"]))
+    bridges = []
+    for plate in sorted(candidates - members - {pid}):
+        entry = [face for face, axial in zip(lands.get((plate, pid), ()), axial_faces(plate, pid, -1)) if axial]
+        if not entry:
+            continue
+        exits = {}
+        for member in sorted(members):
+            faces = [face for face, axial in zip(lands.get((plate, member), ()), axial_faces(plate, member, 1)) if axial]
+            if faces:
+                exits[member] = faces
+        bridges.append(dict(partId=plate, profileSideFaces=entry, bodySideFaces=exits))
+    return dict(direct=direct, bridges=bridges, stations=stations, issues=sorted(issues))

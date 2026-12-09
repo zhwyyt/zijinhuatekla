@@ -1,13 +1,10 @@
 """Finite face contact and relative section position for assembly attachments."""
 from collections import defaultdict
-from itertools import combinations
 
 import numpy as np
 from shapely.geometry import Polygon
 from ..geometry_facts.sections import positions
-from ..geometry_facts.profile_attachments import profile_branch_position_facts
 
-from .. import tolerances as tol
 from .native_section_trial import basis
 from ..geometry_facts.contacts import face_cache, finite_contacts, edge_bearings
 from ..spatial_features import _collect_appendage_clusters
@@ -116,49 +113,23 @@ def profile_branch(part_id, facts, state, family):
                 endWitnesses=result_witnesses, members=[part_id], shared=[], contactNeighbors=[])
 
 
-def group_branches(branches, parts, contacts, relations):
-    """Keep individual branches and record plates actually touching both opposing sides."""
-    touches = defaultdict(list)
-    for pair, hits in contacts.items():
-        for side, core in enumerate(pair):
-            other = pair[1-side]
-            if core not in branches or other in branches or other not in parts:
-                continue
+def group_branches(branches, facts, relations):
+    """Group measured contacts while retaining the identity of every branch."""
+    for row in facts["contacts"]:
+        core, other = row["core"], row["other"]
+        seated = row["transverse"] and row["perpendicularLands"]
+        if seated or relations.get(tuple(row["pair"])) or (row["axialFraction"]>=.5 and len(row["faceIds"])>=2):
+            branches[core]["members"].append(other)
+        else:
+            branches[core]["contactNeighbors"].append(other)
+    for core, issues in facts["missing"].items():
+        branches[core]["groupReview"] = issues
+    for item in facts["opposed"]:
+        pid = item["plate"]
+        for core in item["branches"]:
             branch = branches[core]
-            normals = {f["id"]: np.asarray(f["normal"]) for f in parts[core]["finalFaces"]}
-            start = np.asarray(branch["rootEndVertices"][0])
-            fraction = np.mean([(h["point"]-start) @ branch["direction"] for h in hits]) / branch["projectedLengthMm"]
-            face_normals = [normals[h["faces"][side]] for h in hits]
-            touches[other].append((core, face_normals))
-            panels = parts[other].get("localGeometry", {}).get("regions", [])
-            transverse = (parts[other].get("family") in ("直板","轮廓板") and len(panels)==1
-                          and panels[0].get("plateNormal") is not None and panels[0].get("broadFaceIds")
-                          and abs(np.dot(panels[0]["plateNormal"], branch["direction"])) >= tol.PARALLEL_COS)
-            lands = [n for n,h in zip(face_normals,hits)
-                     if h.get("contactState") == "COPLANAR" and h["areaMm2"] > 0 and abs(n @ branch["direction"]) <= tol.PARALLEL_SIN]
-            seated = transverse and any(abs(a @ b) <= tol.PARALLEL_SIN for a,b in combinations(lands,2))
-            if seated or relations.get(pair) or (fraction >= .5 and len(hits) >= 2):
-                branch["members"].append(other)
-            else:
-                branch["contactNeighbors"].append(other)
-    shared = []
-    for pid, entries in touches.items():
-        if parts[pid]["family"] not in ("直板", "轮廓板"):
-            continue
-        cores = set()
-        for index, (left, ln) in enumerate(entries):
-            for right, rn in entries[index+1:]:
-                a, b = branches[left], branches[right]
-                if np.dot(a["direction"], b["direction"]) < np.cos(np.radians(5)):
-                    continue
-                if any(n@m < -np.cos(np.radians(5)) and abs(n@a["direction"]) < .1 for n in ln for m in rn):
-                    cores.update((left, right))
-        if cores:
-            shared.append(dict(plate=pid, branches=sorted(cores)))
-            for core in cores:
-                branch = branches[core]
-                branch["shared"].append(pid)
-                for field in ("members", "contactNeighbors"):
-                    if pid in branch[field]:
-                        branch[field].remove(pid)
-    return shared
+            branch["shared"].append(pid)
+            for field in ("members","contactNeighbors"):
+                if pid in branch[field]:
+                    branch[field].remove(pid)
+    return facts["opposed"]

@@ -1,11 +1,11 @@
 """Recognise box walls or H plates on a measured section of a known candidate body."""
 from collections import defaultdict
-from itertools import combinations, product
+from itertools import combinations
 
-from ..geometry_facts.sections import cross_layout, flat_spine_layout, strip_facts
+from ..geometry_facts.sections import flat_spine_layout, plate_layout_facts, strip_facts
 
 import numpy as np
-from shapely.geometry import MultiPoint, Point, shape
+from shapely.geometry import shape
 
 
 def trace_body_sections(frames, anchored, options):
@@ -68,7 +68,7 @@ def follow_shared_wall_cells(frames, samples, proposals, links, tracked, raw):
         for i in indices:
             strips,_,up = samples[i]
             host_strips = [s for s in strips if s["pid"] in host]
-            closed = match_section(host_strips,"BOX",links,None,up,tracked)
+            closed = match_section(plate_layout_facts(host_strips, {}, links, up, tracked=tracked), "BOX")
             if not closed:
                 # Local cuts can interrupt the strip outline. Recheck the four
                 # established corner pairs on the actual section polygons.
@@ -108,66 +108,17 @@ def strip(pid, geometry):
     return strip_facts(pid, geometry)
 
 
-def match_section(strips, system, links, reference, up, tracked=()):
-    # The section may be oblique at a transition. The 5-degree neighbourhood
-    # is the candidate search window; distances below are measured independently.
-    corners, flange_links = {}, {}
-    for a,b in combinations(strips,2):
-        if abs(a["axis"]@b["axis"]) > np.sin(np.radians(5)):
-            continue
-        key = frozenset((a["pid"],b["pid"]))
-        dist = a["geometry"].distance(b["geometry"])
-        if dist > .1 and ((key not in links and key not in tracked) or dist > min(a["width"],b["width"])/2):
-            continue
-        evidence=dict(parts=sorted(key),gapMm=dist,connectionIds=links.get(key,[]),
-                      priorGeometryPair=key in tracked)
-        # Centre-line intersection locates the contact relative to the two ends.
-        ta,tb=np.linalg.solve(np.column_stack([a["axis"],-b["axis"]]),b["center"]-a["center"])
-        ea,eb=abs(ta)-a["length"]/2,abs(tb)-b["length"]/2
-        allowance_a=b["width"]+dist+.1
-        allowance_b=a["width"]+dist+.1
-        if abs(ea)<=allowance_a and abs(eb)<=allowance_b:
-            corners[key]=evidence
-        for web,flange,t,remaining,allow,other,end_tol in [
-                (a,b,ta,ea,allowance_a,eb,a["width"]/2),
-                (b,a,tb,eb,allowance_b,ea,b["width"]/2)]:
-            if abs(remaining)<=allow and other < -end_tol:
-                flange_links.setdefault(web["pid"],[[],[]])[int(t>0)].append((flange,evidence))
-    options=[]
-    if system=="BOX":
-        # Two opposite walls and two common neighbours define a four-wall cycle.
-        neighbours={s["pid"]:set() for s in strips}
-        by_id={s["pid"]:s for s in strips}
-        for key in corners:
-            a,b=key
-            neighbours[a].add(b)
-            neighbours[b].add(a)
-        found=set()
-        for a,b in combinations(neighbours,2):
-            for c,d in combinations(sorted(neighbours[a]&neighbours[b]),2):
-                key=tuple(sorted((a,b,c,d)))
-                if key in found:
-                    continue
-                found.add(key)
-                env=MultiPoint([p for i in key for p in by_id[i]["ends"]]).convex_hull
-                if reference is not None and not env.covers(Point(reference)):
-                    continue
-                pairs=[corners[frozenset((x,y))] for x,y in product((a,b),(c,d))]
-                options.append((env.area,{i:"箱体外壁" for i in key},pairs))
-    elif system=="H":
-        for web,(left,right) in flange_links.items():
-            w=next(s for s in strips if s["pid"]==web)
-            for (a,ea),(b,eb) in product(left,right):
-                if a["pid"]==b["pid"]:
-                    continue
-                envelope=MultiPoint([p for s in (w,a,b) for p in s["ends"]]).convex_hull
-                if reference is not None and not envelope.covers(Point(reference)):
-                    continue
-                upper,lower=sorted([a,b],key=lambda s:s["center"]@up,reverse=True)
-                options.append((envelope.area,{web:"腹板",upper["pid"]:"上翼缘",lower["pid"]:"下翼缘"},[ea,eb]))
+def match_section(facts, system):
+    """Map published strip layouts to roles without changing the candidate members."""
+    if system == "BOX":
+        options = [(loop["envelopeAreaMm2"], dict.fromkeys(loop["members"], "箱体外壁"), loop["joints"])
+                   for loop in facts["fourWallLoops"]]
+    elif system == "H":
+        options = [(item["envelopeAreaMm2"], {item["center"]: "腹板", item["upper"]: "上翼缘",
+                    item["lower"]: "下翼缘"}, item["joints"]) for item in facts["opposedStrips"]]
     else:
         raise ValueError("Unsupported body system")
-    return sorted(options,key=lambda item:-item[0])
+    return sorted(options, key=lambda option: -option[0])
 
 
 def flat_spine_roles(polygons, links):
@@ -178,7 +129,7 @@ def flat_spine_roles(polygons, links):
     return {spine: "主体宽板", **dict.fromkeys(ribs, "主体纵向条板")}
 
 
-def name_plate_segment(members, stations, links):
+def name_plate_segment(members, stations):
     """Name a fixed set using only its own measured stations."""
     if len(members) == 1:
         return "单板", dict.fromkeys(members, "主体板")
@@ -186,25 +137,29 @@ def name_plate_segment(members, stations, links):
     witnessed_roles = {}
     previous = {}
     start = last = None
-    for station, strips, polygons, up in stations:
+    incomplete = False
+    for station, layout in stations:
         if start is None:
             start = station
         current = {}
+        if layout is None or not {"fourWallLoops", "opposedStrips", "crossing", "spine"} <= layout.keys():
+            incomplete = True
+            previous, last = {}, station
+            continue
         for kind in ("BOX","H"):
-            for _, roles, _ in match_section(strips,kind,links,None,up):
+            for _, roles, _ in match_section(layout,kind):
                 if roles.keys() == members:
                     current[kind] = roles
                     break
-        if not current and {s["pid"] for s in strips} == members:
-            layout = cross_layout(strips)
-            if layout:
-                core, caps = layout
+        if not current and layout["crossing"]:
+            core, caps = layout["crossing"]
+            if set(core) | set(caps) == members:
                 kind = "带翼缘十字" if caps else "十字形"
-                current[kind] = {**dict.fromkeys(core,"十字芯板"), **dict.fromkeys(caps,"臂端翼缘")}
-        if not current and all(g.geom_type=="Polygon" for g in polygons.values()):
-            roles = flat_spine_roles(polygons,links)
-            if roles and roles.keys() == members:
-                current["一字形（带纵向条板）"] = roles
+                current[kind] = {**dict.fromkeys(core, "十字芯板"), **dict.fromkeys(caps, "臂端翼缘")}
+        if not current and layout["spine"]:
+            core, ribs = layout["spine"]
+            if {core, *ribs} == members:
+                current["一字形（带纵向条板）"] = {core: "主体宽板", **dict.fromkeys(ribs, "主体纵向条板")}
         for kind in previous.keys() & current.keys():
             if kind in ("十字形","带翼缘十字") and current[kind] != previous[kind]:
                 continue
@@ -217,7 +172,8 @@ def name_plate_segment(members, stations, links):
     if len(sustained) == 1:
         witness = sustained[0]
         return witness[0], witnessed_roles[witness]
-    return "拼板（截面类型待定）", dict.fromkeys(members, "主体板")
+    name = "拼板（截面事实缺项，需重建）" if incomplete else "拼板（截面类型待定）"
+    return name, dict.fromkeys(members, "主体板")
 
 
 

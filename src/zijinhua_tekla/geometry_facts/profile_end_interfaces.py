@@ -114,6 +114,7 @@ def end_interfaces(parts, targets, cache, bounds, bolt_groups, issues):
                     candidates.append(dict(profile=pid,host=host,assemblyId=part["assemblyId"],regionId=ends[fid],
                         faces=h["faces"],signedOffsetsMm=h["signedOffsetsMm"],areaMm2=h["areaMm2"],
                         coverage=coverage,point=h["point"],blockers=blockers,
+                        extendedGap=min(h["signedOffsetsMm"])>tol.CONTACT_GAP_MM,
                         status="PARTIAL" if not whole_face else "OBSTRUCTED" if blockers else "FACING",
                         bolt=end_bolt_state(pid,host,end,h,bolts)))
             whole = [h for h in candidates if h["status"]=="FACING"]

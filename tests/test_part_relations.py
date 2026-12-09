@@ -3,6 +3,7 @@ import unittest
 from test_staged_part_roles import slab
 from zijinhua_tekla.classifiers.part_relations import build_relations
 from zijinhua_tekla.classifiers.plate_joint_roles import plate_data
+from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_stack_measurements
 
 
 def weld(a,b):
@@ -10,6 +11,55 @@ def weld(a,b):
 
 
 class PartRelationsTests(unittest.TestCase):
+    def test_build_relations_reads_only_explicit_context_bolt_records(self):
+        def bolt(identity, members):
+            return {
+                "identity": {"id": identity},
+                "properties": {"Bolt": {"value": True}, "CutLength": {"value": 100}},
+                "partToBoltTo": {"status": "READ", "value": {"id": members[0]}},
+                "partToBeBolted": {"status": "READ", "value": {"id": members[1]}},
+                "otherParts": {"status": "READ", "value": [{"id": members[2]}]},
+                "coordinateSystem": {"value": {"axisX": [1, 0, 0], "axisY": [0, 1, 0]}},
+                "positions": {"value": [[0, 0, 0]]},
+            }
+
+        target_bolt = bolt(10, (1, 2, 3))
+        context_bolt = bolt(20, (4, 5, 6))
+        parts = {
+            "target": dict(finalFaces=[]),
+            "context": dict(finalFaces=[], boltGroupRecords=[{
+                "id": 20,
+                "properties": {"Bolt": {"value": True}},
+                "targets": {key: value for key, value in context_bolt.items()
+                            if key in ("partToBoltTo", "partToBeBolted", "otherParts")},
+                "coordinateSystem": context_bolt["coordinateSystem"],
+                "positions": context_bolt["positions"],
+            }]),
+        }
+        graph = build_relations(parts, {"target"}, [], [target_bolt], context_ids={"context"})
+        self.assertEqual(set(graph["boltStackFacts"]), {"10", "20"})
+        without_context = build_relations(parts, {"target"}, [], [target_bolt])
+        self.assertEqual(set(without_context["boltStackFacts"]), {"10"})
+
+    def test_bolt_stack_facts_preserve_read_three_part_record(self):
+        group = {
+            "identity": {"id": 17},
+            "properties": {"Bolt": {"value": True}},
+            "partToBoltTo": {"status": "READ", "value": {"id": 1}},
+            "partToBeBolted": {"status": "READ", "value": {"id": 2}},
+            "otherParts": {"status": "READ", "value": [{"id": 3}]},
+            "coordinateSystem": {"value": {"axisX": [1, 0, 0], "axisY": [0, 1, 0]}},
+            "positions": {"value": [[1, 2, 3], [4, 5, 6]]},
+        }
+        measured = bolt_stack_measurements([group])["17"]
+        self.assertEqual(measured["state"], "MEASURED")
+        self.assertEqual(measured["members"], ["1", "2", "3"])
+        self.assertEqual(measured["normal"], [0.0, 0.0, 1.0])
+        self.assertEqual(measured["points"], group["positions"]["value"])
+        group["otherParts"]["value"].append({"id": 4})
+        extra = bolt_stack_measurements([group])["17"]
+        self.assertEqual(extra["members"], ["1", "2", "3", "4"])
+
     def test_role_input_requires_relations_rebuilt_without_the_size_filter(self):
         from unittest.mock import Mock
         from zijinhua_tekla.classifiers.part_relations import load_relations

@@ -1,12 +1,10 @@
 """Track straight native profiles through the measured sections of one body axis."""
 import numpy as np
 from collections import Counter
-from shapely.geometry import shape
-from shapely.ops import unary_union
 
 from .direction_groups import _interval_union
 from ..geometry_facts.sections import angle_section_dimensions, stable_sections
-from ..geometry_facts.profile_junctions import bridging_land, end_face_contact
+from ..geometry_facts.profile_junctions import junction_facts
 
 
 def angle_dimensions(section):
@@ -40,7 +38,7 @@ def scan_group(groups, scan):
     return next(g for g in groups if np.allclose(g["direction"],scan["direction"]))
 
 
-def _junction(pid, stable, anchor_indices, anchor_ids, scan, links, parts, lands):
+def _junction(pid, stable, anchor_indices, anchor_ids, scan, links, parts, lands, issues):
     """Test the nearest witnessed end, keeping the measured interface evidence."""
     first, last = min(stable), max(stable)
     if max(anchor_indices) < first:
@@ -50,34 +48,33 @@ def _junction(pid, stable, anchor_indices, anchor_ids, scan, links, parts, lands
     else:
         return None
     members = anchor_ids[near]
-    linked = {p: links[frozenset((pid, p))] for p in members if links.get(frozenset((pid, p)))}
-    frames = scan["frames"]
-    footprint = unary_union([shape(frames[near]["sections"][p]) for p in members]).convex_hull
-    corridor = footprint.intersection(stable[tip].convex_hull)
-    if corridor.area <= .01:
+    facts = junction_facts(pid, members, scan, near, tip, parts, lands)
+    if facts.get("issues"):
+        issues.setdefault(pid, set()).update(facts["issues"])
+    if "direct" not in facts:
         return None
-    towards_host = np.sign(near-tip) * np.asarray(scan["direction"])
-    contacts = {}
+    required = min(2, len(members))
     bridge = None
-    if len(linked) < min(2, len(members)):
-        for member in sorted(members - linked.keys()) if lands is None else ():
-            contact = end_face_contact(parts[pid], parts[member], towards_host)
-            if contact:
-                contacts[member] = contact
-        if len(linked) + len(contacts) < min(2, len(members)):
-            bridge = bridging_land(pid,members,scan,near,tip,corridor,parts,lands) if lands else None
-            if not bridge:
-                return None
-    # A model connection by itself must not jump an observed empty space.
-    for frame in frames[min(near, tip)+1:max(near, tip)]:
-        if frame["issues"] or not any(shape(s).intersects(corridor) for s in frame["sections"].values()):
+    if len(facts["direct"]) < required:
+        bridge = next((b for b in facts["bridges"] if len(b["bodySideFaces"]) >= required), None)
+        if bridge is None:
             return None
-    return dict(bodyPartIds=sorted(members), connections=linked, endContacts=contacts, intermediateLand=bridge,
+    joined = members | {pid}
+    if bridge:
+        joined.add(bridge["partId"])
+    if any(station["issues"] or joined.isdisjoint(station["material"]) for station in facts["stations"]):
+        return None
+    linked = {p: links[frozenset((pid, p))] for p in facts["direct"] if links.get(frozenset((pid, p)))}
+    frames = scan["frames"]
+    return dict(bodyPartIds=sorted(members), connections=linked, endContacts={}, intermediateLand=bridge,
                 bodyStationMm=frames[near]["stationMm"], profileStationMm=frames[tip]["stationMm"])
 
 
-def profile_body_sections(scan, group, parts, plate_frames, links, profile_system, *, primary=True, established=(), lands=None):
+
+def profile_body_sections(scan, group, parts, plate_frames, links, profile_system, *, primary=True, established=(), lands=None, issues=None):
     """Return confirmed profile stations and unresolved longitudinal candidates."""
+    if issues is None:
+        issues = {}
     ids = {m["partId"] for m in group["members"].values() if m["source"] == "型材延伸"}
     if "profileSegment" in scan:
         ids.add(scan["profileSegment"]["partId"])
@@ -105,7 +102,7 @@ def profile_body_sections(scan, group, parts, plate_frames, links, profile_syste
         # Equal supports on consecutive segments can describe the same body.
         ordered = sorted((p for p in leaders if stable[p]), key=lambda p: (min(stable[p]), p))
         same_run = len(ordered) == len(leaders) and all(
-            _junction(b, stable[b], stable[a], {i: {a} for i in stable[a]}, scan, links, parts, lands)
+            _junction(b, stable[b], stable[a], {i: {a} for i in stable[a]}, scan, links, parts, lands, issues)
             for a, b in zip(ordered, ordered[1:]))
         supported = profile_system or all(set(c["partIds"]) <= ids for c in top)
         if supported and ordered and same_run and best > 0:
@@ -123,7 +120,7 @@ def profile_body_sections(scan, group, parts, plate_frames, links, profile_syste
                 continue
             for side in ([i for i in anchors if i < min(sections)], [i for i in anchors if i > max(sections)]):
                 if side:
-                    joint = _junction(pid, sections, side, anchors, scan, links, parts, lands)
+                    joint = _junction(pid, sections, side, anchors, scan, links, parts, lands, issues)
                     if joint:
                         confirmed[pid] = dict(stations=sorted(sections), source="接续拼板主体", **joint)
                         break
@@ -151,7 +148,7 @@ def profile_body_sections(scan, group, parts, plate_frames, links, profile_syste
                 continue
             for host in confirmed:
                 stations = stable[host]
-                joint = _junction(pid, stable[pid], stations, {i: {host} for i in stations}, scan, links, parts, lands)
+                joint = _junction(pid, stable[pid], stations, {i: {host} for i in stations}, scan, links, parts, lands, issues)
                 if joint:
                     additions[pid] = dict(stations=sorted(stable[pid]), source="接续整体型材主体", **joint)
                     break
@@ -170,4 +167,4 @@ def profile_body_sections(scan, group, parts, plate_frames, links, profile_syste
                 evidence["angleSectionMm"] = dict(legs=list(dims[:2]),thickness=dims[2],
                     stations=[i for i,d in measured.items() if d == dims])
                 evidence["source"] += "，实测角钢截面 %g×%g×%g mm" % dims
-    return confirmed, pending - confirmed.keys()
+    return confirmed, (pending | issues.keys()) - confirmed.keys()

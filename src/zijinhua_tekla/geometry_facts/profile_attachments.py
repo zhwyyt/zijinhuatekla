@@ -1,3 +1,6 @@
+from collections import defaultdict
+from itertools import combinations
+
 import numpy as np
 
 from .. import tolerances as tol
@@ -94,3 +97,176 @@ def profile_plate_position(plate, core, dimensions, hits, side, tolerance_mm):
                    or transverse.max() <= -web / 2 + tolerance_mm)
     return dict(state="READY", beyondFlangeMm=overhang, webFaces=web_faces,
                 flangeFaces=flange_faces, onWebSide=bool(on_web_side))
+
+
+def branch_contact_facts(branches, parts, contacts):
+    """Measure each contact in the branch frame and compare two branches on a plate."""
+    touches = defaultdict(list)
+    rows, opposed, missing = [], [], {}
+    for pair, hits in contacts.items():
+        for side, core in enumerate(pair):
+            other = pair[1-side]
+            if core not in branches or other in branches or other not in parts or not hits:
+                continue
+            branch = branches[core]
+            planes = parts[core].get("localGeometry", {}).get("facePlanes", {})
+            ids = [hit["faces"][side] for hit in hits]
+            if any(fid not in planes for fid in ids):
+                missing.setdefault(core, {})[other] = "缺少分支接触面的 L2 法向，需重建单件几何"
+                continue
+            direction = branch["direction"]
+            normals = [np.asarray(planes[fid]["normal"]) for fid in ids]
+            start = np.asarray(branch["rootEndVertices"][0])
+            fraction = np.mean([(hit["point"]-start) @ direction for hit in hits]) / branch["projectedLengthMm"]
+            regions = parts[other].get("localGeometry", {}).get("regions", [])
+            plate = parts[other].get("family") in ("直板", "轮廓板")
+            transverse = bool(plate and len(regions)==1 and regions[0].get("broadFaceIds")
+                              and regions[0].get("plateNormal") is not None
+                              and abs(np.dot(regions[0]["plateNormal"], direction)) >= tol.PARALLEL_COS)
+            lands = [n for n,h in zip(normals,hits) if h.get("contactState")=="COPLANAR"
+                     and h["areaMm2"]>0 and abs(n @ direction)<=tol.PARALLEL_SIN]
+            rows.append(dict(core=core, other=other, pair=list(pair), faceIds=ids,
+                             axialFraction=float(fraction), transverse=transverse,
+                             perpendicularLands=any(abs(a @ b)<=tol.PARALLEL_SIN for a,b in combinations(lands,2))))
+            if plate:
+                touches[other].append((core, normals))
+    for plate, entries in touches.items():
+        cores = set()
+        for (left, ln), (right, rn) in combinations(entries, 2):
+            direction = branches[left]["direction"]
+            if np.dot(direction, branches[right]["direction"]) < np.cos(np.radians(5)):
+                continue
+            if any(n@m < -np.cos(np.radians(5)) and abs(n@direction)<.1 for n in ln for m in rn):
+                cores.update((left,right))
+        if cores:
+            opposed.append(dict(plate=plate,branches=sorted(cores)))
+    return dict(contacts=rows, opposed=opposed, missing=missing)
+
+
+def bolt_positions_at_profile_end(branch, rows):
+    root = branch.get("rootInterface")
+    if not root:
+        return {}
+    if "extendedGap" not in root:
+        return dict(issue="缺少型材整端间隙状态，需重建跨件关系")
+    anchor = np.asarray(root["point"])
+    bolts = {}
+    for member in branch["members"]:
+        for edge in rows[member]["externalRelations"]:
+            for witness in edge.get("boltWitnesses", []):
+                if witness["points"]:
+                    distance = float(max((np.asarray(witness["points"])-anchor) @ branch["direction"]))
+                    bolt = witness["id"]
+                    bolts[bolt] = max(distance, bolts.get(bolt, distance))
+    return dict(bolts=[dict(id=bolt,outerHalf=bool(distance>=branch["projectedLengthMm"]/2),
+                            axialPositionMm=distance) for bolt,distance in sorted(bolts.items())],
+                extendedGap=bool(root["extendedGap"]))
+
+
+def component_root_facts(geometry, members, witnesses, points, body_axis):
+    """Locate the external interface against finite root faces of this connected component."""
+    if body_axis is None:
+        return dict(issue="旧快照缺少主体轴，请提供同批 --sections")
+    if not points:
+        return dict(issue="外端连接有记录，承接位置待定位")
+    roots = []
+    for p in members:
+        local = geometry[p].get("localGeometry", {})
+        for hit in witnesses[p]:
+            if hit["overlapMm2"]<=0:
+                continue
+            face = local.get("facePlanes", {}).get(hit["faces"][0])
+            if face is None:
+                return dict(issue=f"{p} 缺少根部接触面法向，需重建单件几何")
+            n = np.asarray(face["normal"])
+            if abs(n@body_axis)>=.866:
+                continue
+            if not local.get("materialVertices"):
+                return dict(issue=f"{p} 缺少根部实材顶点，需重建单件几何")
+            anchor, outward = np.asarray(hit["point"]), -n
+            reach = float(max((local["materialVertices"]-anchor)@outward))
+            offset = np.median(points-anchor,axis=0)@outward
+            if reach <= .1 or offset < reach/2:
+                continue
+            if geometry[p]["family"] in ("直板","轮廓板"):
+                panel = plate_panel(geometry[p])
+                if panel is None:
+                    return dict(issue=f"{p} 缺少板段宽面事实，需重建单件几何")
+                if abs(n @ panel["plateNormal"]) > .94:
+                    continue
+            roots.append(dict(hit,member=p,direction=outward.tolist(),reachMm=reach))
+    if not roots or any(np.dot(a["direction"],b["direction"])<-.1 for a,b in combinations(roots,2)):
+        return dict(roots=roots,lateral=False)
+    offset = np.median(points,axis=0)-np.median([r["point"] for r in roots],axis=0)
+    directions = np.asarray([r["direction"] for r in roots])
+    axis = np.asarray(max(roots,key=lambda r:r["overlapMm2"])["direction"])
+    if np.min(directions@axis)<.9:
+        horizontal = offset-np.dot(offset,body_axis)*np.asarray(body_axis)
+        if np.linalg.norm(horizontal)>0:
+            axis=horizontal/np.linalg.norm(horizontal)
+    lateral = bool(offset@axis > abs(offset@body_axis) and np.min(directions@axis)>0)
+    return dict(roots=roots,lateral=lateral,direction=axis.tolist())
+
+
+def web_contact_facts(web, flange, contacts, web_id, flange_id):
+    pair = tuple(sorted((web_id, flange_id)))
+    web_side = pair.index(web_id)
+    geometry_pair = (web, flange) if web_side == 0 else (flange, web)
+    measured = []
+    for hit in contacts.get(pair, []):
+        areas, alignment = [], []
+        for part, face_id in zip(geometry_pair,hit["faces"]):
+            face = part["localGeometry"].get("facePlanes",{}).get(face_id)
+            if not face:
+                measured.append(dict(faces=hit["faces"], issue="缺少接触面法向，需重建单件几何"))
+                break
+            alignment.append(abs(float(np.dot(face["normal"],plate_panel(part)["plateNormal"]))))
+            area = part.get("faceAreaFacts",{}).get("faces",{}).get(face_id,{})
+            areas.append(area.get("areaMm2") if area.get("state")=="READY" else None)
+        else:
+            if alignment[web_side]>.1 or alignment[1-web_side]<.99:
+                continue
+            if None in areas:
+                measured.append(dict(faces=hit["faces"],issue="缺少单件有限面净面积事实，需重建单件几何"))
+            else:
+                measured.append(dict(faces=hit["faces"],coverage=hit["areaMm2"]/min(areas)
+                                     if min(areas)>0 else 0))
+    return measured
+
+
+def component_section_facts(geometry, members, contacts, axis):
+    """Measure supported three-plate layouts and the total material extent along the branch."""
+    points, normals = {}, {}
+    for p in members:
+        local = geometry[p].get("localGeometry", {})
+        if not local.get("materialVertices"):
+            return dict(issue=f"{p} 缺少实材顶点，需重建单件几何")
+        points[p] = np.asarray(local["materialVertices"])
+        if geometry[p]["family"] in ("直板","轮廓板") and plate_panel(geometry[p]):
+            normals[p] = np.asarray(plate_panel(geometry[p])["plateNormal"])
+    projections = [pts@axis for pts in points.values()]
+    span = float(max(v.max() for v in projections)-min(v.min() for v in projections))
+    layouts = []
+    for a,b in combinations(sorted(normals),2):
+        n = normals[a]
+        if abs(n@normals[b])<.996:
+            continue
+        for web in sorted(normals.keys()-{a,b}):
+            wn = normals[web]
+            longitudinal = np.cross(wn,n)
+            if abs(wn@n)>.09 or abs(longitudinal@axis)<.7:
+                continue
+            levels = points[web]@n
+            mid = (levels.min()+levels.max())/2
+            sides = [np.mean(points[p]@n)-mid for p in (a,b)]
+            if sides[0]*sides[1]>=0:
+                continue
+            intervals = [points[p]@longitudinal for p in (a,b,web)]
+            overlap = min(v.max() for v in intervals)-max(v.min() for v in intervals)
+            lengths = [np.ptp(v) for v in intervals]
+            if overlap<.7*max(lengths[2],min(lengths[:2])):
+                continue
+            layouts.append(dict(web=web,flanges=[a,b],overlapMm=float(overlap),
+                                contacts=[web_contact_facts(geometry[web],geometry[p],contacts,web,p)
+                                          for p in (a,b)]))
+    return dict(spanMm=span, layouts=layouts)

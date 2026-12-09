@@ -13,6 +13,8 @@ from zijinhua_tekla.classifiers.section_plate_roles import (
     compound_ribs, section_findings, sustained,
 )
 from zijinhua_tekla.geometry_facts.sections import cavity_facts
+from zijinhua_tekla.geometry_facts.internal_plate_sections import internal_plate_section_facts
+from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_stack_measurements
 from zijinhua_tekla.classifiers.splice_plates import bolt_stack, splice_joints
 
 
@@ -202,7 +204,8 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertFalse(splice_joints({1:groups[1]},parts,axes,set()))
         parts["right"] += [50,0,0]
         self.assertFalse(splice_joints(groups,parts,axes,set()))
-        self.assertIsNone(bolt_stack({"properties":{"Bolt":{"value":False}}}))
+        facts = bolt_stack_measurements([dict(identity=dict(id=3),properties={"Bolt":{"value":False}})])
+        self.assertIsNone(bolt_stack(facts["3"]))
 
     def test_end_plate_requires_host_to_terminate(self):
         from zijinhua_tekla.geometry_facts.material_boundary import end_position
@@ -274,10 +277,17 @@ class StagedPartRoleTests(unittest.TestCase):
         scan = dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=frames)
         ledger = dict(system="BOX",frames=roles)
         sections = dict(primary=scan,local=[])
-        result = section_findings(ledger,sections,parts)
+        measured = json.loads(json.dumps(internal_plate_section_facts(ledger, sections, parts, {})))
+        result = section_findings(measured, parts.keys(), set())
         self.assertTrue(sustained(result["divider"]["纵向分腔板"]))
         self.assertTrue(sustained(result["rib"]["纵向加劲"]))
         self.assertEqual(result["horizontal"]["横向内隔板"][0]["stationMm"],0)
+        del measured["horizontal"]["transverseCoverage"]
+        measured["horizontal"]["finalFaces"] = slab(-10,-.5,-10,10,-.5,.5)["finalFaces"]
+        missing = section_findings(measured, parts.keys(), set())
+        self.assertIn("需重建", missing["horizontal"]["sectionIssue"])
+        self.assertNotIn("横向内隔板", missing["horizontal"])
+        self.assertTrue(sustained(missing["divider"]["纵向分腔板"]))
 
         isolated = dict(system="BOX",frames=[dict(scan=0,stationMm=s,roles={p:"箱体外壁" for p in walls})
                                                for s in (-50,0,50)])
@@ -286,10 +296,10 @@ class StagedPartRoleTests(unittest.TestCase):
                              for s in (-50,0,50)]
         inset_scan = dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=inset_frames)
         inset_parts = {"horizontal":plate_data(slab(-9.5,9.5,-9.5,9.5,-.5,.5))}
-        findings = section_findings(isolated,dict(primary=inset_scan,local=[]),inset_parts)
+        measured = internal_plate_section_facts(isolated, dict(primary=inset_scan,local=[]), inset_parts, {})
+        findings = section_findings(measured, inset_parts.keys(), set())
         self.assertNotIn("横向内隔板",findings.get("horizontal",{}))
-        findings = section_findings(isolated,dict(primary=inset_scan,local=[]),inset_parts,
-                                    weld_hosts={"horizontal":{"top"}})
+        findings = section_findings(measured, inset_parts.keys(), set(), weld_hosts={"horizontal":{"top"}})
         self.assertNotIn("横向内隔板",findings.get("horizontal",{}))
 
     def test_backing_of_diaphragm_joint(self):
@@ -342,7 +352,8 @@ class StagedPartRoleTests(unittest.TestCase):
             roles.append(dict(scan=0,stationMm=s,roles={k:"箱体外壁" for k in walls} if s else {}))
         scan = dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=frames)
         def findings():
-            return section_findings(dict(system="BOX",frames=roles),dict(primary=scan,local=[]),parts)
+            measured = internal_plate_section_facts(dict(system="BOX",frames=roles),dict(primary=scan,local=[]),parts,{})
+            return section_findings(measured, parts.keys(), set())
         result = findings()
         for pid in parts:
             self.assertEqual(result[pid]["teeRib"]["coverageMm"],55)

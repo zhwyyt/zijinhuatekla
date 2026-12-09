@@ -37,11 +37,13 @@ def build_parser():
     rel_parser = sub.add_parser("part-relations", help="Measure finite relationships within and between assemblies.")
     for flag in ("batch","geometry","out"):
         rel_parser.add_argument("--"+flag,type=Path,required=True)
+    rel_parser.add_argument("--lifting-template", type=Path, help="Project-approved lifting lug geometry")
     roles_parser = sub.add_parser("recognize-part-roles", help="Recognize staged assembly part roles and list site splice plates.")
     for flag in ("batch","geometry","sections","ledgers","attachments","host-types","out"):
         roles_parser.add_argument("--"+flag, type=Path, required=True)
     roles_parser.add_argument("--lifting-template", type=Path, help="Project-approved lifting lug geometry")
     roles_parser.add_argument("--joint-context", type=Path, help="Cross-check adjacent joint members already included in the geometry snapshot")
+    roles_parser.add_argument("--relations", type=Path, required=True, help="Same-batch L3 part-relations facts")
     review_parser = sub.add_parser("part-role-review", help="Generate the offline 3D part-role review page.")
     material_parser = sub.add_parser("main-material-review", help="Review assembly main materials in 3D.")
     material_parser.add_argument("--batch", type=Path, help="Matching R1 snapshot for bolt axes and stud groups")
@@ -83,7 +85,7 @@ def main(argv=None):
 
     if args.command == "part-relations":
         from .geometry_facts.part_relations import export_relations
-        result = export_relations(args.batch,args.geometry,args.out)
+        result = export_relations(args.batch,args.geometry,args.out,args.lifting_template)
         print(f"Relations={len(result['relations'])} Output={args.out}")
         return
 
@@ -91,7 +93,8 @@ def main(argv=None):
         from .reports.assembly_part_roles import export_part_roles
 
         result = export_part_roles(args.batch, args.geometry, args.sections, args.ledgers,
-                                   args.attachments, args.host_types, args.lifting_template, args.out, args.joint_context)
+                                   args.attachments, args.host_types, args.lifting_template, args.out,
+                                   args.relations, args.joint_context)
         from .reports.support_brackets import export_support_brackets
         brackets = export_support_brackets(args.geometry, args.attachments, args.out/"零件角色.json",
                                           args.host_types, args.out)

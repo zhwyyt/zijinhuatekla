@@ -6,9 +6,12 @@ from shapely.geometry import Polygon, box, mapping
 from zijinhua_tekla.classifiers.body_membership import exposed_members, longitudinal_body
 from zijinhua_tekla.classifiers import section_main_material as naming
 from zijinhua_tekla.classifiers.section_main_material import flat_spine_roles
+from zijinhua_tekla.geometry_facts.sections import plate_layout_facts
 
 from zijinhua_tekla.classifiers.section_main_material import follow_shared_wall_cells, match_section, strip, trace_body_sections
-from tools.run_section_main_material import local_occupancy, local_side_attachment, settle_nonmembers
+from zijinhua_tekla.geometry_facts.body_occupancy import occupancy_facts, side_attachment_facts
+from zijinhua_tekla.interpretation.body_occupancy import local_occupancy, local_side_attachment
+from tools.run_section_main_material import settle_nonmembers
 
 
 class MainSectionTests(unittest.TestCase):
@@ -47,6 +50,8 @@ class MainSectionTests(unittest.TestCase):
                 data = json.loads((folder/"sample.json").read_bytes())
                 return data["system"], {p["partId"] for p in data["parts"] if p["state"]=="MAIN"}
             self.assertEqual(result(), ("H",set(plates)))
+            first_frame = json.loads((folder/"sample.json").read_bytes())["frames"][0]
+            self.assertEqual(first_frame["plateLayout"]["opposedStrips"][0]["center"], "web")
             self.assertIn("endLandCandidates",json.loads((folder/"sample.json").read_bytes())["missingFacts"])
             with patch.object(naming,"match_section",return_value=[]), patch.object(naming,"flat_spine_roles",return_value={}):
                 self.assertEqual(result(), ("拼板（截面类型待定）",set(plates)))
@@ -56,6 +61,9 @@ class MainSectionTests(unittest.TestCase):
             with patch.object(runner,"longitudinal_body",return_value=[]), patch.object(naming,"match_section") as name:
                 self.assertEqual(result(), ("主体待核",set()))
                 name.assert_not_called()
+            # The source below still includes every section polygon.
+            with patch.object(runner, "measure_body_layouts"):
+                self.assertEqual(result(), ("拼板（截面事实缺项，需重建）", set(plates)))
 
     def test_cross_naming_uses_fixed_members_at_adjacent_stations(self):
         from shapely.affinity import rotate, translate
@@ -69,8 +77,8 @@ class MainSectionTests(unittest.TestCase):
             for i,frame in enumerate(frames):
                 polygons = {p:rotate(g,31,origin=(0,0)) for p,g in frame.items()}
                 strips = [s for p,g in polygons.items() if (s:=strip(p,g))]
-                stations.append((100*i,strips,polygons,[0,1]))
-            return naming.name_plate_segment(members,stations,{})
+                stations.append((100*i,plate_layout_facts(strips, polygons, {}, [0,1])))
+            return naming.name_plate_segment(members,stations)
 
         full = core | caps
         kind,roles = name([full]*3)
@@ -143,13 +151,13 @@ class MainSectionTests(unittest.TestCase):
         self.assertEqual(exposed_members(members,{}),members.keys())
 
     def test_compact_profile_in_continuous_body_vs_member_change(self):
-        part=dict(finalFaces=[dict(loops=[dict(vertices=[[x,y,z] for x in (45,55)
-                     for y in (0,15) for z in (0,15)])])])
+        part=dict(localGeometry=dict(materialVertices=[[x,y,z] for x in (45,55)
+                     for y in (0,15) for z in (0,15)]))
         frames=[dict(stationMm=x,roles={"wall":"主体板"},participating=["wall"] if x!=50 else ["wall","p"])
                 for x in (40,50,60)]
         scan=dict(origin=[0,0,0],direction=[1,0,0],basis=[[0,0],[1,0],[0,1]],
                   frames=[dict(issues={}) for _ in frames])
-        check=lambda:local_occupancy("p",part,{"wall","new"},frames,scan,{},False)
+        check=lambda:local_occupancy(occupancy_facts("p",part,{"wall","new"},frames,scan,{},False))
         self.assertTrue(check())
         frames[-1]["roles"]={"new":"主体板"}
         self.assertIsNone(check())
@@ -159,14 +167,14 @@ class MainSectionTests(unittest.TestCase):
         scan=dict(direction=axis,basis=[[0,0],[1,0],[0,1]],origin=[0,0,0],
                   frames=[dict(sections={"host":mapping(box(0,0,10,10))},issues={}) for _ in range(2)])
         def member(lo,hi,y):
-            return dict(finalFaces=[dict(loops=[dict(vertices=[[x,u,z] for x in (lo,hi)
-                        for u in (y,y+10) for z in (0,10)])])],
+            return dict(localGeometry=dict(materialVertices=[[x,u,z] for x in (lo,hi)
+                        for u in (y,y+10) for z in (0,10)]),
                         native=dict(kind="STRAIGHT_BEAM_PATH_AND_PROFILE",pathStart=[lo,0,0],pathEnd=[hi,0,0]))
         parts={"host":member(0,1000,0),"plate":member(970,1010,10)}
         links={frozenset(parts):[1]}
         frames=[dict(stationMm=x,roles={"host":"整体型材段"}) for x in (975,985)]
         def attachment():
-            return local_side_attachment("plate",{"host"},parts,links,scan,frames)
+            return local_side_attachment(side_attachment_facts("plate",{"host"},parts,links,scan,frames))
         self.assertTrue(attachment())
         parts["plate"]=member(970,1010,0)
         self.assertIsNone(attachment())
@@ -181,7 +189,7 @@ class MainSectionTests(unittest.TestCase):
         host = {"left","shared","top","bottom"}
         side = {"shared","side","upper","lower"}
         def match(ids):
-            return match_section([strips[p] for p in ids],"BOX",{},None,[0,1])[0]
+            return match_section(plate_layout_facts([strips[p] for p in ids], {}, {}, [0,1]), "BOX")[0]
         for complete,local_only,expected in [(True,True,side-host),(False,True,set()),(True,False,set())]:
             initial = host if local_only else host|side
             end = host|side if complete else (host|side)-{"left"}
@@ -253,16 +261,16 @@ class MainSectionTests(unittest.TestCase):
                  "left":(-100,-100,-90,100), "right":(90,-100,100,100),
                  "inner":(-5,-90,5,90), "attached":(100,-5,150,5)}
         strips=[strip(pid,box(*bounds)) for pid,bounds in parts.items()]
-        results=match_section(strips,"BOX",{},[10,0],np.array([0,1]))
+        results=match_section(plate_layout_facts(strips, {}, {}, [0,1], [10,0]), "BOX")
         self.assertEqual(set(results[0][1]),{"left","right","top","bottom"})
 
     def test_gap_keeps_distance_and_requires_evidence(self):
         strips=[strip(pid,box(*bounds)) for pid,bounds in
                 [("left",(-100,-100,-90,100)),("bottom",(-90,-100,90,-90)),
                  ("right",(90.469,-100,100.469,100)),("top",(-90,90,90,100))]]
-        self.assertFalse(match_section(strips,"BOX",{},[0,0],np.array([0,1])))
+        self.assertFalse(match_section(plate_layout_facts(strips, {}, {}, [0,1], [0,0]), "BOX"))
         links={frozenset(("right",pid)):[n] for n,pid in enumerate(("bottom","top"),1)}
-        matches=match_section(strips,"BOX",links,[0,0],np.array([0,1]))
+        matches=match_section(plate_layout_facts(strips, {}, links, [0,1], [0,0]), "BOX")
         self.assertEqual(len(matches),1)
         self.assertAlmostEqual(max(j["gapMm"] for j in matches[0][2]),.469)
 
@@ -270,5 +278,5 @@ class MainSectionTests(unittest.TestCase):
         strips=[strip(pid,box(*bounds)) for pid,bounds in
                 [("web",(-5,-50,5,50)),("lower",(-30,-60,30,-50)),
                  ("upper",(-30,50,30,60)),("cover",(-20,60,20,65))]]
-        matches=match_section(strips,"H",{},[0,0],np.array([0,1]))
+        matches=match_section(plate_layout_facts(strips, {}, {}, [0,1], [0,0]), "H")
         self.assertEqual(matches[0][1],{"web":"腹板","lower":"下翼缘","upper":"上翼缘"})
