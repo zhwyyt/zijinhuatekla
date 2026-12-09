@@ -12,7 +12,7 @@ from run_candidate_sections import run as sections
 from run_section_main_material import run as material
 from run_spatial_axis_trial import run as axes
 from zijinhua_tekla.frozen_io import digest, read
-from zijinhua_tekla.classifiers.instance_directions import instance_directions
+from zijinhua_tekla.interpretation.instance_directions import instance_directions
 from zijinhua_tekla.classifiers.local_direction_groups import group_instance_candidates
 from zijinhua_tekla.geometry_facts.part_relations import export_relations
 

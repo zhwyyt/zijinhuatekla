@@ -4,7 +4,7 @@ from itertools import combinations
 import numpy as np
 from shapely.geometry import Polygon
 
-from .edge_connection import opposite_edge_connection
+from ..interpretation.edge_connection import opposite_edge_connection
 from ..geometry_facts.material_boundary import measured_vertices as solid_points, plate_data, plate_panel
 from ..interpretation.panel_support import transverse_h_rib
 

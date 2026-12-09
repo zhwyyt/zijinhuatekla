@@ -1,7 +1,7 @@
 import unittest
 
 from test_staged_part_roles import slab
-from zijinhua_tekla.classifiers.part_relations import build_relations
+from zijinhua_tekla.geometry_facts.part_relations import build_relations
 from zijinhua_tekla.classifiers.plate_joint_roles import plate_data
 from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_stack_measurements
 
@@ -62,7 +62,7 @@ class PartRelationsTests(unittest.TestCase):
 
     def test_role_input_requires_relations_rebuilt_without_the_size_filter(self):
         from unittest.mock import Mock
-        from zijinhua_tekla.classifiers.part_relations import load_relations
+        from zijinhua_tekla.geometry_facts.part_relations import load_relations
 
         legacy = Mock()
         legacy.read_bytes.return_value = b'{"schema":"partRelations.v6"}'
@@ -256,7 +256,7 @@ class PartRelationsTests(unittest.TestCase):
 
     def test_root_bolt_must_reach_the_end_and_identify_both_parts(self):
         from zijinhua_tekla.classifiers.attachment_regions import face_cache
-        from zijinhua_tekla.classifiers.profile_end_interfaces import end_bolt_state
+        from zijinhua_tekla.geometry_facts.profile_end_interfaces import end_bolt_state
         part=slab(-20,0,0,8,0,6)
         end=next(f for f in face_cache(part) if f[0]=="right")
         group=dict(identity=dict(id=1),partToBoltTo={"value":{"id":"a"}},partToBeBolted={"value":{"id":"b"}},

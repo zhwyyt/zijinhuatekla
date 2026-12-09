@@ -15,9 +15,8 @@ LEGACY = (
     "classifiers/section_plate_roles.py", "classifiers/section_main_material.py",
     "classifiers/profile_body_sections.py", "classifiers/attachment_regions.py",
     "classifiers/splice_plates.py", "classifiers/body_membership.py",
-    "classifiers/direction_groups.py", "classifiers/instance_directions.py",
-    "classifiers/local_direction_groups.py", "classifiers/spatial_axis_candidates.py",
-    "classifiers/review_features.py", "classifiers/part_relations.py", "reports/assembly_part_roles.py",
+    "classifiers/direction_groups.py", "classifiers/local_direction_groups.py",
+    "classifiers/review_features.py", "reports/assembly_part_roles.py",
     "reports/profile_corbels.py",
 )
 RUNNERS = ("run_section_main_material.py", "run_frozen_main_material.py",

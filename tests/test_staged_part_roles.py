@@ -116,7 +116,7 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertIsNone(recognize(slab(-110,110,5,90,0,20)))
 
     def evaluate_rib(self, p, hosts, *, missing_web=False, welds=(), external=None):
-        from zijinhua_tekla.classifiers.part_relations import build_relations
+        from zijinhua_tekla.geometry_facts.part_relations import build_relations
         from tools.run_attachment_units import evidence
 
         p["id"] = "r"

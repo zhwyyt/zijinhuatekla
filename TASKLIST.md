@@ -2,7 +2,16 @@
 
 更新时间：2026-12-08。此前状态见[归档](docs/verification/2026-11-16-pre-native-section-trial-state.md)。
 
-## T3 全局梳理（当前主任务）
+## T3 结构整理（等价重构，当前主任务）
+
+每批都要通过全套测试，并用 `tools/regression/replay_chain.py` 做三批回放，结果与基线一致。[记录](docs/verification/2026-12-09-structure-cleanup.md)
+
+- [x] 第 1 批：删除转发模块，正式代码不再依赖试验模块。
+- [ ] 第 2 批：统一 `frozen_io` 读写和摘要，新建批次目录布局模块，合并重复的向量工具。
+- [ ] 第 3 批：把 `tools/` 中的 L1→L2、L7 主材和附件逻辑移入 `src`，`tools` 只保留命令行。
+- [ ] 汇总会改变输出的问题（顺序不确定、零散阈值、契约违背），交用户决定。
+
+## T3 全局梳理
 
 依据[架构处置总表](docs/verification/2026-12-07-t3-architecture-disposition.md)实施并验收：
 

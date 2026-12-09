@@ -3,7 +3,7 @@ import numpy as np
 from shapely.geometry import LineString, Point, Polygon, mapping, box
 from shapely.ops import unary_union
 
-from .native_section_trial import basis
+from ..geometry_facts.sections import basis
 
 TOL = 0.1
 ANGLE = 0.01

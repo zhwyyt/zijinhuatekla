@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 
-from zijinhua_tekla.classifiers.spatial_axis_candidates import group_support, opposing_boundaries
+from zijinhua_tekla.geometry_facts.axis_support import group_support, opposing_boundaries
 
 
 def member(pid, span, source="路径"):

@@ -5,7 +5,7 @@ import numpy as np
 from shapely.geometry import Polygon
 from ..geometry_facts.sections import positions
 
-from .native_section_trial import basis
+from ..geometry_facts.sections import basis
 from ..geometry_facts.contacts import face_cache, finite_contacts, edge_bearings
 from ..spatial_features import _collect_appendage_clusters
 

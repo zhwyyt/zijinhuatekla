@@ -1,0 +1,116 @@
+"""Replay the full T3 chain on frozen batches and diff two replays file by file.
+
+run:  copy the frozen inputs of each batch, then run offline.py all, attachments,
+      part roles/support brackets and corbels with the current code.
+diff: compare every produced file of two runs; JSON by parsed value, logs skipped,
+      each run's own root path normalised.
+"""
+import argparse
+import gzip
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+INPUTS = ("batch", "selection", "host-types.json")
+
+
+def stage(root, log, *args):
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, (REPO/"src", REPO/"tools", REPO/"tools/batch"))),
+               PYTHONUTF8="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
+               # Some writers still iterate sets; a fixed seed makes two replays byte-comparable.
+               PYTHONHASHSEED="0")
+    with (root/f"{log}.log").open("w", encoding="utf8") as f:
+        code = subprocess.run([sys.executable, "-u", *map(str, args)], stdout=f, stderr=subprocess.STDOUT,
+                              cwd=REPO, env=env).returncode
+    print(root.name, log, code, flush=True)
+    if code:
+        raise SystemExit(f"{root.name} {log} failed, see {root/(log+'.log')}")
+
+
+def replay(source, root):
+    if root.exists():
+        raise SystemExit(f"{root} already exists")
+    root.mkdir(parents=True)
+    for name in INPUTS:
+        path = source/name
+        if path.is_dir():
+            shutil.copytree(path, root/name)
+        elif path.is_file():
+            shutil.copy2(path, root/name)
+    stage(root, "offline", REPO/"tools/batch/offline.py", root, "all")
+    geo = root/"geometry/实例几何证据.json"
+    relations = root/"interfaces/relations.json"
+    # Attachments read the accepted slice that offline.py stores gzipped beside each ledger.
+    (root/"sections").mkdir()
+    for packed in sorted(root.glob("evidence/*/slice.json.gz")):
+        (root/"sections"/(packed.parent.name+".json")).write_bytes(gzip.decompress(packed.read_bytes()))
+    stage(root, "attachments", REPO/"tools/run_attachment_units.py", root/"batch", geo, root/"sections",
+          root/"ledgers", root/"attachments", "--relations", relations)
+    if (root/"host-types.json").is_file():
+        cli = ("-m", "zijinhua_tekla.cli")
+        stage(root, "roles", *cli, "recognize-part-roles", "--batch", root/"batch", "--geometry", geo,
+              "--sections", root/"sections", "--ledgers", root/"ledgers", "--attachments", root/"attachments",
+              "--host-types", root/"host-types.json", "--relations", relations, "--out", root/"roles")
+        stage(root, "corbels", *cli, "recognize-corbels", "--geometry", geo, "--attachments", root/"attachments",
+              "--host-types", root/"host-types.json", "--out", root/"corbels")
+
+
+def load(path, root):
+    text = path.read_text("utf8", errors="replace")
+    for spelling in {str(root), root.as_posix(), str(root).replace("\\", "\\\\")}:
+        text = text.replace(spelling, "<ROOT>")
+    if path.suffix == ".json":
+        try:
+            return strip_implementation(json.loads(text))
+        except ValueError:
+            pass
+    return text
+
+
+def strip_implementation(value):
+    """Source-file digests change with any refactor; they record provenance, not results."""
+    if isinstance(value, dict):
+        return {k: strip_implementation(v) for k, v in value.items() if not k.lower().endswith("implementationsha256")}
+    if isinstance(value, list):
+        return [strip_implementation(v) for v in value]
+    return value
+
+
+def diff(left, right):
+    def files(root):
+        return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.suffix != ".log"}
+    a, b = files(left), files(right)
+    problems = [f"only in {left}: {p}" for p in sorted(a-b)] + [f"only in {right}: {p}" for p in sorted(b-a)]
+    same = 0
+    for rel in sorted(a & b):
+        if (left/rel).read_bytes() == (right/rel).read_bytes() or load(left/rel, left) == load(right/rel, right):
+            same += 1
+        else:
+            problems.append(f"differs: {rel}")
+    print(f"{same} identical files, {len(problems)} problems")
+    for line in problems:
+        print(" ", line)
+    return problems
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    run_parser = sub.add_parser("run")
+    run_parser.add_argument("out", type=Path)
+    run_parser.add_argument("sources", type=Path, nargs="+")
+    diff_parser = sub.add_parser("diff")
+    diff_parser.add_argument("left", type=Path)
+    diff_parser.add_argument("right", type=Path)
+    args = parser.parse_args()
+    if args.command == "run":
+        for source in args.sources:
+            replay(source.resolve(), args.out.resolve()/source.name)
+    else:
+        problems = [p for name in sorted({d.name for d in args.left.iterdir() if d.is_dir()})
+                    for p in diff(args.left/name, args.right/name)]
+        sys.exit(int(bool(problems)))

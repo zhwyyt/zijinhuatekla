@@ -8,7 +8,7 @@ import re
 
 import numpy as np
 
-from zijinhua_tekla.classifiers import final_arc_features
+from zijinhua_tekla.geometry_facts import final_arc_features
 
 
 def value(field):

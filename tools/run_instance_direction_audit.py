@@ -11,7 +11,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from render_instance_geometry_book import draw_geometry, text_block
-from zijinhua_tekla.classifiers.instance_directions import instance_directions
+from zijinhua_tekla.interpretation.instance_directions import instance_directions
 
 
 def draw_candidates(page, geometry, row, y):

@@ -5,12 +5,12 @@ from pathlib import Path
 
 import numpy as np
 
-from zijinhua_tekla.classifiers.hole_dimensions import declared_hole, measure_rim
+from zijinhua_tekla.geometry_facts.hole_dimensions import declared_hole, measure_rim
 from zijinhua_tekla.classifiers.review_features import _holes
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from audit_instance_geometry import openings
-from zijinhua_tekla.classifiers.final_arc_features import explain_final_arcs
+from zijinhua_tekla.geometry_facts.final_arc_features import explain_final_arcs
 
 
 from zijinhua_tekla.geometry_facts.hole_sites import hole_sites

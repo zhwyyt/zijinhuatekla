@@ -5,7 +5,7 @@ from itertools import combinations
 import numpy as np
 from shapely.geometry import MultiPoint, Point
 
-from .native_section_trial import basis
+from ..geometry_facts.sections import basis
 
 
 def bolt_stack(record):

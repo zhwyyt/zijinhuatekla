@@ -1,7 +1,7 @@
 """Interpret and label published part facts for the T3 feature report."""
 from collections import Counter
 
-from .hole_labels import rim_label
+from ..contracts.hole_labels import rim_label
 
 
 def _dimension(group):

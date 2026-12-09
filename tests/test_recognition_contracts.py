@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from test_staged_part_roles import slab
-from zijinhua_tekla.classifiers.instance_directions import instance_directions
+from zijinhua_tekla.interpretation.instance_directions import instance_directions
 from zijinhua_tekla.classifiers.plate_joint_roles import plate_data, solid_points
 from zijinhua_tekla.classifiers.review_features import part_features
 from zijinhua_tekla.reports.assembly_part_roles import _joint_candidates
@@ -78,8 +78,8 @@ def backing_role(welds, under_joint=True, half_width=10):
 
 class RecognitionContractTests(unittest.TestCase):
     def test_panel_measurements_and_partial_segment_share_one_source(self):
-        from zijinhua_tekla.classifiers.instance_geometry_facts import local_geometry
-        from zijinhua_tekla.classifiers.single_part_features import geometry_features
+        from zijinhua_tekla.geometry_facts.instance_geometry_facts import local_geometry
+        from zijinhua_tekla.geometry_facts.single_part_features import geometry_features
 
         part = folded_plate_without_confirmed_faces()
         part["localGeometry"] = local_geometry(part)

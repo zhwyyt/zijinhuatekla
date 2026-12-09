@@ -6,7 +6,7 @@ from pathlib import Path
 from audit_instance_geometry import assembly_context, explain, extract, unpack
 from run_native_model_representation_audit import run as audit_native, summarize_part
 from zijinhua_tekla.frozen_io import digest, read, write
-from zijinhua_tekla.classifiers.instance_directions import instance_directions
+from zijinhua_tekla.interpretation.instance_directions import instance_directions
 from zijinhua_tekla.classifiers.local_direction_groups import group_instance_candidates
 
 

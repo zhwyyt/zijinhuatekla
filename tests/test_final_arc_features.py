@@ -2,7 +2,7 @@ import copy
 import math
 import unittest
 
-from zijinhua_tekla.classifiers.final_arc_features import CURVED_EDGE, explain_final_arcs
+from zijinhua_tekla.geometry_facts.final_arc_features import CURVED_EDGE, explain_final_arcs
 
 
 def strip(radii, *, straight=False, closed=False):

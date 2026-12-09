@@ -112,20 +112,6 @@
       "norm"
     ]
   },
-  "src/zijinhua_tekla/classifiers/native_section_trial.py#prepare_part": {
-    "digest": "deba852100e15d11338dfbd1b6fbf63acccf566cf10737c3460f221b099f57eb",
-    "operations": [
-      "finalSolid",
-      "vertices"
-    ]
-  },
-  "src/zijinhua_tekla/classifiers/native_section_trial.py#run_trial": {
-    "digest": "b7f8406ca9ebdd2d4fa002b08de5d241bc65d3271460f068b2ab93ef9f29a23d",
-    "operations": [
-      "@",
-      "slice_part"
-    ]
-  },
   "src/zijinhua_tekla/classifiers/plate_joint_roles.py#lifting_match": {
     "digest": "633d8966138a8310bb72cdd39c556ca611519694811235a79b4a09b3c0335100",
     "operations": [
