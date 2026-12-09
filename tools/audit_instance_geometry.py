@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from run_native_model_representation_audit import value, bolt_group_fact
-from zijinhua_tekla.frozen_io import read
+from zijinhua_tekla.frozen_io import digest, read
 from zijinhua_tekla.geometry_facts.hole_sites import bolt_frames
 from zijinhua_tekla.geometry_facts.material_boundary import material_support
 from zijinhua_tekla.geometry_facts.instance_geometry_facts import face_points
@@ -25,7 +25,7 @@ def unpack(field):
 
 def extract(batch, audit):
     manifest = read(batch / "manifest.json")
-    if audit["manifestSha256"] != sha256((batch / "manifest.json").read_bytes()).hexdigest():
+    if audit["manifestSha256"] != digest(batch / "manifest.json"):
         raise ValueError("Audit and manifest differ")
     hashes = {f["path"]: f["sha256"] for f in manifest["files"]}
     owners = {}

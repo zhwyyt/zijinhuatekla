@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+from ..frozen_io import read
+
 
 def _ids(values):
     return "、".join(map(str, values))
@@ -140,7 +142,7 @@ def review_data(roles, geometry):
 
 
 def export_role_review(roles_file, geometry_file, out):
-    payload = review_data(json.loads(roles_file.read_bytes()), json.loads(geometry_file.read_bytes()))
+    payload = review_data(read(roles_file), read(geometry_file))
     return write_review_page(payload, out)
 
 

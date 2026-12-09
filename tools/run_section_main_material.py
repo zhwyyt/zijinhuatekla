@@ -1,7 +1,6 @@
 """Trace plate groups and native profile bodies through frozen material sections."""
 import argparse
 from collections import defaultdict
-from hashlib import sha256
 from itertools import groupby
 import json
 from pathlib import Path
@@ -9,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from shapely.geometry import shape
 
-from zijinhua_tekla.frozen_io import read
+from zijinhua_tekla.frozen_io import digest, read
 from zijinhua_tekla.classifiers.section_main_material import describe_longitudinal_form, name_plate_segment, strip
 from zijinhua_tekla.classifiers.body_membership import longitudinal_body
 from zijinhua_tekla.classifiers.profile_body_sections import profile_body_sections, scan_group, dominant_profile
@@ -264,8 +263,8 @@ def run(args):
     section=read(args.section)
     name=section["assembly"]
     if (len({s["batchId"] for s in [geom,directions,spatial,section]})!=1 or
-            section["candidateSha256"]!=sha256(args.candidates.read_bytes()).hexdigest() or
-            directions["sourceSha256"]!=sha256(args.geometry.read_bytes()).hexdigest()):
+            section["candidateSha256"]!=digest(args.candidates) or
+            directions["sourceSha256"]!=digest(args.geometry)):
         raise ValueError("Inconsistent frozen sources")
     parts={r["id"]:r for r in geom["parts"] if r["assembly"]==name}
     if set(parts)!=set(section["positions"]):
@@ -402,7 +401,7 @@ def run(args):
     for pid in main_ids:
         roles = {h["role"] for h in ledger[pid]["hits"]}
         ledger[pid]["role"] = next(iter(roles)) if len(roles)==1 else "分段主体板"
-    out=dict(assembly=name,system=system,batchId=geom["batchId"],sectionsSha256=sha256(args.section.read_bytes()).hexdigest(),
+    out=dict(assembly=name,system=system,batchId=geom["batchId"],sectionsSha256=digest(args.section),
              terminalContacts=terminals or [],
              parts=list(ledger.values()),frames=frames)
     if shell_issues:

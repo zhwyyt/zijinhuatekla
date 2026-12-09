@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from zijinhua_tekla.frozen_io import read
+from zijinhua_tekla.frozen_io import digest, read, target_ids
 from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.material_boundary import verify_probe_vertices
 from ..interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint
@@ -175,21 +175,21 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                       host_types, lifting_template, out, relations_file, joint_context=None):
     manifest = read(batch/"manifest.json")
     raw = (batch/"connections.json").read_bytes()
-    digest = next(f["sha256"] for f in manifest["files"] if f["path"]=="connections.json")
-    if sha256(raw).hexdigest()!=digest:
+    expected = next(f["sha256"] for f in manifest["files"] if f["path"]=="connections.json")
+    if sha256(raw).hexdigest()!=expected:
         raise ValueError("连接快照不符")
     connections = json.loads(raw)
     geom = read(geometry_file)
     geometry = {p["id"]:p for p in geom["parts"]}
     unavailable = {p["id"]:p for p in geom.get("unavailableParts",[])}
-    target = {str(p["id"]) for p in manifest["parts"] if p["scopeRole"]=="TARGET"}
+    target = target_ids(manifest)
     if geom["batchId"]!=manifest["batchId"] or set(geometry)|set(unavailable)!=target or len(geometry)!=len(geom["parts"]):
         raise ValueError("目标实例与几何快照不符")
     hashes = {f["path"]:f["sha256"] for f in manifest["files"]}
     if any(p["sourceSha256"] != hashes.get(f"parts/{i}.json") for i,p in (geometry|unavailable).items()):
         raise ValueError("逐件几何的源摘要与批次不一致")
-    geometry_hash = sha256(geometry_file.read_bytes()).hexdigest()
-    manifest_hash = sha256((batch/"manifest.json").read_bytes()).hexdigest()
+    geometry_hash = digest(geometry_file)
+    manifest_hash = digest(batch/"manifest.json")
     configs = read(host_types)
     template = read(lifting_template) if lifting_template else None
     sources, axes, bodies = {}, {}, set()

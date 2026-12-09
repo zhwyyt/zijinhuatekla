@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from zijinhua_tekla.frozen_io import read
+from zijinhua_tekla.frozen_io import digest, read
 from zijinhua_tekla.geometry_facts.bracket_support import side_relations
 from zijinhua_tekla.geometry_facts.internal_plate_sections import internal_plate_section_facts
 from zijinhua_tekla.geometry_facts.part_relations import horizontal_edge_lands, load_relations
@@ -154,7 +154,7 @@ def run(args):
     geom=read(args.geometry)
     confile=args.batch/"connections.json"
     manifest=read(args.batch/"manifest.json")
-    if geom["batchId"]!=manifest["batchId"] or sha256(confile.read_bytes()).hexdigest()!=next(
+    if geom["batchId"]!=manifest["batchId"] or digest(confile)!=next(
             f["sha256"] for f in manifest["files"] if f["path"]=="connections.json"):
         raise ValueError("Frozen source mismatch")
     graph=load_relations(getattr(args,"relations",None) or args.geometry.parent/"relations.json", args.geometry,args.batch)
@@ -183,7 +183,7 @@ def run(args):
             raise ValueError("Incomplete accepted main-material inventory")
         source_info = dict(assembly=name, batchId=geom["batchId"], relationSchema=graph["schema"],
                            geometrySha256=graph["geometrySha256"], manifestSha256=graph["manifestSha256"],
-                           ledgerSha256=sha256(source.read_bytes()).hexdigest(), sectionsSha256=ledger.get("sectionsSha256"))
+                           ledgerSha256=digest(source), sectionsSha256=ledger.get("sectionsSha256"))
         pending = dict(unavailable[name])
         if not ledger.get("sectionsSha256"):
             reason = ledger.get("bodyForm", {}).get("reason") or "主材切片尚待核实"
@@ -194,7 +194,7 @@ def run(args):
             continue
         pending.update({pid: row.get("reason") or "主材成员待核" for pid, row in records.items() if row["state"] == "REVIEW"})
         sections=read(section_file)
-        if sha256(section_file.read_bytes()).hexdigest()!=ledger["sectionsSha256"]:
+        if digest(section_file)!=ledger["sectionsSha256"]:
             raise ValueError("Section ledger mismatch")
         body={pid for pid,r in records.items() if r["state"]=="MAIN"}
         other={pid for pid,r in records.items() if r["state"]=="OUTSIDE_BODY"}

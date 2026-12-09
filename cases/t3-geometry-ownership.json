@@ -152,7 +152,7 @@
     ]
   },
   "tools/audit_instance_geometry.py#extract": {
-    "digest": "e53a5114ad515e86931d92b9b53ad06e7e113810a38e5b2f41f5f6b08f39348d",
+    "digest": "682b2d774a645af64418d2655de685bfb30cc87a83dbebe630cdabad0a3e002e",
     "operations": [
       "finalSolid",
       "intersection",

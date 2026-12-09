@@ -1,16 +1,17 @@
 """Batch provenance and projection into the fact-only part feature interpreter."""
 from hashlib import sha256
-import json
+
+from ..frozen_io import read, target_ids
 
 from ..interpretation.part_features import part_features as interpret_features, _holes, _bevel_features
 
 def verify_feature_batch(batch, geometry, parts):
     if batch is None:
         return
-    manifest = json.loads((batch / "manifest.json").read_bytes())
+    manifest = read(batch / "manifest.json")
     hashes = {f["path"]: f["sha256"] for f in manifest["files"]}
     raw = (batch / "connections.json").read_bytes()
-    targets = {str(r["id"]) for r in manifest["parts"] if r["scopeRole"] == "TARGET"}
+    targets = target_ids(manifest)
     if (manifest["batchId"] != geometry["batchId"] or targets != parts.keys()
             or sha256(raw).hexdigest() != hashes["connections.json"]
             or any(hashes.get(f"parts/{i}.json") != p["sourceSha256"] for i, p in parts.items())):

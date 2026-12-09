@@ -7,6 +7,7 @@ from html import escape
 import json
 from pathlib import Path
 
+from ..frozen_io import read
 from ..geometry_facts.part_relations import SCHEMA
 from ..interpretation.support_brackets import group_supports
 
@@ -15,8 +16,8 @@ def recognize(geometry_file, attachments, roles_file, types_file):
     raw = geometry_file.read_bytes()
     geometry = json.loads(raw)
     checksum = sha256(raw).hexdigest()
-    roles = json.loads(roles_file.read_bytes())
-    types = json.loads(types_file.read_bytes())
+    roles = read(roles_file)
+    types = read(types_file)
     by_name = defaultdict(dict)
     for part in geometry["parts"]:
         by_name[part["assembly"]][part["id"]] = part
@@ -35,7 +36,7 @@ def recognize(geometry_file, attachments, roles_file, types_file):
         if not any(labels[p]["main"] is True for p in parts):
             status[name] = "主材待核"
             continue
-        att = json.loads((attachments/(name+".json")).read_bytes())
+        att = read(attachments/(name+".json"))
         expected = {p for p in parts if labels[p]["main"] is not None}
         if (att.get("relationSchema") != SCHEMA or att["batchId"] != geometry["batchId"]
                 or att["assembly"] != name or att["geometrySha256"] != checksum

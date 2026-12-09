@@ -8,6 +8,7 @@ from shapely.geometry import LineString, MultiPoint, Polygon
 from shapely.errors import ShapelyError
 
 from .. import tolerances as tol
+from ..frozen_io import digest, read, target_ids
 from .contacts import _region, edge_bearings, face_cache, finite_contacts
 from .sections import basis
 from .bolt_interfaces import bolt_relations, bolt_stack_measurements
@@ -300,7 +301,7 @@ def export_relations(batch, geometry_file, out, lifting_template_file=None):
     connection_raw = (batch/"connections.json").read_bytes()
     if sha256(connection_raw).hexdigest()!=hashes["connections.json"]:
         raise ValueError("连接声明摘要不符")
-    target = {str(p["id"]) for p in manifest["parts"] if p["scopeRole"]=="TARGET"}
+    target = target_ids(manifest)
     rows = geometry["parts"]+geometry.get("unavailableParts",[])
     if {p["id"] for p in rows}!=target or "contextParts" not in geometry:
         raise ValueError("目标或上下文几何清单缺失，请重跑单件几何")
@@ -310,13 +311,13 @@ def export_relations(batch, geometry_file, out, lifting_template_file=None):
             or any(p["sourceSha256"]!=hashes.get(f"parts/{i}.json") for i,p in parts.items())):
         raise ValueError("两侧实例或几何来源不符")
     connections = json.loads(connection_raw)
-    template = json.loads(lifting_template_file.read_bytes()) if lifting_template_file else None
+    template = read(lifting_template_file) if lifting_template_file else None
     result = build_relations(parts,target,connections["welds"],connections["boltGroups"],
                              (p["id"] for p in geometry["contextParts"]), template)
     result.update(batchId=geometry["batchId"],geometrySha256=sha256(geometry_raw).hexdigest(),
                   manifestSha256=sha256(manifest_raw).hexdigest(),targetCount=len(target),
                   contextCount=len(parts)-len(target),
-                  liftingTemplateSha256=(sha256(lifting_template_file.read_bytes()).hexdigest()
+                  liftingTemplateSha256=(digest(lifting_template_file)
                                          if lifting_template_file else None))
     out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False),encoding="utf8")
@@ -324,10 +325,10 @@ def export_relations(batch, geometry_file, out, lifting_template_file=None):
 
 
 def load_relations(path, geometry_file, batch):
-    data = json.loads(path.read_bytes())
+    data = read(path)
     if data.get("schema") != SCHEMA:
         raise ValueError("跨件关系缺少当前工程容差判定，请从同批几何重新生成")
-    if (data["geometrySha256"]!=sha256(geometry_file.read_bytes()).hexdigest()
-            or data["manifestSha256"]!=sha256((batch/"manifest.json").read_bytes()).hexdigest()):
+    if (data["geometrySha256"]!=digest(geometry_file)
+            or data["manifestSha256"]!=digest(batch/"manifest.json")):
         raise ValueError("跨件关系与几何批次不一致")
     return data

@@ -14,3 +14,8 @@ def write(path, payload):
 
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
+
+
+def target_ids(manifest):
+    """Instance IDs the batch was exported for, as opposed to context parts."""
+    return {str(part["id"]) for part in manifest["parts"] if part["scopeRole"] == "TARGET"}

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from audit_instance_geometry import unpack
-from zijinhua_tekla.frozen_io import read
+from zijinhua_tekla.frozen_io import digest, read
 from zijinhua_tekla.geometry_facts.planar_shell import assembly_shell
 from zijinhua_tekla.geometry_facts.sections import sample, profile_path_scans, sections
 
@@ -24,7 +24,7 @@ def run(batch, candidate_file, geometry_file, output):
     if (manifest["batchId"] != spatial["batchId"] or manifest["units"] != "mm"
             or manifest["coordinateSpace"] != "GLOBAL"
             or sha256(records_raw).hexdigest() != digests["assemblies.json"]
-            or spatial.get("geometrySha256") != sha256(geometry_file.read_bytes()).hexdigest()):
+            or spatial.get("geometrySha256") != digest(geometry_file)):
         raise ValueError("候选轴、构件清单与单件几何批次或来源不符")
     records = {str(r["identity"]["id"]):r for r in unpack(json.loads(records_raw))}
     for aid, record in records.items():
@@ -41,7 +41,7 @@ def run(batch, candidate_file, geometry_file, output):
             members.update(str(p["id"]) for p in [r["mainPart"], *r["secondaries"]])
             pending.extend(str(child["id"]) for child in r.get("subAssemblies", []))
         assembly = assembly_shell(sorted(members), lookup, manifest, digests)
-        result=dict(assembly=name,batchId=spatial["batchId"],candidateSha256=sha256(candidate_file.read_bytes()).hexdigest(),
+        result=dict(assembly=name,batchId=spatial["batchId"],candidateSha256=digest(candidate_file),
                     **sections(assembly,candidate,lookup))
         (output/f"{name}.json").write_text(json.dumps(result,ensure_ascii=False,allow_nan=False),encoding="utf8")
         for scan in [result["primary"],*result["local"]]:

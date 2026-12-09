@@ -1,13 +1,12 @@
 """Present the frozen main-material ledger alongside the same instances' solids."""
-import json
-
 from ..classifiers.review_features import verify_feature_batch, part_features
+from ..frozen_io import read
 from .part_role_review import _mesh, write_review_page
 
 
 def export_main_material_review(ledgers_dir, geometry_file, out, batch_dir=None, *, features=None,
                                 prepare_page=None):
-    geometry = json.loads(geometry_file.read_bytes())
+    geometry = read(geometry_file)
     batch = geometry.get("batchId")
     if not batch or (geometry.get("units"), geometry.get("coordinateSpace")) != ("mm", "GLOBAL"):
         raise ValueError("主材复核需要带批次的全局毫米实体")
@@ -18,7 +17,7 @@ def export_main_material_review(ledgers_dir, geometry_file, out, batch_dir=None,
     result, systems, segments, seen = [], {}, {}, set()
     forms = {}
     for ledger_file in sorted(ledgers_dir.glob("*.json")):
-        ledger = json.loads(ledger_file.read_bytes())
+        ledger = read(ledger_file)
         name = ledger_file.stem
         mark = name.rsplit(" [", 1)[0] if name.endswith("]") else name
         if (ledger["assembly"], ledger["batchId"]) != (name, batch):

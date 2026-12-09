@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from hashlib import sha256
 
+from ..frozen_io import read
 from ..geometry_facts.part_relations import SCHEMA
 from ..classifiers.profile_corbel_roles import assembly_corbel_roles, prepare_corbel_evidence
 
@@ -13,7 +14,7 @@ def export_profile_corbels(geometry_file, attachments_dir, host_types_file, outp
     geometry_raw = Path(geometry_file).read_bytes()
     geometry = json.loads(geometry_raw)
     geometry_hash = sha256(geometry_raw).hexdigest()
-    rules = json.loads(Path(host_types_file).read_bytes())
+    rules = read(Path(host_types_file))
     if not isinstance(rules, dict) or any(v not in ("柱", "梁") for v in rules.values()):
         raise ValueError("宿主配置应为编号匹配规则到柱或梁的映射")
     groups = defaultdict(dict)
@@ -32,7 +33,7 @@ def export_profile_corbels(geometry_file, attachments_dir, host_types_file, outp
         path = Path(attachments_dir)/f"{name}.json"
         if not path.is_file():
             raise ValueError(f"{name} 缺少附件清单，请从同批主材台账重新生成")
-        evidence = json.loads(path.read_bytes())
+        evidence = read(path)
         if evidence.get("relationSchema") != SCHEMA or evidence.get("geometrySha256") != geometry_hash:
             raise ValueError("请从同批几何重新生成构件关系与附件清单")
         pending = evidence.get("pendingParts", {})

@@ -3,7 +3,7 @@ from collections import Counter
 from pathlib import Path
 import re
 
-from zijinhua_tekla.frozen_io import digest, read, write
+from zijinhua_tekla.frozen_io import digest, read, target_ids, write
 from zijinhua_tekla.classifiers.review_features import verify_feature_batch, part_features
 from zijinhua_tekla.reports import main_material_review
 
@@ -52,7 +52,7 @@ def publish(root, geometry_file, cache):
     import json
     data = json.loads(payload.group(1))
     manifest = read(root / "batch/manifest.json")
-    targets = {str(part["id"]) for part in manifest["parts"] if part["scopeRole"] == "TARGET"}
+    targets = target_ids(manifest)
     names = read(root / "names.json")
     identities = {names[str(i)] for i in manifest["rootAssemblyIds"]}
     assert len(data["parts"]) == count == len(targets)
