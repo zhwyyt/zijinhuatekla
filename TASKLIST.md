@@ -2,7 +2,13 @@
 
 更新时间：2026-12-08。此前状态见[归档](docs/verification/2026-11-16-pre-native-section-trial-state.md)。
 
-## T3 结构整理（等价重构，当前主任务）
+## 基准集细调（当前主任务）
+
+- [x] 导出徐汇 T1 地块 6 个 T2 构件并跑出首轮结果，生成标注表。[记录](docs/verification/2026-12-09-benchmark-xuhui-t2.md)
+- [ ] 用户在 `基准标注表.xlsx` 中标注主材、零件角色、外形、孔、剖口，以及构件的截面、形态、牛腿。
+- [ ] 读回标注，逐项对账，按差异归因（数据、特征缺失、评分、新类型）后细调；首要看柱牛腿 0 组、轴线"未知"。
+
+## T3 结构整理（等价重构）
 
 每批都要通过全套测试，并用 `tools/regression/replay_chain.py` 做三批回放，结果与基线一致。[记录](docs/verification/2026-12-09-structure-cleanup.md)
 

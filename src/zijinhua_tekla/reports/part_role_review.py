@@ -59,8 +59,10 @@ def _explain(row):
         clues.append(f"{joint['method']}，端面对着 {joint['host']}，间隙 {lo:.2f}～{hi:.2f} mm")
     if e.get("unitRoles"):
         clues.extend(f"牛腿 {unit.split('/')[-1]} · {role}" for unit, role in e["unitRoles"].items())
+    # Splice ears/covers carry bolt-group joints; lap joints reuse the key for per-host contact lists.
     for joint in e.get("joints", []):
-        clues.append("两处螺栓组 " + _ids(joint["boltGroups"]) + " 共用夹板 " + _ids(joint["covers"]))
+        if isinstance(joint, dict) and "boltGroups" in joint:
+            clues.append("两处螺栓组 " + _ids(joint["boltGroups"]) + " 共用夹板 " + _ids(joint["covers"]))
     if e.get("frames"):
         frames = e["frames"]
         clues.append(f"{len(frames)} 个截面站位有支撑记录；关联 " +
