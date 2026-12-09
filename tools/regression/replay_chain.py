@@ -15,11 +15,13 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO/"src"))
+from zijinhua_tekla.t3 import layout
 INPUTS = ("batch", "selection", "host-types.json")
 
 
 def stage(root, log, *args):
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, (REPO/"src", REPO/"tools", REPO/"tools/batch"))),
+    env = dict(os.environ, PYTHONPATH=str(REPO/"src"),
                PYTHONUTF8="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
                # Some writers still iterate sets; a fixed seed makes two replays byte-comparable.
                PYTHONHASHSEED="0")
@@ -42,18 +44,18 @@ def replay(source, root):
         elif path.is_file():
             shutil.copy2(path, root/name)
     stage(root, "offline", REPO/"tools/batch/offline.py", root, "all")
-    geo = root/"geometry/实例几何证据.json"
-    relations = root/"interfaces/relations.json"
+    geo = root/layout.GEOMETRY
+    relations = root/layout.RELATIONS
     # Attachments read the accepted slice that offline.py stores gzipped beside each ledger.
-    (root/"sections").mkdir()
+    (root/layout.SECTIONS).mkdir()
     for packed in sorted(root.glob("evidence/*/slice.json.gz")):
-        (root/"sections"/(packed.parent.name+".json")).write_bytes(gzip.decompress(packed.read_bytes()))
-    stage(root, "attachments", REPO/"tools/run_attachment_units.py", root/"batch", geo, root/"sections",
-          root/"ledgers", root/"attachments", "--relations", relations)
+        (root/layout.SECTIONS/(packed.parent.name+".json")).write_bytes(gzip.decompress(packed.read_bytes()))
+    stage(root, "attachments", REPO/"tools/run_attachment_units.py", root/"batch", geo, root/layout.SECTIONS,
+          root/layout.LEDGERS, root/"attachments", "--relations", relations)
     if (root/"host-types.json").is_file():
         cli = ("-m", "zijinhua_tekla.cli")
         stage(root, "roles", *cli, "recognize-part-roles", "--batch", root/"batch", "--geometry", geo,
-              "--sections", root/"sections", "--ledgers", root/"ledgers", "--attachments", root/"attachments",
+              "--sections", root/layout.SECTIONS, "--ledgers", root/layout.LEDGERS, "--attachments", root/"attachments",
               "--host-types", root/"host-types.json", "--relations", relations, "--out", root/"roles")
         stage(root, "corbels", *cli, "recognize-corbels", "--geometry", geo, "--attachments", root/"attachments",
               "--host-types", root/"host-types.json", "--out", root/"corbels")

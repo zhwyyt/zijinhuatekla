@@ -10,7 +10,9 @@ repo = here.parents[1]
 core = repo / "tools"
 root = Path(sys.argv[1]).resolve()
 mode = sys.argv[2]
-os.environ.update(PYTHONPATH=os.pathsep.join(map(str,(repo/"src",core,here))), PYTHONUTF8="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
+os.environ.update(PYTHONPATH=str(repo/"src"), PYTHONUTF8="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
+sys.path.insert(0, str(repo/"src"))
+from zijinhua_tekla.t3 import layout
 
 def stage(log, *args):
     with (root/(log+".log")).open("w",encoding="utf8") as f:
@@ -18,9 +20,9 @@ def stage(log, *args):
     print(log,result.returncode,flush=True)
     result.check_returncode()
 
-geo = root/"geometry/实例几何证据.json"
-directions = root/"directions/方向候选与实际跨度.json"
-groups = root/"groups/构件方向分组.json"
+geo = root/layout.GEOMETRY
+directions = root/layout.DIRECTIONS
+groups = root/layout.GROUPS
 stages = ("geom", "interfaces", "axes", "body", "publish")
 if mode not in (*stages, "all"):
     raise SystemExit(f"未知阶段 {mode}，可用 all 或 {', '.join(stages)}")
@@ -31,9 +33,9 @@ for step in stages if mode == "all" else (mode,):
     elif step == "interfaces":
         (root/"interfaces").mkdir(exist_ok=True)
         stage("interfaces","-m","zijinhua_tekla.cli","part-relations","--batch",root/"batch",
-              "--geometry",geo,"--out",root/"interfaces/relations.json")
+              "--geometry",geo,"--out",root/layout.RELATIONS)
     elif step == "axes":
-        stage("axes",core/"run_spatial_axis_trial.py",root/"batch",root/"interfaces",geo,directions,groups,root/"candidates.json")
+        stage("axes",core/"run_spatial_axis_trial.py",root/"batch",root/"interfaces",geo,directions,groups,root/layout.CANDIDATES)
     elif step == "body":
         with ThreadPoolExecutor(max_workers=5) as pool:
             tasks = [pool.submit(stage,f"body-{i}",core/"run_frozen_main_material.py",root,root,"--stride",5,"--offset",i) for i in range(5)]

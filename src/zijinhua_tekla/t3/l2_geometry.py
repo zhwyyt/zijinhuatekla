@@ -13,6 +13,7 @@ from ..frozen_io import digest, read, write
 from ..geometry_facts.directions import group_instance_candidates
 from ..geometry_facts.single_part import explain, fmt
 from ..interpretation.instance_directions import instance_directions
+from . import layout
 from .l1_source import assembly_context, extract, run as audit_native, summarize_part, unpack
 
 
@@ -73,8 +74,8 @@ def geometry_stage(root):
             directions.append(instance_directions(facts))
         except ValueError as error:
             raise ValueError(f"{row['assembly']}/{row['part']} [{row['id']}] 方向交付失败：{error}") from error
-    geometry_path = root / "geometry/实例几何证据.json"
-    directions_path = root / "directions/方向候选与实际跨度.json"
+    geometry_path = root / layout.GEOMETRY
+    directions_path = root / layout.DIRECTIONS
     write(geometry_path, dict(batchId=native["batchId"], units="mm", coordinateSpace="GLOBAL", parts=rows, unavailableParts=unavailable, contextParts=assembly_context(batch, rows+unavailable)))
     write(directions_path, dict(batchId=native["batchId"], sourceSha256=digest(geometry_path), parts=directions))
     by_id = {row["partId"]: row for row in directions}
@@ -88,9 +89,9 @@ def geometry_stage(root):
             groups.append(group)
         except Exception as error:
             issues.append(dict(stage="方向分组", assembly=name, reason=str(error)))
-    write(root / "groups/构件方向分组.json", dict(batchId=native["batchId"], directionReportSha256=digest(directions_path), assemblies=groups,
+    write(root / layout.GROUPS, dict(batchId=native["batchId"], directionReportSha256=digest(directions_path), assemblies=groups,
         groupIssues=[issue for issue in issues if issue["stage"] == "方向分组"]))
-    write(root / "names.json", names)
+    write(root / layout.NAMES, names)
     write(root / "geometry-issues.json", issues)
     print("Geometry", len(rows), "directions", len(directions), "groups", len(groups), "issues", len(issues), flush=True)
 

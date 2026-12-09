@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 
 from .l1_source import unpack
+from . import layout
 from .l7_sections import sections
 from ..frozen_io import digest, read, write
 from ..classifiers.section_main_material import unresolved_body_form
@@ -43,21 +44,21 @@ def evaluate(folder, section, candidate, dirs):
 
 def run(root, destination, stride, offset, only, analysis=None):
     analysis = analysis or root
-    geo_path = root/"geometry/实例几何证据.json"
-    dir_path = analysis/"directions/方向候选与实际跨度.json"
+    geo_path = root/layout.GEOMETRY
+    dir_path = analysis/layout.DIRECTIONS
     geo, directions = read(geo_path), read(dir_path)
-    axes_file = analysis/"candidates.json"
-    cached_axes = root/"candidates.json"
+    axes_file = analysis/layout.CANDIDATES
+    cached_axes = root/layout.CANDIDATES
     axes_digest = digest(cached_axes)
     current_axes_digest = digest(axes_file)
     axes = read(axes_file)
-    relation_path = analysis/"interfaces/relations.json"
+    relation_path = analysis/layout.RELATIONS
     if (axes.get("geometrySha256") != digest(geo_path) or axes.get("relationsSha256") != digest(relation_path)
-            or axes.get("groupsSha256") != digest(analysis/"groups/构件方向分组.json")):
+            or axes.get("groupsSha256") != digest(analysis/layout.GROUPS)):
         raise ValueError("主轴依据已更新，请用同批跨件关系重跑主轴")
     graph = read(relation_path)
     lands = None
-    grouped = read(analysis/"groups/构件方向分组.json")
+    grouped = read(analysis/layout.GROUPS)
     manifest = read(root/"batch/manifest.json")
     digests = {f["path"]:f["sha256"] for f in manifest["files"]}
     assert axes["batchId"] == grouped["batchId"] == directions["batchId"] == geo["batchId"] == manifest["batchId"]
@@ -65,7 +66,7 @@ def run(root, destination, stride, offset, only, analysis=None):
     group_data = {r["assembly"]:r["groups"] for r in grouped["assemblies"]}
     by_name = {a["assembly"]:a for a in axes["assemblies"]}
     previous = by_name if analysis==root else {a["assembly"]:a for a in read(cached_axes)["assemblies"]}
-    names = read(root/"names.json")
+    names = read(root/layout.NAMES)
     records = {names[str(r["identity"]["id"])]: r for r in unpack(read(root/"batch/assemblies.json"))}
     for index, (name, record) in enumerate(sorted(records.items())):
         if index % stride != offset or only and name not in only:
@@ -98,7 +99,7 @@ def run(root, destination, stride, offset, only, analysis=None):
                 group = next(g for g in spatial["groups"] if g["groupId"]==group_id)
                 candidate = dict(spatial, relationIssues=issues, nextSectionDirection=group["direction"],
                                  trialGroupOrder=[group_id, *[k for k in spatial["trialGroupOrder"] if k!=group_id]])
-                cached = root/"sections"/(name+".json")
+                cached = root/layout.SECTIONS/(name+".json")
                 section = None
                 has_profile_path = "curvedPathId" in group or any(m["source"] == "型材路径直段" for m in group["members"].values())
                 if cached.exists() and not shell_issues and not has_profile_path and group_id == order[0] and previous.get(name)==spatial:
@@ -130,7 +131,7 @@ def run(root, destination, stride, offset, only, analysis=None):
                             continue
                         trial_dir = folder/entry["method"]
                         if digest(trial_dir/"slice.json") == ledger["sectionsSha256"]:
-                            target = destination/"evidence"/name
+                            target = destination/layout.EVIDENCE/name
                             target.mkdir(parents=True, exist_ok=True)
                             for filename in ("slice.json", "axis.json"):
                                 (target/(filename+".gz")).write_bytes(gzip.compress((trial_dir/filename).read_bytes(), compresslevel=1, mtime=0))
@@ -160,8 +161,8 @@ def run(root, destination, stride, offset, only, analysis=None):
                 if row["partId"] in by_part and row["state"] == "REVIEW":
                     row["reason"] = "；".join([*by_part[row["partId"]], row.get("reason", "")]).rstrip("；")
         ledger["candidateSha256"] = current_axes_digest
-        write(destination/"ledgers"/(name+".json"),ledger)
-        write(destination/"audit"/(name+".json"),dict(reason=reason,axes=audit,relationIssues=issues))
+        write(destination/layout.LEDGERS/(name+".json"),ledger)
+        write(destination/layout.AUDIT/(name+".json"),dict(reason=reason,axes=audit,relationIssues=issues))
         print(name,ledger["system"],len(primary_members(ledger)),flush=True)
 
 

@@ -8,6 +8,7 @@ import re
 
 from ..frozen_io import digest, read, target_ids, write
 from ..reports import main_material_review
+from . import layout
 from .l1_source import unpack
 from .l4_features import unavailable_parts
 
@@ -16,9 +17,9 @@ def publish_current(root):
     """Formal publish stage of tools/batch/offline.py."""
     root = Path(root).resolve()
     manifest = read(root / "batch/manifest.json")
-    names = read(root / "names.json")
-    cache = read(root / "features.json")
-    geometry = root / "geometry/实例几何证据.json"
+    names = read(root / layout.NAMES)
+    cache = read(root / layout.FEATURES)
+    geometry = root / layout.GEOMETRY
     targets = target_ids(manifest)
     if digest(geometry) != cache["geometrySha256"] or set(cache["features"]) != targets:
         raise ValueError("发布输入缺少同批零件特征，请重跑 geom")
@@ -28,7 +29,7 @@ def publish_current(root):
     if not prefix_path.exists():
         prefix_path = Path(__file__).resolve().parents[3] / "cases/t3-member-prefixes.json"
     business = read(prefix_path)
-    axes_hash = digest(root / "candidates.json")
+    axes_hash = digest(root / layout.CANDIDATES)
     systems = {"H":"H 形","BOX":"箱形","PROFILE":"整体型材"}
     summaries, display = {}, {}
     missing = unavailable_parts(read(geometry))
@@ -41,7 +42,7 @@ def publish_current(root):
         family = prefix.removeprefix(business["projectPrefix"]).strip("-")
         kind = next((label for token,label in business["contains"].items() if token in family),
                     business["exact"].get(family, "业务类型待核"))
-        ledger = read(root/"ledgers"/(key+".json"))
+        ledger = read(root/layout.LEDGERS/(key+".json"))
         if (ledger["batchId"] != manifest["batchId"] or ledger["assembly"] != key
                 or ledger.get("candidateSha256") != axes_hash):
             raise ValueError(f"{key} 主材结果缺少当前候选轴来源，需重跑 body")
@@ -50,14 +51,14 @@ def publish_current(root):
         assert {p["partId"] for p in ledger["parts"]} == members - absent
         states = Counter(p["state"] for p in ledger["parts"])
         states["REVIEW"] += len(absent)
-        evidence = read(root/"audit"/(key+".json"))
+        evidence = read(root/layout.AUDIT/(key+".json"))
         if absent:
             if states["MAIN"]:
                 raise ValueError(f"{key} 缺少实材的待核批次与已确认主材结果冲突")
             evidence["reason"] = "、".join(f"{missing[i]['part']} [{i}] {missing[i]['reason']}" for i in sorted(absent))
         warning = ""
         if states["MAIN"]:
-            files = root/"evidence"/key
+            files = root/layout.EVIDENCE/key
             section = gzip.decompress((files/"slice.json.gz").read_bytes())
             axis = gzip.decompress((files/"axis.json.gz").read_bytes())
             assert sha256(section).hexdigest() == ledger["sectionsSha256"]
@@ -86,7 +87,7 @@ def publish_current(root):
         return dict(payload, assemblyResults=summaries)
 
 
-    count = main_material_review.export_main_material_review(root/"ledgers",geometry,root/"构件主材与零件特征复核.html",
+    count = main_material_review.export_main_material_review(root/layout.LEDGERS,geometry,root/"构件主材与零件特征复核.html",
                                               features=cache["features"], prepare_page=prepare_page)
     print("Published", len(summaries), count, flush=True)
 
@@ -97,14 +98,14 @@ def publish(root, geometry_file, cache):
         raise ValueError("零件特征与几何批次不一致")
     features = source["features"]
     page = root / "构件主材与零件特征复核.html"
-    count = main_material_review.export_main_material_review(root / "ledgers", geometry_file, page, root / "batch", features=features)
+    count = main_material_review.export_main_material_review(root / layout.LEDGERS, geometry_file, page, root / "batch", features=features)
     payload = re.search(r'<script type="application/json" id="source">(.*?)</script>',
                         page.read_text(encoding="utf-8"), re.S)
     import json
     data = json.loads(payload.group(1))
     manifest = read(root / "batch/manifest.json")
     targets = target_ids(manifest)
-    names = read(root / "names.json")
+    names = read(root / layout.NAMES)
     identities = {names[str(i)] for i in manifest["rootAssemblyIds"]}
     assert len(data["parts"]) == count == len(targets)
     assert {part["id"] for part in data["parts"]} == targets
