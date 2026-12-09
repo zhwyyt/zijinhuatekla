@@ -1,0 +1,2973 @@
+{
+ "source": "I:\\zijinhuatekla\\outputs\\benchmark-20261209-run\\benchmark-20261209\\基准标注表.xlsx",
+ "synonyms": {
+  "发现场对夹板": "发现场对接夹板",
+  "柱内隔板": "横向内隔板",
+  "箱体外壁": "箱型柱壁",
+  "臂端翼缘": "十字柱端部翼缘",
+  "H型": "H 形",
+  "箱型": "箱形"
+ },
+ "assemblies": {
+  "T2-5GL-6": {
+   "section": "H 形",
+   "form": "变截面",
+   "axis": "直线",
+   "bends": 0,
+   "corbels": 0
+  },
+  "T2-5GL-21": {
+   "section": "H 形",
+   "form": "同截面",
+   "axis": "圆弧与直段组合",
+   "bends": 1,
+   "corbels": 0
+  },
+  "T2-5GL-26": {
+   "section": "H 形",
+   "form": "变截面",
+   "axis": "直线",
+   "bends": 0,
+   "corbels": 0
+  },
+  "T2-3GKZ-4": {
+   "section": "箱形",
+   "form": "同截面",
+   "axis": "直线",
+   "bends": 0,
+   "corbels": 2
+  },
+  "T2-5GL-8": {
+   "section": "H 形",
+   "form": "同截面",
+   "axis": "直线",
+   "bends": 0,
+   "corbels": 0
+  },
+  "T2-3GKZ-12": {
+   "section": "复杂截面（箱型+十字柱）",
+   "form": "变截面",
+   "axis": "直线",
+   "bends": 0,
+   "corbels": 0
+  }
+ },
+ "parts": {
+  "434017645": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-139",
+   "state": "主材",
+   "role": "十字柱端部翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "434017661": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-139",
+   "state": "主材",
+   "role": "十字柱端部翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "434017670": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-139",
+   "state": "主材",
+   "role": "十字柱端部翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "434017679": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-139",
+   "state": "主材",
+   "role": "十字柱端部翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "434286613": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-147",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 1 个；螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 同轴孔记录，尺寸待核 × 2 个",
+   "bevel": "无剖口"
+  },
+  "434286856": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-147",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 1 个；螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 同轴孔记录，尺寸待核 × 2 个",
+   "bevel": "无剖口"
+  },
+  "434287142": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-147",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 1 个；螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 同轴孔记录，尺寸待核 × 2 个",
+   "bevel": "无剖口"
+  },
+  "434287375": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-147",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 1 个；螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 同轴孔记录，尺寸待核 × 2 个",
+   "bevel": "无剖口"
+  },
+  "434016541": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-148",
+   "state": "主材",
+   "role": "十字柱柱身",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "434017688": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-148",
+   "state": "主材",
+   "role": "十字柱柱身",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "434286645": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434286655": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434286886": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434286895": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434287174": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434287284": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434287407": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434287417": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434016525": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-230",
+   "state": "主材",
+   "role": "十字柱柱身",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "438623752": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-231",
+   "state": "主材",
+   "role": "箱型柱壁",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438623853": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-231",
+   "state": "主材",
+   "role": "箱型柱壁",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438623661": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-232",
+   "state": "主材",
+   "role": "箱型柱壁",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438623783": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-232",
+   "state": "主材",
+   "role": "箱型柱壁",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435786428": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-501",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø40 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "435786470": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-501",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø40 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "435786512": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-501",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø40 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "435786554": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-501",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø40 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "435810377": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810385": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810393": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810501": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811488": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811496": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811504": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811512": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811520": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811596": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811604": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811612": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811620": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811628": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811636": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811644": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-506",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811028": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-507",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811036": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-507",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811044": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-507",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811052": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-507",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810964": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-508",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810972": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-508",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810980": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-508",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810988": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-508",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810996": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-508",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811004": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-508",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811012": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-508",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811020": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-508",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810509": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-509",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810517": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-509",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810525": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-509",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810533": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-509",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810345": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-510",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810353": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-510",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810361": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-510",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810369": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-510",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438651446": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-511",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "异形（主要是厚度不一样）",
+   "holes": "螺栓孔 Ø25 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "434288984": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-513",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434289008": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-514",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434289032": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-514",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434289046": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-515",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434289064": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-515",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434290683": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-515",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434290703": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-515",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435786603": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-517",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810957": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-518",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788389": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-521",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788638": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-521",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438625464": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-521",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435810337": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-522",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435811480": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-522",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788365": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788371": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788377": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788383": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788614": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788620": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788626": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435788632": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438625435": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438625443": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438625450": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "438625457": {
+   "assembly": "T2-3GKZ-12",
+   "position": "T2-3P-523",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435627796": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3MB-11",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435627803": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3MB-11",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435276575": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3MB-44",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "方块",
+   "holes": "螺栓孔 标称长圆孔 81×22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "435627781": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3MB-45",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435627810": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3MB-45",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435627789": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3MB-9",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337507": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-121",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "异形",
+   "holes": "异形孔外包 80×25 mm × 2 个；螺栓孔 Ø150 mm（孔组参数） × 4 个；螺栓孔 Ø250 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "435337717": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-121",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "异形",
+   "holes": "异形孔外包 80×25 mm × 2 个；螺栓孔 Ø150 mm（孔组参数） × 4 个；螺栓孔 Ø250 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "434606151": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-130",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "异形",
+   "holes": "异形孔外包 80×25 mm × 2 个；螺栓孔 Ø150 mm（孔组参数） × 4 个；螺栓孔 Ø250 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "434606195": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-130",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "异形",
+   "holes": "异形孔外包 80×25 mm × 2 个；螺栓孔 Ø150 mm（孔组参数） × 4 个；螺栓孔 Ø250 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "434574865": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-136",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø32 mm（孔组参数） × 32 个",
+   "bevel": "无剖口"
+  },
+  "434575054": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-136",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø32 mm（孔组参数） × 32 个",
+   "bevel": "无剖口"
+  },
+  "434181281": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-146",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 3 个；螺栓孔 Ø40 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "434181297": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-146",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 3 个；螺栓孔 Ø40 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "434181249": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-147",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 1 个；螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 同轴孔记录，尺寸待核 × 2 个",
+   "bevel": "无剖口"
+  },
+  "434181265": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-147",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 1 个；螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 同轴孔记录，尺寸待核 × 2 个",
+   "bevel": "无剖口"
+  },
+  "434698016": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-151",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 标称长圆孔 35×22 mm（孔组参数） × 2 个",
+   "bevel": "无剖口"
+  },
+  "434698025": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-151",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 标称长圆孔 35×22 mm（孔组参数） × 2 个",
+   "bevel": "无剖口"
+  },
+  "434698074": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-151",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 标称长圆孔 35×22 mm（孔组参数） × 2 个",
+   "bevel": "无剖口"
+  },
+  "434698103": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-151",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø40 mm（孔组参数） × 1 个；螺栓孔 标称长圆孔 35×22 mm（孔组参数） × 2 个",
+   "bevel": "无剖口"
+  },
+  "434606232": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-154",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "异形",
+   "holes": "异形孔外包 80×25 mm × 2 个；螺栓孔 Ø150 mm（孔组参数） × 4 个；螺栓孔 Ø250 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "434181443": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434181453": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434181463": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434181473": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434181483": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434181493": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434181503": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434181513": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-155",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434648771": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-17",
+   "state": "主体之外",
+   "role": "牛腿加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434648789": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-17",
+   "state": "主体之外",
+   "role": "牛腿加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434648762": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-18",
+   "state": "主体之外",
+   "role": "牛腿连接板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 4 个",
+   "bevel": "无剖口"
+  },
+  "434648780": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-210",
+   "state": "主体之外",
+   "role": "牛腿连接板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 4 个",
+   "bevel": "无剖口"
+  },
+  "434277554": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-219",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434277511": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-224",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434277527": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-224",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434277536": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-225",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434277545": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-225",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434635347": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-228",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø29 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "434617857": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-243",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434617871": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-243",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435367958": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-243",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435367971": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-243",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434711829": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-257",
+   "state": "主体之外",
+   "role": "横向内隔板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø150 mm（孔组参数） × 4 个；螺栓孔 Ø250 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "439621743": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-26",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "439621750": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-26",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606130": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606137": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606144": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606160": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606167": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606174": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606181": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606188": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606204": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606211": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606218": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606225": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337479": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337486": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337493": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337500": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337689": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337696": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337703": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337710": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-279",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435387137": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-381",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435387153": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-381",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435387129": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-383",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435387145": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-383",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435953099": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-411",
+   "state": "主材",
+   "role": "箱型柱壁",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "435953095": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-415",
+   "state": "主材",
+   "role": "箱型柱壁",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "待复核"
+  },
+  "435337882": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-416",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337917": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-416",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337854": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-417",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337875": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-417",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337889": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-417",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337910": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-417",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435953090": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-419",
+   "state": "主材",
+   "role": "箱型柱壁",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "待复核"
+  },
+  "435953085": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-420",
+   "state": "主材",
+   "role": "箱型柱壁",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "待复核"
+  },
+  "435337861": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-421",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337896": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-421",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435954488": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-423",
+   "state": "主体之外",
+   "role": "牛腿翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435954609": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-423",
+   "state": "主体之外",
+   "role": "牛腿翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435954480": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-430",
+   "state": "主体之外",
+   "role": "牛腿翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435954601": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-430",
+   "state": "主体之外",
+   "role": "牛腿翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337612": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-45",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337654": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-45",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435954484": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-458",
+   "state": "主体之外",
+   "role": "牛腿腹板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435954605": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-458",
+   "state": "主体之外",
+   "role": "牛腿腹板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337733": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-46",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337775": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-46",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337402": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-47",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337444": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-47",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "439621736": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-483",
+   "state": "主体之外",
+   "role": "牛腿附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606332": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-52",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606374": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-52",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606248": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-53",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606290": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-53",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337523": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-65",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337558": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-65",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606241": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-77",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606269": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-77",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606283": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-77",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606311": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-77",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606276": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-78",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606318": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-78",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606325": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-79",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606353": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-79",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606367": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-79",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606395": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-79",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606360": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-80",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434606402": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-80",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337395": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-81",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337423": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-81",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337437": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-81",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337465": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-81",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337430": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-82",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337472": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-82",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337640": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-93",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337682": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-93",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337605": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-94",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337633": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-94",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337647": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-94",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337675": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-94",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337761": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-95",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337803": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-95",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337726": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-96",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337754": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-96",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337768": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-96",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337796": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-96",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337544": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-97",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337579": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-97",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337516": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-98",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337537": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-98",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337551": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-98",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435337572": {
+   "assembly": "T2-3GKZ-4",
+   "position": "T2-3P-98",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433932712": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5B-51",
+   "state": "主材",
+   "role": "整体型材段",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 8 个",
+   "bevel": "待复核"
+  },
+  "435646375": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-1",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646381": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-1",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646513": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-1",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646520": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-1",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646689": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-1",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646696": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-1",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646285": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-13",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "螺栓孔 标称长圆孔 81×22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "435646421": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-13",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "螺栓孔 标称长圆孔 81×22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "435646594": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-13",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "螺栓孔 标称长圆孔 81×22 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "435646315": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-15",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646354": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-15",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646452": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-15",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646491": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-15",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646625": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-15",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646667": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-15",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646336": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-16",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646473": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-16",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646648": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-16",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646342": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-17",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646348": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-17",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646479": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-17",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646485": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-17",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646655": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-17",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646661": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-17",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646322": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-18",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646459": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-18",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646633": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-18",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646329": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-19",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646466": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-19",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646641": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-19",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646361": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-6",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646368": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-6",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646498": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-6",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646506": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-6",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646674": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-6",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646682": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-6",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646300": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-9",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646436": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-9",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435646609": {
+   "assembly": "T2-5GL-21",
+   "position": "T2-5MB-9",
+   "state": "主体之外",
+   "role": "附件",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433934547": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-178",
+   "state": "主材",
+   "role": "上翼缘",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433934624": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-180",
+   "state": "主材",
+   "role": "下翼缘",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "435431007": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-191",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 28 个",
+   "bevel": "无剖口"
+  },
+  "435431017": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-191",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 28 个",
+   "bevel": "无剖口"
+  },
+  "435437098": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-216",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435437105": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-216",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435437153": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-228",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435437160": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-228",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433934618": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-287",
+   "state": "主材",
+   "role": "腹板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø150 mm（孔组参数） × 2 个；螺栓孔 Ø29 mm（孔组参数） × 6 个",
+   "bevel": "有剖口"
+  },
+  "435583442": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435583451": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435583460": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435583469": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435583523": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435583531": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435583539": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435583547": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435430998": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-378",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435431027": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-378",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433934495": {
+   "assembly": "T2-5GL-26",
+   "position": "T2-5B-41",
+   "state": "主材",
+   "role": "整体型材段",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 14 个",
+   "bevel": "有剖口"
+  },
+  "434638095": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-105",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 6 个",
+   "bevel": "有剖口"
+  },
+  "435598059": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-130",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø29 mm（孔组参数） × 6 个",
+   "bevel": "有剖口"
+  },
+  "435818373": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-211",
+   "state": "主体之外",
+   "role": "吊耳",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435818385": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-211",
+   "state": "主体之外",
+   "role": "吊耳",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434638075": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-224",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 6 个",
+   "bevel": "有剖口"
+  },
+  "435597801": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-229",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434827478": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-238",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "434831354": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-265",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø29 mm（孔组参数） × 4 个",
+   "bevel": "无剖口"
+  },
+  "434827463": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-270",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø29 mm（孔组参数） × 4 个",
+   "bevel": "无剖口"
+  },
+  "433875973": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-275",
+   "state": "主材",
+   "role": "上翼缘",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433938103": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-278",
+   "state": "主材",
+   "role": "腹板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø29 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "433938065": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-279",
+   "state": "主材",
+   "role": "腹板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 6 个",
+   "bevel": "无剖口"
+  },
+  "433876041": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-289",
+   "state": "主材",
+   "role": "腹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø150 mm（孔组参数） × 1 个",
+   "bevel": "无剖口"
+  },
+  "433875993": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-313",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433875999": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-313",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433876005": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-314",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433876011": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-314",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433876017": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-315",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433876023": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-315",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433876029": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-316",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433876035": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-316",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435823896": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-336",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435823911": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-336",
+   "state": "主体之外",
+   "role": "加劲板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "433875986": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-359",
+   "state": "主材",
+   "role": "下翼缘",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435585103": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435585117": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435585131": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435585145": {
+   "assembly": "T2-5GL-6",
+   "position": "T2-5B-377",
+   "state": "主体之外",
+   "role": "开孔附加板",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435302413": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-184",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø24 mm（孔组参数） × 16 个",
+   "bevel": "无剖口"
+  },
+  "435302424": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-184",
+   "state": "主体之外",
+   "role": "发现场对接夹板",
+   "shape": "方块",
+   "holes": "螺栓孔 Ø24 mm（孔组参数） × 16 个",
+   "bevel": "无剖口"
+  },
+  "436083713": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-212",
+   "state": "主材",
+   "role": "下翼缘",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "436084570": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-213",
+   "state": "主材",
+   "role": "上翼缘",
+   "shape": "异形",
+   "holes": "无孔",
+   "bevel": "有剖口"
+  },
+  "436083708": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-325",
+   "state": "主材",
+   "role": "腹板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø24 mm（孔组参数） × 8 个",
+   "bevel": "有剖口"
+  },
+  "435422840": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-369",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435422844": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-372",
+   "state": "主体之外",
+   "role": "焊接垫板",
+   "shape": "方块",
+   "holes": "无孔",
+   "bevel": "无剖口"
+  },
+  "435294764": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-96",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 4 个",
+   "bevel": "无剖口"
+  },
+  "435162926": {
+   "assembly": "T2-5GL-8",
+   "position": "T2-5B-97",
+   "state": "主体之外",
+   "role": "连接板",
+   "shape": "异形",
+   "holes": "螺栓孔 Ø26 mm（孔组参数） × 4 个",
+   "bevel": "无剖口"
+  }
+ }
+}
