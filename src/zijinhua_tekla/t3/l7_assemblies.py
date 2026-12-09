@@ -11,7 +11,8 @@ from . import layout
 from .l7_sections import sections
 from ..frozen_io import digest, read, write
 from .judge.section_main_material import unresolved_body_form
-from .l7_l8_material import attach_relation_issues, run as identify_material
+from .l7_l8_material import run as identify_material
+from .l7_membership import attach_relation_issues
 from ..geometry_facts.part_relations import relation_issues
 from ..geometry_facts.planar_shell import assembly_shell
 from ..geometry_facts.sections import end_lands_by_part

@@ -138,10 +138,10 @@ class StagedPartRoleTests(unittest.TestCase):
             roots = [r for r in roots if r["host"] != "w"]
         supports = panel_supports(p, [1.,0,0], roots, hosts)
         if external is not None:
-            from zijinhua_tekla.t3.roles import _joint_candidates
+            from zijinhua_tekla.t3.judge.joint_roles import joint_candidates
 
             p["boltGroups"] = []
-            return _joint_candidates("r",plate_data(p),p,dict(roots=roots,externalRelations=[external], panelSupports=supports),
+            return joint_candidates("r",plate_data(p),p,dict(roots=roots,externalRelations=[external], panelSupports=supports),
                 {"w":"腹板","f":"下翼缘"},
                 {"primary":{"direction":[1.,0,0]}},{},"H",hosts,{},None,{},{},[])
         return transverse_h_rib(supports, {"w":"腹板","f":"下翼缘"})

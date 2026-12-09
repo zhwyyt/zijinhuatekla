@@ -118,8 +118,8 @@ node tools/export_part_feature_workbook.mjs outputs/t3-main-material-review-2026
 - `src/zijinhua_tekla/`、`tests/`：正式识别代码及回归。T3 链按层分布：
   - `geometry_facts/`：L2 单件、L3 跨件和按站位的几何事实
   - `interpretation/`：只读已交付事实的解释函数
-  - `t3/`：各批跑阶段（`l1_source`、`l2_geometry`、`l4_features`、`l6_axes`、`l7_sections`、`l7_assemblies`、`l7_l8_material`、`attachments`、`roles`、`corbels`、`brackets`、`publish`），以及批次文件名 `layout`
-  - `t3/judge/`：主材成员、附件和零件角色的判定函数
+  - `t3/`：各批跑阶段（`l1_source`、`l2_geometry`、`l4_features`、`l6_axes`、`l7_sections`、`l7_assemblies`、`l7_membership`（L7 成员认定）、`l8_form`（L8 截面命名）、`l7_l8_material`（L7/L8 阶段编排）、`attachments`、`roles`、`corbels`、`brackets`、`publish`），以及批次文件名 `layout`
+  - `t3/judge/`：主材成员、附件和零件角色的判定函数，其中 `joint_roles` 负责附件板的节点角色
   - `trials/`：独立的几何试验，不在批跑链上
 
   `tools/` 中的同名脚本只保留命令行，参数不变。`classifiers/`、`pipeline/`、`adapters/`、`geom/` 以及 `reports/` 中的 Excel 与图纸模块属于旧 bundle 主线，已冻结。

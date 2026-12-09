@@ -11,7 +11,7 @@ from zijinhua_tekla.geometry_facts.sections import plate_layout_facts
 from zijinhua_tekla.t3.judge.section_main_material import follow_shared_wall_cells, match_section, strip, trace_body_sections
 from zijinhua_tekla.geometry_facts.body_occupancy import occupancy_facts, side_attachment_facts
 from zijinhua_tekla.interpretation.body_occupancy import local_occupancy, local_side_attachment
-from zijinhua_tekla.t3.l7_l8_material import settle_nonmembers
+from zijinhua_tekla.t3.l7_membership import settle_nonmembers
 
 
 class MainSectionTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class MainSectionTests(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from types import SimpleNamespace
         from unittest.mock import patch
-        from zijinhua_tekla.t3 import l7_l8_material as runner
+        from zijinhua_tekla.t3 import l7_l8_material as runner, l7_membership, l8_form
 
         plates = dict(web=box(-5,-50,5,50), top=box(-30,50,30,60), bottom=box(-30,-60,30,-50))
         axis = [0,0,1]
@@ -55,10 +55,10 @@ class MainSectionTests(unittest.TestCase):
             self.assertIn("endLandCandidates",json.loads((folder/"sample.json").read_bytes())["missingFacts"])
             with patch.object(naming,"match_section",return_value=[]), patch.object(naming,"flat_spine_roles",return_value={}):
                 self.assertEqual(result(), ("拼板（截面类型待定）",set(plates)))
-            with patch.object(runner, "name_plate_segment", return_value=(
+            with patch.object(l8_form, "name_plate_segment", return_value=(
                     "任意名称", dict.fromkeys(plates, "整体型材段"))):
                 self.assertEqual(result(), ("任意名称",set(plates)))
-            with patch.object(runner,"longitudinal_body",return_value=[]), patch.object(naming,"match_section") as name:
+            with patch.object(l7_membership,"longitudinal_body",return_value=[]), patch.object(naming,"match_section") as name:
                 self.assertEqual(result(), ("主体待核",set()))
                 name.assert_not_called()
             # The source below still includes every section polygon.

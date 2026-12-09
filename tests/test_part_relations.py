@@ -217,7 +217,7 @@ class PartRelationsTests(unittest.TestCase):
 
     def test_broad_host_and_external_side_contact_do_not_prove_strip_connects_assemblies(self):
         from zijinhua_tekla.t3.attachments import evidence
-        from zijinhua_tekla.t3.roles import _joint_candidates
+        from zijinhua_tekla.t3.judge.joint_roles import joint_candidates
 
         p = dict(slab(0,100,0,12,0,4),id="p",assemblyId="one",boltGroups=[])
         p["localGeometry"]["regions"][0]["broadFaceIds"] = ["top","bottom"]
@@ -229,7 +229,7 @@ class PartRelationsTests(unittest.TestCase):
         row = dict(roots=roots["p"],externalRelations=ext["p"])
         self.assertTrue(row["roots"][0]["contacts"] and row["externalRelations"][0]["contacts"])
         def role():
-            return _joint_candidates("p",plate_data(p),p,row,{"h":"主体板"},
+            return joint_candidates("p",plate_data(p),p,row,{"h":"主体板"},
                 {"primary":{"direction":[1,0,0]}},{},"BOX",parts,{},None,{},{},[],standalone=True)[0]
         self.assertEqual(role(),"待核")
         row["externalRelations"][0]["boltWitnesses"] = [dict(id=18,points=[[5,12,2]])]
@@ -297,7 +297,7 @@ class PartRelationsTests(unittest.TestCase):
             self.assertFalse(bearings())
 
     def test_preinstalled_backing_needs_one_finite_host_edge_and_upstream_strip_facts(self):
-        from zijinhua_tekla.t3.roles import _joint_candidates
+        from zijinhua_tekla.t3.judge.joint_roles import joint_candidates
         from zijinhua_tekla.reports.part_role_review import _explain
 
         def evaluate(y0, y1, *, second=False, missing=False, erase_witness=False, holes=False,
@@ -327,7 +327,7 @@ class PartRelationsTests(unittest.TestCase):
                 row["hostOuterEdgeRuns"] = hits
                 row["singleHostCutRoots"] = single_host_cut_roots(hits, parts)
             records = {frozenset(("strip","host")):[19]} if welds and welds[0]["secondaryObject"]["value"]["id"]=="host" else {}
-            return _joint_candidates("strip",plate_data(strip),strip,row,body={"host":"主体板"},
+            return joint_candidates("strip",plate_data(strip),strip,row,body={"host":"主体板"},
                 sections=dict(primary=dict(direction=[1,0,0])),findings={},
                 system="BOX",geometry=parts,welds=records,template=None,bounds={},local_links={},adjacent=[])
 

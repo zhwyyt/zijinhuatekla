@@ -118,6 +118,18 @@
 - 新基线为 `refactor-replay-20261209/base-a`，修复前的基线保留为 `base-a-before-order-fix`。
 - `replay_chain.py` 默认仍固定种子 0，可用环境变量 `PYTHONHASHSEED` 改变种子。
 
+## 第 6 批：L7/L8 分文件，节点角色规则移入 judge（本轮实测）
+
+- `t3/l7_l8_material.py` 拆成三份：
+  - `l7_membership.py`：`identify_body`、`settle_nonmembers`、`attach_relation_issues`
+  - `l8_form.py`：`describe_body`
+  - 原文件只留阶段编排：`run`、`main`、`write_report`
+- `t3/roles.py` 的 `_joint_candidates` 移到 `t3/judge/joint_roles.py`，改名为 `joint_candidates`（原先就被测试跨模块导入）。它和其他判定模块一样，直接调用事实层的测量函数。
+- 函数体按原文移动，只调整了导入。测试 `test_section_name_cannot_change_membership` 的替换目标随函数改到 `l8_form`、`l7_membership`。这条测试验证的正是"L8 命名不能改变 L7 成员"。
+- 验证：
+  - 全套测试 519 项通过，14 项跳过；归属检查 18 个登记函数、0 条问题。
+  - 三批回放与上一提交逐字节一致。
+
 ## 第 5 批：吊耳、夹板几何迁移与 L7 文字依赖核查（本轮实测）
 
 **吊耳。** `t3/roles.py` 改为调用 `geometry_facts.installed_eye.installed_eye_contours` 测量，输入沿用原口径：附件根部接触、本构件邻件、角色阶段的吊耳模板。判定函数 `judge.lifting_lug` 只读第一个测得的轮廓及其净空是否被挡。

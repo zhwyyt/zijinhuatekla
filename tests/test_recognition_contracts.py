@@ -7,7 +7,7 @@ from test_staged_part_roles import slab
 from zijinhua_tekla.interpretation.instance_directions import instance_directions
 from zijinhua_tekla.t3.judge.plate_joint_roles import plate_data, solid_points
 from zijinhua_tekla.t3.judge.review_features import part_features
-from zijinhua_tekla.t3.roles import _joint_candidates
+from zijinhua_tekla.t3.judge.joint_roles import joint_candidates
 
 
 def folded_plate_without_confirmed_faces():
@@ -68,7 +68,7 @@ def backing_role(welds, under_joint=True, half_width=10):
     from zijinhua_tekla.t3.judge.plate_joint_roles import local_contacts
     row = dict(roots=roots, externalRelations=[])
     row["jointLands"] = joint_land_facts("strip",plate_data(strip),local_contacts("strip", row),geometry,bounds)
-    return _joint_candidates(
+    return joint_candidates(
         "strip", plate_data(strip), strip, row,
         body={},  sections=dict(primary=dict(direction=[1, 0, 0])),
         findings={}, system="BOX", geometry=geometry, welds=welds, template=None,

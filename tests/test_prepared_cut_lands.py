@@ -2,7 +2,7 @@ import unittest
 
 from zijinhua_tekla.geometry_facts.prepared_cut_lands import backed_cut_lands
 from zijinhua_tekla.geometry_facts.material_boundary import plate_data
-from zijinhua_tekla.t3.roles import _joint_candidates
+from zijinhua_tekla.t3.judge.joint_roles import joint_candidates
 from test_staged_part_roles import slab
 
 
@@ -100,7 +100,7 @@ class PreparedCutLandsTest(unittest.TestCase):
         strip["boltGroups"] = []
         row = dict(roots=roots,externalRelations=[],jointLands={})
         def decide(welds):
-            return _joint_candidates("strip", data, strip, row, {"host":"腹板"}, {}, {}, "H",
+            return joint_candidates("strip", data, strip, row, {"host":"腹板"}, {}, {}, "H",
                                      geometry, welds, None, {}, {}, [])[0]
         self.assertEqual(decide({}), "待核")
         row["backedCutLands"] = lands
