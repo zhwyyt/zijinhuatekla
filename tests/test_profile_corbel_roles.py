@@ -208,6 +208,38 @@ class ProfileCorbelRolesTests(unittest.TestCase):
         self.assertFalse(result["units"])
         self.assertEqual(len(case["attachments"]["profileBranches"]), len(result["review"]))
 
+    def test_two_corbels_bridged_by_a_welded_plate_split_per_joint(self):
+        # T2-3GKZ-4 (2026-12-09 benchmark): two plate H corbels, each bolted to its own beam, with a
+        # thin plate welded across both top flanges and hangers on it.
+        from zijinhua_tekla.t3.judge.profile_corbel_roles import _split_by_interface
+        rows = {p: dict(roots=[{"host": "wall"}] if p[0] in "ftwb" else []) for p in
+                ["fA", "tA", "wA", "sA", "cA", "fB", "tB", "wB", "sB", "cB", "bridge", "hanger"]}
+        rows["hanger"]["roots"] = []
+        edges = [(x+u, y+u) for u in "AB" for x, y in
+                 [("c","f"),("c","t"),("c","w"),("s","f"),("s","t"),("s","w"),("f","w"),("t","w")]]
+        welded = [("tA","bridge"), ("tB","bridge"), ("bridge","hanger")]
+        interfaces = {"cA": {"beam1": [1]}, "cB": {"beam2": [2]}}
+        units = _split_by_interface(sorted(rows), interfaces, rows, {e: [] for e in edges}, welded)
+        self.assertEqual([sorted(u) for u, _ in units],
+                         [sorted(["cA","fA","sA","tA","wA"]), sorted(["cB","fB","sB","tB","wB"])])
+        self.assertEqual([list(own) for _, own in units], [["cA"], ["cB"]])
+        # One joint, or one counterpart for both, keeps the cluster whole.
+        self.assertIsNone(_split_by_interface(sorted(rows), {"cA": {"beam1": [1]}}, rows, {e: [] for e in edges}, welded))
+        self.assertIsNone(_split_by_interface(sorted(rows), {"cA": {"beam": [1]}, "cB": {"beam": [2]}},
+                                              rows, {e: [] for e in edges}, welded))
+        # Cores that would overlap are not split.
+        edges.append(("cA", "wB"))
+        self.assertIsNone(_split_by_interface(sorted(rows), interfaces, rows, {e: [] for e in edges}, welded))
+
+    def test_plates_around_an_h_spine_are_named_by_joint_and_support(self):
+        from zijinhua_tekla.t3.judge.profile_corbel_roles import _unit_plate_roles
+        spine = {"w": "牛腿腹板", "f1": "牛腿翼缘", "f2": "牛腿翼缘"}
+        geometry = {p: dict(family="直板") for p in ["w","f1","f2","joint","stiff","loose"]}
+        edges = [("joint","w"),("joint","f1"),("joint","f2"),("stiff","w"),("stiff","f1"),("stiff","f2"),("loose","f1")]
+        roles = _unit_plate_roles(list(geometry), spine, {"joint": {}}, geometry, edges)
+        self.assertEqual(roles, {"joint": "牛腿连接板", "stiff": "牛腿加劲板"})
+        self.assertEqual(_unit_plate_roles(list(geometry), {}, {"joint": {}}, geometry, edges), {})
+
     def test_plate_built_corbel_uses_connected_section_and_host_root(self):
         geometry = {
             "host": plate_box("host",(-100,0,-100,500,-100,1000),"right",

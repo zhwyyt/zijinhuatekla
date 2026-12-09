@@ -82,7 +82,7 @@ def automatic(root):
         ledger, feature = ledgers.get(p["id"], {}), features.get(p["id"], {})
         parts[p["id"]] = dict(state=STATE.get(ledger.get("state"), ledger.get("state")), role=name(p["role"]),
                               shape=feature.get("shape"), holes=feature.get("holes"), bevel=feature.get("bevel"))
-    units = Counter(u.get("assembly") for u in roles.get("corbelUnits", []))
+    units = Counter(u.get("assembly") or u["unitId"].split("/")[0] for u in roles.get("corbelUnits", []))
     assemblies = {}
     for label, s in read(root/"构件试跑汇总.json").items():
         form = s.get("bodyForm") or {}

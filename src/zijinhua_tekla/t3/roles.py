@@ -16,7 +16,7 @@ from .judge.plate_joint_roles import plate_data, solid_points
 from .judge.section_plate_roles import compound_ribs, section_findings
 from .judge.joint_roles import joint_candidates
 from .judge.splice_plates import bolt_stack, splice_candidates, splice_joints
-from .judge.profile_corbel_roles import assembly_corbel_roles
+from .judge.profile_corbel_roles import assembly_corbel_roles, prepare_corbel_evidence
 
 
 def supplement_joint_geometry(path, manifest, geometry):
@@ -172,7 +172,9 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
             facts[pid]["compoundRib"] = proof
         kinds = {v for pat,v in configs.items() if fnmatchcase(name,pat)}
         host_type = kinds.pop() if len(kinds)==1 else None
-        corbels = assembly_corbel_roles(att,parts,host_type,scans["primary"]["direction"],assignments)
+        # Candidate-dependent corbel measurements, as the stand-alone corbel stage produces them.
+        corbel_input = prepare_corbel_evidence(att,parts,scans["primary"]["direction"],assignments)
+        corbels = assembly_corbel_roles(corbel_input,parts,host_type,scans["primary"]["direction"],assignments)
         units.extend(corbels["units"])
         branch_review.extend(dict(assembly=name,**r) for r in corbels["review"])
         corbel_members = corbels["materialInstances"]

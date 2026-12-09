@@ -126,6 +126,15 @@ def recognize_profile_corbels(attachments, geometry, host_type):
                 review=review, materialInstances=inventory)
 
 
+def _clusters(attachments, splice_ids):
+    rows = attachments["parts"]
+    exterior = {p for p,r in rows.items() if r["spatialState"] in ("主体外侧","跨主体包络")}
+    pairs = _contact_index(attachments)
+    joined = [e["parts"] for c in attachments["modelComponents"] for e in c["internalRelations"]
+              if e["relations"]]
+    return attachment_clusters(exterior-set(splice_ids), [*pairs,*joined]), pairs, joined
+
+
 def _component_candidates(attachments, splice_ids):
     rows = attachments["parts"]
     occupied = {p for b in attachments["profileBranches"].values()
@@ -143,10 +152,31 @@ def _component_candidates(attachments, splice_ids):
         interfaces = {p:_external_joints(rows[p]) for p in members if _external_joints(rows[p])}
         if not interfaces:
             continue
-        yield members, interfaces, pairs, joined
+        units = _split_by_interface(members, interfaces, rows, pairs, joined)
+        for unit, own in units or [(members, interfaces)]:
+            yield unit, own, pairs, joined
 
 
-def _resolved_members(members, interfaces, rooted, pairs, joined):
+def _split_by_interface(members, interfaces, rows, pairs, joined):
+    """Separate a cluster whose outer joints reach different members into one unit per joint.
+
+    Each unit is the core its own joint reaches down to the rooted parts, without absorbing welded
+    neighbours (a part welded to two units would join both). Cores must not overlap and each must be
+    rooted; parts left between them belong to no single unit and are judged on their own.
+    """
+    if len(interfaces) < 2 or len({q for v in interfaces.values() for q in v}) < 2:
+        return None
+    rooted = {p for p in members if rows[p]["roots"]}
+    reached = [(p, _resolved_members(members, {p: interfaces[p]}, rooted, pairs, joined, absorb_joined=False))
+               for p in sorted(interfaces)]
+    owned = [unit for _, unit in reached]
+    if (any(not unit & rooted for unit in owned)
+            or sum(len(unit) for unit in owned) != len(set().union(*owned))):
+        return None
+    return [(sorted(unit), {p: interfaces[p]}) for p, unit in reached]
+
+
+def _resolved_members(members, interfaces, rooted, pairs, joined, absorb_joined=True):
     resolved = set(interfaces)
     neighbours = {p:set() for p in members}
     for a,b in [*pairs,*joined]:
@@ -167,8 +197,9 @@ def _resolved_members(members, interfaces, rooted, pairs, joined):
         frontier = {q for p in frontier for q in parents.get(p,())} - resolved
     while True:
         additions = {p for p in members if len(neighbours[p] & resolved) >= 2}
-        additions.update(p for a,b in joined for p,q in ((a,b),(b,a))
-                         if p in neighbours and q in resolved)
+        if absorb_joined:
+            additions.update(p for a,b in joined for p,q in ((a,b),(b,a))
+                             if p in neighbours and q in resolved)
         if additions <= resolved:
             break
         resolved.update(additions)
@@ -236,6 +267,8 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
         spine, unit_review = _section_roles(section)
         for p,role in spine.items():
             roles[p]["role"] = role
+        for p,role in _unit_plate_roles(members, spine, interfaces, geometry, [*pairs,*joined]).items():
+            roles[p]["role"] = role
         unit = dict(unitId=unit_id,type=host_type+"牛腿",core=core,members=members,roles=roles,
                     edgeBearings=[],
                     adjacentCandidates=peripheral,externalJoints=interfaces,rootState="根部端面投影邻近",
@@ -247,6 +280,16 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
         result["units"].append(unit)
         for p in members:
             result["materialInstances"][p]=dict(part=geometry[p]["part"],unitRoles={unit_id:roles[p]["role"]})
+    # Parts left between two or more corbels split out of one cluster are attachments of those corbels.
+    clusters, *_ = _clusters(attachments, splice_ids)
+    for cluster in clusters:
+        inside = [u for u in result["units"] if set(u["members"]) <= set(cluster)]
+        if len(inside) < 2:
+            continue
+        for p in set(cluster) - set().union(*(u["members"] for u in inside)):
+            if p not in result["materialInstances"]:
+                result["materialInstances"][p] = dict(part=geometry[p]["part"],
+                                                      unitRoles={u["unitId"]: "牛腿附件" for u in inside})
     return result
 
 
@@ -281,6 +324,28 @@ def _substantial_web_contact(witnesses):
         if hit["coverage"]>=.5:
             return True, None
     return False, None
+
+
+def _unit_plate_roles(members, spine, interfaces, geometry, edges):
+    """Name the plates around an H spine: the outer joint plate and plates held by web and both flanges."""
+    if not spine:
+        return {}
+    web = {p for p, role in spine.items() if role == "牛腿腹板"}
+    flanges = {p for p, role in spine.items() if role == "牛腿翼缘"}
+    touches = {p: set() for p in members}
+    for a, b in edges:
+        if a in touches and b in touches:
+            touches[a].add(b)
+            touches[b].add(a)
+    roles = {}
+    for p in members:
+        if p in spine or geometry[p]["family"] not in ("直板", "轮廓板"):
+            continue
+        if p in interfaces:
+            roles[p] = "牛腿连接板"
+        elif web | flanges <= touches[p]:
+            roles[p] = "牛腿加劲板"
+    return roles
 
 
 def _section_roles(section):
