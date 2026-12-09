@@ -10,6 +10,7 @@ import numpy as np
 from ..frozen_io import digest, read, target_ids, write
 from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.installed_eye import installed_eye_contours
+from ..geometry_facts.splice_layout import splice_layout
 from ..geometry_facts.material_boundary import verify_probe_vertices
 from ..interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint
 from ..interpretation.terminal_plate import terminal_hosts
@@ -18,7 +19,7 @@ from .judge.plate_joint_roles import (
     transverse_h_rib, opposite_edge_connection,
 )
 from .judge.section_plate_roles import compound_ribs, section_findings, sustained
-from .judge.splice_plates import bolt_stack, splice_joints
+from .judge.splice_plates import bolt_stack, splice_candidates, splice_joints
 from .judge.profile_corbel_roles import assembly_corbel_roles
 from ..interpretation.node_roles import primary_node_role
 
@@ -69,7 +70,9 @@ def r1_splices(context, connections, geometry, axes, main_ids, bolt_stack_facts)
                 stack = bolt_stack(bolt_stack_facts.get(str(b["id"]), {}))
                 if stack:
                     stacks[b["id"]] = stack
-    return splice_joints(stacks, plates, axes, main_ids)
+    candidates = splice_candidates(stacks, plates.keys(), axes.keys(), main_ids)
+    layouts = [splice_layout(c["covers"], c["ends"], plates, axes[c["axisPart"]]) for c in candidates]
+    return splice_joints(candidates, layouts)
 
 
 def _joint_candidates(pid, plate, part, row, body, sections, findings, system,

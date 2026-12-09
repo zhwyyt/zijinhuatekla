@@ -120,19 +120,6 @@
       "intersection"
     ]
   },
-  "src/zijinhua_tekla/t3/judge/splice_plates.py#splice_joints": {
-    "digest": "c8d1fe7874d778d24c54df9992e2a9ed554badd1e3dfc1ec2eb4c1b8cca6698e",
-    "operations": [
-      "@",
-      "Point",
-      "basis",
-      "buffer",
-      "convex_hull",
-      "covers",
-      "difference",
-      "intersection"
-    ]
-  },
   "src/zijinhua_tekla/t3/l1_source.py#assembly_context": {
     "digest": "77e9c02782cbe75a0d2bc9255adeef344fc403a944f4bbbe1c37195977cb35cd",
     "operations": [

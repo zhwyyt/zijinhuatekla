@@ -3,9 +3,7 @@ from collections import defaultdict
 from itertools import combinations
 
 import numpy as np
-from shapely.geometry import MultiPoint, Point
 
-from ...geometry_facts.sections import basis
 from ... import tolerances as tol
 
 
@@ -20,61 +18,54 @@ def bolt_stack(record):
     return members, np.asarray(record["normal"]), np.asarray(record["points"])
 
 
-def splice_joints(stacks, plates, axes, main_ids):
-    """Require two distinct bolt zones sharing both outer plates, with the ears between them."""
+def splice_candidates(stacks, plate_ids, axis_ids, main_ids):
+    """Pair three-part bolt stacks by their two outer covers; keep pairs with a measured ear at each end."""
     by_pair = defaultdict(dict)
     for bolt, (members, normal, points) in stacks.items():
         for covers in combinations(sorted(members), 2):
-            ear, = members.difference(covers)
+            ear, = members - set(covers)
             by_pair[covers].setdefault(ear, []).append((bolt, normal, points))
-    results = []
+    candidates = []
     for covers, ends in by_pair.items():
-        if len(ends) != 2 or any(i not in plates for i in covers):
+        if len(ends) != 2 or any(i not in plate_ids for i in covers):
             continue
         ears = sorted(ends)
-        if main_ids.intersection((*ears, *covers)):
+        if main_ids & {*ears, *covers}:
             continue
-        known = [i for i in ears if i in axes and i in plates]
+        known = [i for i in ears if i in axis_ids and i in plate_ids]
         if not known:
             continue
-        normal = ends[ears[0]][0][1]
-        if any(abs(n @ normal) < tol.ALIGNED_COS_2_6 for group in ends.values() for _, n, _ in group):
+        candidates.append(dict(covers=list(covers), ears=ears, ends=ends, axisPart=known[0],
+                               verifiedEarSolids=[i for i in ears if i in plate_ids]))
+    return candidates
+
+
+def splice_joints(candidates, layouts):
+    """Require two distinct bolt zones sharing both outer plates, with the ears between them."""
+    results = []
+    for candidate, fact in zip(candidates, layouts):
+        if fact["normalAlignmentMin"] < tol.ALIGNED_COS_2_6:
             continue
-        ranges = [np.sort(plates[i] @ normal)[[0,-1]] for i in covers]
-        lower, upper = sorted(ranges, key=lambda r:r[0])
+        lower, upper = fact["coverLayersMm"]
         if upper[0] <= lower[1]:
             continue
         between = np.array([lower[1], upper[0]])
         # Finite solids constrain both surfaces of every available ear.
-        if any(max(abs(np.sort(plates[i] @ normal)[[0,-1]] - between)) > tol.SNAP_MM
-               for i in ears if i in plates):
+        if any(max(abs(np.array(layer) - between)) > tol.SNAP_MM for layer in fact["earLayersMm"].values()):
             continue
-        bolt_points = [np.concatenate([p for _, _, p in ends[i]]) for i in ears]
-        uv = basis(normal)
-        origin = bolt_points[0][0]
-        def contains_axes(pid, points):
-            outline = MultiPoint((plates[pid]-origin) @ uv).convex_hull.buffer(tol.SNAP_MM)
-            return all(outline.covers(Point(q)) for q in (points-origin) @ uv)
-        if any(not contains_axes(i, np.vstack(bolt_points)) for i in covers):
+        if not fact["coversHoldBolts"] or not fact["earsHoldOwnBolts"]:
             continue
-        if any(not contains_axes(i, p) for i,p in zip(ears,bolt_points) if i in plates):
-            continue
-        axis = axes[known[0]]
-        zones = sorted((float(min(p @ axis)), float(max(p @ axis))) for p in bolt_points)
+        zones = fact["boltZonesMm"]
         if zones[0][1] >= zones[1][0] - tol.SNAP_MM:
             continue
-        if abs(axis @ normal) > tol.PERP_COS_12:
+        if abs(fact["axisNormalCos"]) > tol.PERP_COS_12:
             continue
         # A splice lug must terminate before the opposite bolt zone. A continuous
         # host wall/web traversing both zones is not an ear.
-        for index, ear in enumerate(ears):
-            if ear in plates:
-                extent = plates[ear] @ axis
-                opposite = bolt_points[1-index] @ axis
-                if min(extent)-tol.SNAP_MM <= np.mean(opposite) <= max(extent)+tol.SNAP_MM:
-                    break
-        else:
-            results.append(dict(ears=ears, covers=list(covers),
-                                boltGroups=sorted(b for group in ends.values() for b,_,_ in group),
-                                verifiedEarSolids=[i for i in ears if i in plates]))
+        if any(span["extentMm"][0]-tol.SNAP_MM <= span["oppositeBoltMeanMm"] <= span["extentMm"][1]+tol.SNAP_MM
+               for span in fact["earSpans"]):
+            continue
+        results.append(dict(ears=candidate["ears"], covers=candidate["covers"],
+                            boltGroups=sorted(b for group in candidate["ends"].values() for b, _, _ in group),
+                            verifiedEarSolids=candidate["verifiedEarSolids"]))
     return results

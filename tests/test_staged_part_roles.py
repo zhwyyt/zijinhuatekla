@@ -16,7 +16,8 @@ from zijinhua_tekla.geometry_facts.sections import cavity_facts
 from zijinhua_tekla.geometry_facts.internal_plate_sections import internal_plate_section_facts
 from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_stack_measurements
 from zijinhua_tekla.geometry_facts.installed_eye import installed_eye_contours
-from zijinhua_tekla.t3.judge.splice_plates import bolt_stack, splice_joints
+from zijinhua_tekla.geometry_facts.splice_layout import splice_layout
+from zijinhua_tekla.t3.judge.splice_plates import bolt_stack, splice_candidates, splice_joints
 
 
 from zijinhua_tekla.geometry_facts.joint_lands import adjacent_cut_root, coplanar_land_pairs, opposing_cut_root
@@ -198,13 +199,17 @@ class StagedPartRoleTests(unittest.TestCase):
         parts = {p:plate_data(slab(-2,2,lo,hi,z0,z1))["points"] for p,lo,hi,z0,z1 in
                  [("a",1,5,-1,1),("b",-5,-1,-1,1),("left",-5,5,-2,-1),("right",-5,5,1,2)]}
         axes = {"a":np.array([0,1,0])}
-        joint, = splice_joints(groups,parts,axes,set())
+        def splices(groups, main_ids):
+            candidates = splice_candidates(groups,parts.keys(),axes.keys(),main_ids)
+            layouts = [splice_layout(c["covers"],c["ends"],parts,axes[c["axisPart"]]) for c in candidates]
+            return splice_joints(candidates,layouts)
+        joint, = splices(groups,set())
         self.assertEqual(joint["ears"],["a","b"])
         self.assertEqual(joint["covers"],["left","right"])
-        self.assertFalse(splice_joints(groups,parts,axes,{"b"}))
-        self.assertFalse(splice_joints({1:groups[1]},parts,axes,set()))
+        self.assertFalse(splices(groups,{"b"}))
+        self.assertFalse(splices({1:groups[1]},set()))
         parts["right"] += [50,0,0]
-        self.assertFalse(splice_joints(groups,parts,axes,set()))
+        self.assertFalse(splices(groups,set()))
         facts = bolt_stack_measurements([dict(identity=dict(id=3),properties={"Bolt":{"value":False}})])
         self.assertIsNone(bolt_stack(facts["3"]))
 
