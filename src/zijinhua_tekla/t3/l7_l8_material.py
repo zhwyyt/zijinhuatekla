@@ -145,7 +145,7 @@ def identify_body(section,candidate,parts,normals,links,lands,frames,ledger):
             continue
         plate_groups.append((frozenset(members),tuple(indices)))
         for i in indices:
-            frames[i]["roles"] = dict.fromkeys(members,"主体板")
+            frames[i]["roles"] = dict.fromkeys(sorted(members),"主体板")
             for pid in members:
                 ledger[pid]["hits"].append(dict(scan=0,stationMm=frames[i]["stationMm"],role="主体板"))
                 ledger[pid]["reason"]="按零件实例沿主体轴连续追踪，实材在多个相邻站位组成主体"

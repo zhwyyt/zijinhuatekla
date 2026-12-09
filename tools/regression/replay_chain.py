@@ -23,8 +23,8 @@ INPUTS = ("batch", "selection", "host-types.json")
 def stage(root, log, *args):
     env = dict(os.environ, PYTHONPATH=str(REPO/"src"),
                PYTHONUTF8="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
-               # Some writers still iterate sets; a fixed seed makes two replays byte-comparable.
-               PYTHONHASHSEED="0")
+               # Fixed by default so two replays are byte-comparable; set PYTHONHASHSEED to vary it.
+               PYTHONHASHSEED=os.environ.get("PYTHONHASHSEED", "0"))
     with (root/f"{log}.log").open("w", encoding="utf8") as f:
         code = subprocess.run([sys.executable, "-u", *map(str, args)], stdout=f, stderr=subprocess.STDOUT,
                               cwd=REPO, env=env).returncode

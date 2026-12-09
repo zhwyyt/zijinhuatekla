@@ -79,7 +79,7 @@ def source_labels(batch, manifest, ids):
     """Read model-authored descriptions after predicting groups, for independent comparison."""
     hashes = {f["path"]: f["sha256"] for f in manifest["files"]}
     labels = {}
-    for pid in ids:
+    for pid in sorted(ids):
         key = f"parts/{pid}.json"
         if key not in hashes:
             continue

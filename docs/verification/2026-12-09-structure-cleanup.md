@@ -92,7 +92,21 @@
 
 本机 `pip install -e` 指向 `I:\tmp\zijinhuatekla-part-drawing-engine\src`。不设 `PYTHONPATH=src` 直接运行时，导入的是那份旧出图代码。`offline.py` 和 `replay_chain.py` 显式设置了 PYTHONPATH，不受影响。
 
+## 输出顺序固定（用户确认后修复，会改变文件字节）
+
+此前同一份输入每次运行写出的文件字节可能不同，原因有两处，都是遍历集合时顺序随字符串哈希种子变化：
+
+- `t3/l7_l8_material.identify_body` 用成员集合生成每站的 `roles`。台账 JSON 的键顺序和主材报告里的成员排列因此每次不同，附件记录的 `ledgerSha256` 也跟着变。现改为 `dict.fromkeys(sorted(members), ...)`。
+- `t3/attachments.source_labels` 遍历 ID 集合生成 `sourceLabels`。下游只按 ID 取值，但键顺序每次不同。现改为按 ID 排序遍历。
+
+本轮实测：
+
+- 修复后分别用 `PYTHONHASHSEED=1` 和 `PYTHONHASHSEED=2` 全链回放三个批次，产物逐字节一致（不含日志）。
+- 与修复前的基线按值比较，只有 T2-3GKZ-12 两处不同：附件的 `ledgerSha256`，以及主材报告中 3 行的成员排列。台账按值完全相同，报告按名单排序后也一致。
+- 全套测试 519 项通过，14 项跳过；归属检查 0 条问题。
+- 新基线为 `refactor-replay-20261209/base-a`，修复前的基线保留为 `base-a-before-order-fix`。
+- `replay_chain.py` 默认仍固定种子 0，可用环境变量 `PYTHONHASHSEED` 改变种子。
+
 ## 待用户决定（会改变输出的问题）
 
-1. **输出顺序不确定。** 混合柱的主材工作报告（`work/*/membership/*.md`）按集合迭代顺序列出成员。台账 JSON 的键顺序也随字符串哈希种子变化，导致附件中 `ledgerSha256` 每次运行都不同。识别结论不变。修复方法是写出前排序，但会改变现有文件字节和摘要。
-2. **写出格式不统一。** 同一条链中，JSON 产物分别用紧凑分隔、默认分隔和缩进 2 三种格式写出。统一格式会改变文件字节，以及所有引用这些文件的 `*Sha256`。
+1. **写出格式不统一。** 同一条链中，JSON 产物分别用紧凑分隔、默认分隔和缩进 2 三种格式写出。统一格式会改变文件字节，以及所有引用这些文件的 `*Sha256`。
