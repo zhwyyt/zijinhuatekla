@@ -118,6 +118,18 @@
 - 新基线为 `refactor-replay-20261209/base-a`，修复前的基线保留为 `base-a-before-order-fix`。
 - `replay_chain.py` 默认仍固定种子 0，可用环境变量 `PYTHONHASHSEED` 改变种子。
 
+## 第 4 批：分开 T3 判定、试验与旧主线（本轮实测）
+
+- `classifiers/` 中 9 个 T3 判定模块移到 `t3/judge/`：`section_main_material`、`body_membership`、`profile_body_sections`、`attachment_regions`、`profile_corbel_roles`、`plate_joint_roles`、`section_plate_roles`、`splice_plates`、`review_features`。
+- 4 个试验模块移到 `trials/`：`native_section_trial`、`direction_groups`、`local_direction_groups`、`local_plate_geometry`。现在 `classifiers/` 只剩旧主线的模块。
+- `reports/profile_corbels.py`、`reports/support_brackets.py` 移到 `t3/corbels.py`、`t3/brackets.py`。`reports/` 只剩复核页渲染和旧主线报表。
+- `profile_body_sections` 原先经试验模块 `direction_groups` 取得 `_interval_union`，现在直接从 `geometry_facts.directions` 导入，是同一个函数。
+- 归属检查器扫描路径和清单键都已改为新路径。"事实层不得反向依赖"的禁止名单加入 `t3` 和 `trials`，保持原规则的本意。
+- 验证：
+  - 全套测试 519 项通过，14 项跳过；归属检查 20 个登记函数、0 条问题。
+  - 各命令行入口的 `--help` 均能正常启动。
+  - 三批回放与基线逐文件一致；`native.json` 只差源码摘要，来自上一轮 `l1_source.py` 的改动。
+
 ## JSON 写出统一（用户确认后实施，会改变中间文件字节）
 
 T3 链中所有 JSON 写出都改为调用 `frozen_io.write(path, payload, indent=None)`，按用途分两种排版：

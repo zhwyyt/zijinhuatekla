@@ -2,8 +2,8 @@
 from collections import defaultdict
 from itertools import combinations
 
-from ..geometry_facts.sections import flat_spine_layout, plate_layout_facts, strip_facts
-from .. import tolerances as tol
+from ...geometry_facts.sections import flat_spine_layout, plate_layout_facts, strip_facts
+from ... import tolerances as tol
 
 import numpy as np
 from shapely.geometry import shape

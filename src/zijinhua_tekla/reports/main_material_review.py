@@ -1,5 +1,5 @@
 """Present the frozen main-material ledger alongside the same instances' solids."""
-from ..classifiers.review_features import verify_feature_batch, part_features
+from ..t3.judge.review_features import verify_feature_batch, part_features
 from ..frozen_io import read
 from .part_role_review import _mesh, write_review_page
 

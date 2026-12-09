@@ -44,7 +44,7 @@ python tools/run_attachment_units.py <冻结批次目录> <实例几何证据.js
 
 2026-11-17新增独立OCP几何内核试验：5个平面直边样例及45个剖面对照通过；用户随后要求处理曲线/曲面，现已有3个带来源重建候选及8项专项测试，曲面全域验收仍待完成。尚未接入正式识别或解决原124件形态缺口。见[平面验证](docs/verification/2026-11-17-planar-cad-kernel-trial.md)及[曲面验证](docs/verification/2026-11-17-curved-geometry-trial.md)。
 
-2026-11新增独立R1快照几何试跑入口：`python -m zijinhua_tekla.classifiers.native_section_trial --batch <R1目录> --assembly-id <实例ID> --output <新JSON路径>`。输出候选轴、逐件真实截面和组合内外环；不生成主材确认标签，不接入下述正式GUI/Excel链。数据范围、0.1 mm与建模间隙的区别、测试及当前未决项见[试跑记录](docs/verification/2026-11-16-t3-native-section-trial.md)。
+2026-11新增独立R1快照几何试跑入口：`python -m zijinhua_tekla.trials.native_section_trial --batch <R1目录> --assembly-id <实例ID> --output <新JSON路径>`。输出候选轴、逐件真实截面和组合内外环；不生成主材确认标签，不接入下述正式GUI/Excel链。数据范围、0.1 mm与建模间隙的区别、测试及当前未决项见[试跑记录](docs/verification/2026-11-16-t3-native-section-trial.md)。
 
 第①步方向分组当前**未验收**：T3-P-4918局部识别已通过，局部段分组接入草稿已有基础测试；三个选定构件共511件中仍有124件几何未解释，须先补齐当前样本，不能只推进已支持的部分。见[三构件审计](docs/verification/2026-11-17-selected-sample-geometry-audit.md)。单件核验入口：`python tools/run_local_plate_geometry.py --batch <R1目录> --part-id <实例ID> --output <新JSON路径>`；仅输出局部几何事实，不生成主材或工艺结论。此前单件范围见[局部几何验证](docs/verification/2026-11-16-local-plate-geometry-step1.md)。
 
@@ -117,10 +117,12 @@ node tools/export_part_feature_workbook.mjs outputs/t3-main-material-review-2026
 
 - `src/zijinhua_tekla/`、`tests/`：正式识别代码及回归。T3 链按层分布：
   - `geometry_facts/`：L2 单件、L3 跨件和按站位的几何事实
-  - `interpretation/`、`classifiers/`：解释与判定函数
-  - `t3/`：各批跑阶段（`l1_source`、`l2_geometry`、`l4_features`、`l6_axes`、`l7_sections`、`l7_assemblies`、`l7_l8_material`、`attachments`、`roles`、`publish`），以及批次文件名 `layout`
+  - `interpretation/`：只读已交付事实的解释函数
+  - `t3/`：各批跑阶段（`l1_source`、`l2_geometry`、`l4_features`、`l6_axes`、`l7_sections`、`l7_assemblies`、`l7_l8_material`、`attachments`、`roles`、`corbels`、`brackets`、`publish`），以及批次文件名 `layout`
+  - `t3/judge/`：主材成员、附件和零件角色的判定函数
+  - `trials/`：独立的几何试验，不在批跑链上
 
-  `tools/` 中的同名脚本只保留命令行，参数不变。`classifiers/` 里的 box/composite/member 等模块属于旧 bundle 主线，已冻结。
+  `tools/` 中的同名脚本只保留命令行，参数不变。`classifiers/`、`pipeline/`、`adapters/`、`geom/` 以及 `reports/` 中的 Excel 与图纸模块属于旧 bundle 主线，已冻结。
 - `docs/design/`：当前设计与验收要求；`docs/verification/`：验证证据与历史记录。
 - `cache/`、`outputs/` 及根目录 CAD/Excel：被忽略的本地业务现场，不是版本基线。
 - 零件出图单独保留在 `I:\tmp\zijinhuatekla-part-drawing-engine`、`codex/offline-part-drawing-engine`，后续独立开发。

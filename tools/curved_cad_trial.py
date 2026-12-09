@@ -24,7 +24,7 @@ from OCP.TopoDS import TopoDS, TopoDS_Edge
 from OCP.gp import gp_Pnt, gp_Dir, gp_Pln, gp_Ax2, gp_Vec, gp_Trsf, gp_Circ
 
 from tools.planar_cad_trial import children, measure, build_solid, NUM
-from zijinhua_tekla.classifiers.native_section_trial import prepare_part, read
+from zijinhua_tekla.trials.native_section_trial import prepare_part, read
 
 
 def analytic_section(shape, origin, normal):

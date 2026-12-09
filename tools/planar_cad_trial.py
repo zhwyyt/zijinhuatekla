@@ -30,8 +30,8 @@ from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Pnt, gp_Dir, gp_Pln
 
-from zijinhua_tekla.classifiers.native_section_trial import prepare_part, read, basis, slice_part
-from zijinhua_tekla.classifiers.local_plate_geometry import analyze_local_plate_geometry
+from zijinhua_tekla.trials.native_section_trial import prepare_part, read, basis, slice_part
+from zijinhua_tekla.trials.local_plate_geometry import analyze_local_plate_geometry
 
 NUM = 1e-5  # mm; strict trial construction budget, not model/assembly tolerance
 

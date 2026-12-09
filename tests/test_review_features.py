@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from zijinhua_tekla.classifiers.review_features import _bevel_features, _holes, part_features
+from zijinhua_tekla.t3.judge.review_features import _bevel_features, _holes, part_features
 from zijinhua_tekla.geometry_facts.single_part_features import _cut_section, flat_outline
 
 

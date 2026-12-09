@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 from shapely.geometry import box, mapping
 
-from zijinhua_tekla.classifiers.section_main_material import describe_longitudinal_form
+from zijinhua_tekla.t3.judge.section_main_material import describe_longitudinal_form
 from zijinhua_tekla.geometry_facts.body_form import body_form_facts
 
 

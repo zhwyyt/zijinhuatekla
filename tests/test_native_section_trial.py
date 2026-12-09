@@ -2,7 +2,7 @@ import copy
 import unittest
 
 import numpy as np
-from zijinhua_tekla.classifiers.native_section_trial import (
+from zijinhua_tekla.trials.native_section_trial import (
     axis_candidates, merged_intervals, prepare_part, run_trial, section_evidence, slice_part,
 )
 

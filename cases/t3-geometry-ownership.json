@@ -1,5 +1,5 @@
 {
-  "src/zijinhua_tekla/classifiers/attachment_regions.py#end_witnesses": {
+  "src/zijinhua_tekla/t3/judge/attachment_regions.py#end_witnesses": {
     "digest": "6815dbea8e613c1c1383dd168de9001d7a9137f32f0a702e42b4e7f2a145c05b",
     "operations": [
       "@",
@@ -10,34 +10,34 @@
       "intersection"
     ]
   },
-  "src/zijinhua_tekla/classifiers/direction_groups.py#analyze_direction_groups": {
+  "src/zijinhua_tekla/trials/direction_groups.py#analyze_direction_groups": {
     "digest": "ccd927f1e17d51577924621d18a385942bdccdf0b6c9c7ce67700e2c52970940",
     "operations": [
       "@",
       "ptp"
     ]
   },
-  "src/zijinhua_tekla/classifiers/direction_groups.py#surface_moments": {
+  "src/zijinhua_tekla/trials/direction_groups.py#surface_moments": {
     "digest": "85e54252e3504f917ca9f04a1584333172e3486dcbbb634112d39241a0f1fee3",
     "operations": [
       "@"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_direction_groups.py#analyze_local_direction_groups": {
+  "src/zijinhua_tekla/trials/local_direction_groups.py#analyze_local_direction_groups": {
     "digest": "0ca91b3a943324c3dd48a69dd41430ad9eb9aad206191dbb0d909dfb7ab2aa55",
     "operations": [
       "@",
       "ptp"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_angle": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_angle": {
     "digest": "391f4b57e4f7495ea961fe35f7debe6dbad865bce158c40f36c19440ca55bf25",
     "operations": [
       "dot",
       "norm"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_clean_ring": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_clean_ring": {
     "digest": "26a27e4f59a1b82c5cc6cc57584816afe00c68d68c4fd557d32cf7f0a715d85e",
     "operations": [
       "LineString",
@@ -45,7 +45,7 @@
       "distance"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_match_regions": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_match_regions": {
     "digest": "c3d2c82028073472d15f1cf2b70af1e041a34af71a64e16366c12dd5b6bfdd1b",
     "operations": [
       "area",
@@ -54,7 +54,7 @@
       "length"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_prism": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_prism": {
     "digest": "ec68346ed1ade191388203cfbaafce08be0e4a8264925e5b8e32806d7f65c67e",
     "operations": [
       "@",
@@ -67,21 +67,21 @@
       "unary_union"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_rectangle_axes": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_rectangle_axes": {
     "digest": "2b6aac90c01baf5761014b099c86dc45b46786816005639122e49bf9a0f70621",
     "operations": [
       "minimum_rotated_rectangle",
       "norm"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_region": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_region": {
     "digest": "c57abf095cd755dfe01088611ebe0856a5de3913dee9405281fdb6fc6efdb395",
     "operations": [
       "Polygon",
       "area"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_strips": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_strips": {
     "digest": "71947edfbf092ae3a9e08338d9a55641f1817076549912d4b378f57b6fb6de25",
     "operations": [
       "LineString",
@@ -90,7 +90,7 @@
       "norm"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_support_faces": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_support_faces": {
     "digest": "27961547a0a2c179332e55970b7689917a55cca585d88245800a9b90c19c764c",
     "operations": [
       "LineString",
@@ -98,13 +98,13 @@
       "distance"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#_world": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#_world": {
     "digest": "f0865fa0a33c1afd66880910f3f8bca5f3e9abdf37cecf7f643f4a0a9026a508",
     "operations": [
       "@"
     ]
   },
-  "src/zijinhua_tekla/classifiers/local_plate_geometry.py#analyze_local_plate_geometry": {
+  "src/zijinhua_tekla/trials/local_plate_geometry.py#analyze_local_plate_geometry": {
     "digest": "b0cace74fce2bb0d6fba005a88a137f3588b9f5934870abeeb5b82cda7f662e2",
     "operations": [
       "@",
@@ -112,7 +112,7 @@
       "norm"
     ]
   },
-  "src/zijinhua_tekla/classifiers/plate_joint_roles.py#lifting_match": {
+  "src/zijinhua_tekla/t3/judge/plate_joint_roles.py#lifting_match": {
     "digest": "ac39b8d31c86f772b6febf6b028d59e4166957662565ec2e3ccf2130bd0ba135",
     "operations": [
       "@",
@@ -124,7 +124,7 @@
       "norm"
     ]
   },
-  "src/zijinhua_tekla/classifiers/section_main_material.py#follow_shared_wall_cells": {
+  "src/zijinhua_tekla/t3/judge/section_main_material.py#follow_shared_wall_cells": {
     "digest": "a006666878afadf9ee9b32a210e8e258fa69e9154ae9f5c0e132d5b03e597d4a",
     "operations": [
       "@",
@@ -132,7 +132,7 @@
       "intersection"
     ]
   },
-  "src/zijinhua_tekla/classifiers/splice_plates.py#splice_joints": {
+  "src/zijinhua_tekla/t3/judge/splice_plates.py#splice_joints": {
     "digest": "c8d1fe7874d778d24c54df9992e2a9ed554badd1e3dfc1ec2eb4c1b8cca6698e",
     "operations": [
       "@",

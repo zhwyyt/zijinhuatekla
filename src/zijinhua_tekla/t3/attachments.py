@@ -16,8 +16,8 @@ from ..geometry_facts.panel_support import panel_supports
 from ..geometry_facts.prepared_cut_lands import backed_cut_lands
 from ..geometry_facts.material_boundary import end_position, measured_vertices, plate_data
 from ..geometry_facts.profile_attachments import branch_contact_facts, profile_branch_position_facts
-from ..classifiers.profile_corbel_roles import prepare_profile_evidence
-from ..classifiers.attachment_regions import (
+from .judge.profile_corbel_roles import prepare_profile_evidence
+from .judge.attachment_regions import (
     attachment_clusters, group_branches, positions, profile_branch, spatial_state,
 )
 

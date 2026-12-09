@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from test_native_section_trial import prism, rectangle
-from zijinhua_tekla.classifiers.native_section_trial import prepare_part
+from zijinhua_tekla.trials.native_section_trial import prepare_part
 
 OCP_AVAILABLE = importlib.util.find_spec("OCP") is not None
 if OCP_AVAILABLE:

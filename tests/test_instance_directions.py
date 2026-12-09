@@ -4,7 +4,7 @@ import numpy as np
 
 from zijinhua_tekla.interpretation.instance_directions import instance_directions
 from zijinhua_tekla.geometry_facts.instance_geometry_facts import local_geometry, panel_surfaces
-from zijinhua_tekla.classifiers.local_direction_groups import group_instance_candidates
+from zijinhua_tekla.trials.local_direction_groups import group_instance_candidates
 
 
 def wall(pid, origin, across, height=600):

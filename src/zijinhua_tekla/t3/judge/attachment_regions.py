@@ -3,12 +3,12 @@ from collections import defaultdict
 
 import numpy as np
 from shapely.geometry import Polygon
-from ..geometry_facts.sections import positions
+from ...geometry_facts.sections import positions
 
-from ..geometry_facts.sections import basis
-from ..geometry_facts.contacts import face_cache, finite_contacts, edge_bearings
-from ..spatial_features import _collect_appendage_clusters
-from .. import tolerances as tol
+from ...geometry_facts.sections import basis
+from ...geometry_facts.contacts import face_cache, finite_contacts, edge_bearings
+from ...spatial_features import _collect_appendage_clusters
+from ... import tolerances as tol
 
 
 def spatial_state(samples):

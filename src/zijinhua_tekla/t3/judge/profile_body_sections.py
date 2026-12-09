@@ -2,10 +2,10 @@
 import numpy as np
 from collections import Counter
 
-from .direction_groups import _interval_union
-from ..geometry_facts.sections import angle_section_dimensions, stable_sections
-from ..geometry_facts.profile_junctions import junction_facts
-from .. import tolerances as tol
+from ...geometry_facts.directions import _interval_union
+from ...geometry_facts.sections import angle_section_dimensions, stable_sections
+from ...geometry_facts.profile_junctions import junction_facts
+from ... import tolerances as tol
 
 
 def angle_dimensions(section):

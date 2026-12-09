@@ -5,8 +5,8 @@ import unittest
 import numpy as np
 
 from test_native_section_trial import prism, rectangle
-from zijinhua_tekla.classifiers.native_section_trial import prepare_part
-from zijinhua_tekla.classifiers.local_direction_groups import analyze_local_direction_groups, group_local_members
+from zijinhua_tekla.trials.native_section_trial import prepare_part
+from zijinhua_tekla.trials.local_direction_groups import analyze_local_direction_groups, group_local_members
 
 
 class LocalDirectionGroupTests(unittest.TestCase):

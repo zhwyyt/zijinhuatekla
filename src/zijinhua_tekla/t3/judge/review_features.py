@@ -1,9 +1,9 @@
 """Batch provenance and projection into the fact-only part feature interpreter."""
 from hashlib import sha256
 
-from ..frozen_io import read, target_ids
+from ...frozen_io import read, target_ids
 
-from ..interpretation.part_features import part_features as interpret_features, _holes, _bevel_features
+from ...interpretation.part_features import part_features as interpret_features, _holes, _bevel_features
 
 def verify_feature_batch(batch, geometry, parts):
     if batch is None:

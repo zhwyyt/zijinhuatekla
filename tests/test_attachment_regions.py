@@ -4,7 +4,7 @@ import numpy as np
 
 from zijinhua_tekla.t3.attachments import describe_component, evidence
 from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_relations
-from zijinhua_tekla.classifiers.attachment_regions import (
+from zijinhua_tekla.t3.judge.attachment_regions import (
     attachment_clusters, end_witnesses, finite_contacts, group_branches, profile_branch,
 )
 from zijinhua_tekla.geometry_facts.profile_attachments import branch_contact_facts, profile_branch_position_facts

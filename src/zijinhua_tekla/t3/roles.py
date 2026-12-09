@@ -12,13 +12,13 @@ from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.material_boundary import verify_probe_vertices
 from ..interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint
 from ..interpretation.terminal_plate import terminal_hosts
-from ..classifiers.plate_joint_roles import (
+from .judge.plate_joint_roles import (
     lifting_match, local_contacts, plate_data, solid_points,
     transverse_h_rib, opposite_edge_connection,
 )
-from ..classifiers.section_plate_roles import compound_ribs, section_findings, sustained
-from ..classifiers.splice_plates import bolt_stack, splice_joints
-from ..classifiers.profile_corbel_roles import assembly_corbel_roles
+from .judge.section_plate_roles import compound_ribs, section_findings, sustained
+from .judge.splice_plates import bolt_stack, splice_joints
+from .judge.profile_corbel_roles import assembly_corbel_roles
 from ..interpretation.node_roles import primary_node_role
 
 

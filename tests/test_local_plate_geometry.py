@@ -8,8 +8,8 @@ from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
 from test_native_section_trial import prism, rectangle, field
-from zijinhua_tekla.classifiers.native_section_trial import prepare_part
-from zijinhua_tekla.classifiers.local_plate_geometry import analyze_local_plate_geometry
+from zijinhua_tekla.trials.native_section_trial import prepare_part
+from zijinhua_tekla.trials.local_plate_geometry import analyze_local_plate_geometry
 
 
 def folded_evidence(path=None, width=100, thickness=10):

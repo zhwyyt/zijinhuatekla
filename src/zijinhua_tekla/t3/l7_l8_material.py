@@ -8,9 +8,9 @@ import numpy as np
 from shapely.geometry import shape
 
 from ..frozen_io import digest, read, write
-from ..classifiers.section_main_material import describe_longitudinal_form, name_plate_segment, strip
-from ..classifiers.body_membership import longitudinal_body
-from ..classifiers.profile_body_sections import profile_body_sections, scan_group, dominant_profile
+from .judge.section_main_material import describe_longitudinal_form, name_plate_segment, strip
+from .judge.body_membership import longitudinal_body
+from .judge.profile_body_sections import profile_body_sections, scan_group, dominant_profile
 from ..geometry_facts.body_occupancy import occupancy_facts, side_attachment_facts
 from ..interpretation.body_occupancy import local_occupancy, local_side_attachment
 from ..geometry_facts.body_form import body_form_facts

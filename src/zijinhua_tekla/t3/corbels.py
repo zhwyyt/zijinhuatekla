@@ -7,7 +7,7 @@ from hashlib import sha256
 
 from ..frozen_io import read, write
 from ..geometry_facts.part_relations import SCHEMA
-from ..classifiers.profile_corbel_roles import assembly_corbel_roles, prepare_corbel_evidence
+from .judge.profile_corbel_roles import assembly_corbel_roles, prepare_corbel_evidence
 
 
 def export_profile_corbels(geometry_file, attachments_dir, host_types_file, output_dir, sections_dir=None):

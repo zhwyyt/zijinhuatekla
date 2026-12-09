@@ -2,7 +2,7 @@ import unittest
 
 from test_staged_part_roles import slab
 from zijinhua_tekla.geometry_facts.part_relations import build_relations
-from zijinhua_tekla.classifiers.plate_joint_roles import plate_data
+from zijinhua_tekla.t3.judge.plate_joint_roles import plate_data
 from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_stack_measurements
 
 
@@ -117,7 +117,7 @@ class PartRelationsTests(unittest.TestCase):
     def test_connection_through_opposing_plate_edges_with_small_signed_offsets(self):
         from copy import deepcopy
         from zijinhua_tekla.t3.attachments import evidence
-        from zijinhua_tekla.classifiers.plate_joint_roles import opposite_edge_connection
+        from zijinhua_tekla.t3.judge.plate_joint_roles import opposite_edge_connection
         from zijinhua_tekla import tolerances as tol
 
         p = dict(slab(-30,30,0,60,0,6),id="p")
@@ -147,7 +147,7 @@ class PartRelationsTests(unittest.TestCase):
     def test_signed_offsets_from_real_faces_through_axis_attachments_and_role(self):
         from zijinhua_tekla.t3.attachments import evidence
         from zijinhua_tekla.t3.l6_axes import axis_links
-        from zijinhua_tekla.classifiers.plate_joint_roles import opposite_edge_connection
+        from zijinhua_tekla.t3.judge.plate_joint_roles import opposite_edge_connection
 
         p = dict(slab(-30,30,0,60,0,6),id="p",assemblyId="one")
         owners = {"h":"one","p":"one","z":"two"}
@@ -255,7 +255,7 @@ class PartRelationsTests(unittest.TestCase):
         self.assertFalse(candidates(wall=wall))
 
     def test_root_bolt_must_reach_the_end_and_identify_both_parts(self):
-        from zijinhua_tekla.classifiers.attachment_regions import face_cache
+        from zijinhua_tekla.t3.judge.attachment_regions import face_cache
         from zijinhua_tekla.geometry_facts.profile_end_interfaces import end_bolt_state
         part=slab(-20,0,0,8,0,6)
         end=next(f for f in face_cache(part) if f[0]=="right")

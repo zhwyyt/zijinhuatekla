@@ -4,8 +4,8 @@ import unittest
 import numpy as np
 
 from test_native_section_trial import prism, rectangle, field
-from zijinhua_tekla.classifiers.native_section_trial import prepare_part
-from zijinhua_tekla.classifiers.direction_groups import analyze_direction_groups, surface_moments
+from zijinhua_tekla.trials.native_section_trial import prepare_part
+from zijinhua_tekla.trials.direction_groups import analyze_direction_groups, surface_moments
 
 
 class DirectionGroupTests(unittest.TestCase):

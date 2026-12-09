@@ -11,13 +11,13 @@ PACKAGE = ROOT / "src/zijinhua_tekla"
 BASELINE = ROOT / "cases/t3-geometry-ownership.json"
 # Entrypoints that still mix orchestration, role assignment and geometric evidence.
 LEGACY = (
-    "classifiers/plate_joint_roles.py", "classifiers/profile_corbel_roles.py",
-    "classifiers/section_plate_roles.py", "classifiers/section_main_material.py",
-    "classifiers/profile_body_sections.py", "classifiers/attachment_regions.py",
-    "classifiers/splice_plates.py", "classifiers/body_membership.py",
-    "classifiers/direction_groups.py", "classifiers/local_direction_groups.py",
-    "classifiers/review_features.py", "t3/roles.py",
-    "reports/profile_corbels.py",
+    "t3/judge/plate_joint_roles.py", "t3/judge/profile_corbel_roles.py",
+    "t3/judge/section_plate_roles.py", "t3/judge/section_main_material.py",
+    "t3/judge/profile_body_sections.py", "t3/judge/attachment_regions.py",
+    "t3/judge/splice_plates.py", "t3/judge/body_membership.py",
+    "trials/direction_groups.py", "trials/local_direction_groups.py",
+    "t3/judge/review_features.py", "t3/roles.py",
+    "t3/corbels.py",
 )
 RUNNERS = ("run_section_main_material.py", "run_frozen_main_material.py",
            "run_attachment_units.py", "run_spatial_axis_trial.py", "run_candidate_sections.py", "batch/run_batch.py")
@@ -150,7 +150,7 @@ def violations():
             elif isinstance(node, ast.ImportFrom):
                 names = [(node.module or "") + "." + alias.name for alias in node.names]
             for name in names:
-                if set(name.split(".")) & {"interpretation","reports","classifiers"}:
+                if set(name.split(".")) & {"interpretation","reports","classifiers","t3","trials"}:
                     errors.append(f"{path.name}:{node.lineno} 事实生产者反向依赖 {name}")
     before = json.loads(BASELINE.read_bytes())
     current = inventory()

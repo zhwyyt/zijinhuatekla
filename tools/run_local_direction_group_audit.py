@@ -5,8 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from zijinhua_tekla.classifiers.local_direction_groups import analyze_local_direction_groups
-from zijinhua_tekla.classifiers.native_section_trial import load_batch
+from zijinhua_tekla.trials.local_direction_groups import analyze_local_direction_groups
+from zijinhua_tekla.trials.native_section_trial import load_batch
 
 
 def main():

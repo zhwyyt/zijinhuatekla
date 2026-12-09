@@ -23,7 +23,7 @@ T3 识别链按 [L1–L8 分层契约](docs/design/2026-11-26-recognition-tolera
 只做等价重构，识别结论不变。[整理记录](docs/verification/2026-12-09-structure-cleanup.md)
 
 - 删除 13 个转发模块；读取、摘要和 JSON 写出统一使用 `frozen_io`。
-- 各批跑阶段移入 `src/zijinhua_tekla/t3/`，按层分模块；`tools/` 只保留命令行，参数不变。
+- 各批跑阶段移入 `src/zijinhua_tekla/t3/`，按层分模块；T3 判定函数在 `t3/judge/`，试验在 `trials/`；`classifiers/` 只剩已冻结的旧主线。`tools/` 只保留命令行，参数不变。
 - 修复两处随哈希种子变化的输出顺序；中间 JSON 改为紧凑格式，交付 JSON 保留缩进。
 - 验证：全套测试 519 项通过、14 项跳过；归属检查 20 个登记函数、0 条问题。85、147、90 件三个冻结批次用 `tools/regression/replay_chain.py` 全链回放，换哈希种子逐字节一致，按值与改前一致。
 

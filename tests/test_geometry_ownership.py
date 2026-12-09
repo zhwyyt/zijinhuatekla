@@ -1,7 +1,7 @@
 import unittest
 
 from tools.check_geometry_ownership import strict_errors, violations
-from zijinhua_tekla.classifiers.review_features import part_features
+from zijinhua_tekla.t3.judge.review_features import part_features
 from zijinhua_tekla.interpretation.edge_connection import opposite_edge_connection
 
 

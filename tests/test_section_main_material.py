@@ -3,12 +3,12 @@ import unittest
 import numpy as np
 from shapely.geometry import Polygon, box, mapping
 
-from zijinhua_tekla.classifiers.body_membership import exposed_members, longitudinal_body
-from zijinhua_tekla.classifiers import section_main_material as naming
-from zijinhua_tekla.classifiers.section_main_material import flat_spine_roles
+from zijinhua_tekla.t3.judge.body_membership import exposed_members, longitudinal_body
+from zijinhua_tekla.t3.judge import section_main_material as naming
+from zijinhua_tekla.t3.judge.section_main_material import flat_spine_roles
 from zijinhua_tekla.geometry_facts.sections import plate_layout_facts
 
-from zijinhua_tekla.classifiers.section_main_material import follow_shared_wall_cells, match_section, strip, trace_body_sections
+from zijinhua_tekla.t3.judge.section_main_material import follow_shared_wall_cells, match_section, strip, trace_body_sections
 from zijinhua_tekla.geometry_facts.body_occupancy import occupancy_facts, side_attachment_facts
 from zijinhua_tekla.interpretation.body_occupancy import local_occupancy, local_side_attachment
 from zijinhua_tekla.t3.l7_l8_material import settle_nonmembers

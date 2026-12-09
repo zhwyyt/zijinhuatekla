@@ -5,12 +5,12 @@ import unittest
 
 import numpy as np
 
-from zijinhua_tekla.classifiers.profile_corbel_roles import (
+from zijinhua_tekla.t3.judge.profile_corbel_roles import (
     H_SECTION, TOL_MM, _contact_index, prepare_corbel_evidence, prepare_profile_evidence, recognize_assembly_corbels, recognize_profile_corbels,
 )
 from zijinhua_tekla.geometry_facts.face_measurements import face_area_facts
 from zijinhua_tekla.geometry_facts.profile_attachments import profile_branch_position_facts, profile_plate_position
-from zijinhua_tekla.classifiers.attachment_regions import profile_branch
+from zijinhua_tekla.t3.judge.attachment_regions import profile_branch
 from zijinhua_tekla.rules import norm_spec
 
 

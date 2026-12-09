@@ -95,7 +95,7 @@ def main(argv=None):
         result = export_part_roles(args.batch, args.geometry, args.sections, args.ledgers,
                                    args.attachments, args.host_types, args.lifting_template, args.out,
                                    args.relations, args.joint_context)
-        from .reports.support_brackets import export_support_brackets
+        from .t3.brackets import export_support_brackets
         brackets = export_support_brackets(args.geometry, args.attachments, args.out/"零件角色.json",
                                           args.host_types, args.out)
         print(f"Parts={len(result['parts'])} Review={result['counts'].get('待核',0)} "
@@ -103,7 +103,7 @@ def main(argv=None):
         return
 
     if args.command == "recognize-corbels":
-        from .reports.profile_corbels import export_profile_corbels
+        from .t3.corbels import export_profile_corbels
 
         result = export_profile_corbels(args.geometry, args.attachments, args.host_types, args.out, args.sections)
         print(f"Corbels={result['unitCount']} Parts={result['uniquePartCount']} Output={args.out}")

@@ -5,7 +5,7 @@ import numpy as np
 from shapely.affinity import rotate, translate
 from shapely.geometry import Point, Polygon, box, mapping
 
-from zijinhua_tekla.classifiers.profile_body_sections import angle_dimensions, dominant_profile, profile_body_sections, stable_sections
+from zijinhua_tekla.t3.judge.profile_body_sections import angle_dimensions, dominant_profile, profile_body_sections, stable_sections
 from zijinhua_tekla.geometry_facts.profile_junctions import end_face_contact
 
 

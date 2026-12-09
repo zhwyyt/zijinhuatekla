@@ -2,8 +2,8 @@
 from collections import defaultdict
 from shapely.geometry import shape
 
-from ..geometry_facts.sections import exposed_members, longitudinal_plate, seam_limits, seams_continue
-from .. import tolerances as tol
+from ...geometry_facts.sections import exposed_members, longitudinal_plate, seam_limits, seams_continue
+from ... import tolerances as tol
 
 
 def direct_replacement(before, after, bridge, end_pairs):

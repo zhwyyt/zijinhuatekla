@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from zijinhua_tekla.classifiers.local_direction_groups import group_instance_candidates
+from zijinhua_tekla.trials.local_direction_groups import group_instance_candidates
 
 
 def intervals(pairs):

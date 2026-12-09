@@ -5,8 +5,8 @@ import numpy as np
 
 from test_staged_part_roles import slab
 from zijinhua_tekla.interpretation.instance_directions import instance_directions
-from zijinhua_tekla.classifiers.plate_joint_roles import plate_data, solid_points
-from zijinhua_tekla.classifiers.review_features import part_features
+from zijinhua_tekla.t3.judge.plate_joint_roles import plate_data, solid_points
+from zijinhua_tekla.t3.judge.review_features import part_features
 from zijinhua_tekla.t3.roles import _joint_candidates
 
 
@@ -65,7 +65,7 @@ def backing_role(welds, under_joint=True, half_width=10):
     bounds = {pid: (solid_points(part).min(0), solid_points(part).max(0))
               for pid, part in geometry.items()}
     from zijinhua_tekla.geometry_facts.joint_lands import joint_land_facts
-    from zijinhua_tekla.classifiers.plate_joint_roles import local_contacts
+    from zijinhua_tekla.t3.judge.plate_joint_roles import local_contacts
     row = dict(roots=roots, externalRelations=[])
     row["jointLands"] = joint_land_facts("strip",plate_data(strip),local_contacts("strip", row),geometry,bounds)
     return _joint_candidates(

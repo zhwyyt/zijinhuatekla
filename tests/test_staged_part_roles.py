@@ -5,17 +5,17 @@ import unittest
 import numpy as np
 from shapely.geometry import Point, box, mapping
 
-from zijinhua_tekla.classifiers.plate_joint_roles import (
+from zijinhua_tekla.t3.judge.plate_joint_roles import (
     lifting_match, plate_data,
     transverse_h_rib, solid_points,
 )
-from zijinhua_tekla.classifiers.section_plate_roles import (
+from zijinhua_tekla.t3.judge.section_plate_roles import (
     compound_ribs, section_findings, sustained,
 )
 from zijinhua_tekla.geometry_facts.sections import cavity_facts
 from zijinhua_tekla.geometry_facts.internal_plate_sections import internal_plate_section_facts
 from zijinhua_tekla.geometry_facts.bolt_interfaces import bolt_stack_measurements
-from zijinhua_tekla.classifiers.splice_plates import bolt_stack, splice_joints
+from zijinhua_tekla.t3.judge.splice_plates import bolt_stack, splice_joints
 
 
 from zijinhua_tekla.geometry_facts.joint_lands import adjacent_cut_root, coplanar_land_pairs, opposing_cut_root

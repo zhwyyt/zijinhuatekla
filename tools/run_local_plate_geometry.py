@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy
 import shapely
 
-from zijinhua_tekla.classifiers.local_plate_geometry import analyze_local_plate_geometry
-from zijinhua_tekla.classifiers.native_section_trial import prepare_part
+from zijinhua_tekla.trials.local_plate_geometry import analyze_local_plate_geometry
+from zijinhua_tekla.trials.native_section_trial import prepare_part
 
 
 def main():

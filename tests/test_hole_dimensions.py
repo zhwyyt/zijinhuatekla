@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from zijinhua_tekla.geometry_facts.hole_dimensions import declared_hole, measure_rim
-from zijinhua_tekla.classifiers.review_features import _holes
+from zijinhua_tekla.t3.judge.review_features import _holes
 from zijinhua_tekla.geometry_facts.single_part import openings
 from zijinhua_tekla.geometry_facts.final_arc_features import explain_final_arcs
 

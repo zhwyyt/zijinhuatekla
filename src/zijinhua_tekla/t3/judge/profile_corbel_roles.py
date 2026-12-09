@@ -1,13 +1,13 @@
 """Instance roles in an outward, straight H-profile branch of a known host."""
 import re
 
-from ..interpretation.node_roles import bolted_web_and_flanges
+from ...interpretation.node_roles import bolted_web_and_flanges
 from .attachment_regions import attachment_clusters, root_interfaces
-from ..geometry_facts.profile_attachments import (
+from ...geometry_facts.profile_attachments import (
     bolt_positions_at_profile_end, component_root_facts, component_section_facts, profile_plate_position,
 )
-from ..rules import norm_spec
-from .. import tolerances as tol
+from ...rules import norm_spec
+from ... import tolerances as tol
 
 
 TOL_MM = tol.SNAP_MM

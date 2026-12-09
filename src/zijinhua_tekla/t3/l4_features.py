@@ -1,5 +1,5 @@
 """L4: name per-instance machining features from the same batch's single-part facts."""
-from ..classifiers.review_features import verify_feature_batch, part_features
+from .judge.review_features import verify_feature_batch, part_features
 from ..frozen_io import digest, read, write
 
 

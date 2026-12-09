@@ -1,8 +1,8 @@
 """Evaluate internal partitions and ribs against the measured local body sections."""
 from collections import defaultdict
 
-from ..geometry_facts.compound_ribs import compound_rib_measurements
-from .. import tolerances as tol
+from ...geometry_facts.compound_ribs import compound_rib_measurements
+from ... import tolerances as tol
 
 
 def section_findings(facts, plate_ids, excluded, weld_hosts=None):

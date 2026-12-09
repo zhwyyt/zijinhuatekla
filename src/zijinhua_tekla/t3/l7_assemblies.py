@@ -10,7 +10,7 @@ from .l1_source import unpack
 from . import layout
 from .l7_sections import sections
 from ..frozen_io import digest, read, write
-from ..classifiers.section_main_material import unresolved_body_form
+from .judge.section_main_material import unresolved_body_form
 from .l7_l8_material import attach_relation_issues, run as identify_material
 from ..geometry_facts.part_relations import relation_issues
 from ..geometry_facts.planar_shell import assembly_shell

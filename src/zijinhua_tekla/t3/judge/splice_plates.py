@@ -5,8 +5,8 @@ from itertools import combinations
 import numpy as np
 from shapely.geometry import MultiPoint, Point
 
-from ..geometry_facts.sections import basis
-from .. import tolerances as tol
+from ...geometry_facts.sections import basis
+from ... import tolerances as tol
 
 
 def bolt_stack(record):
