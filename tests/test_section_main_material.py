@@ -225,6 +225,44 @@ class MainSectionTests(unittest.TestCase):
                       divider=box(-5,-90,5,90))
         self.assertEqual(exposed_members(plates,{}),set(plates)-{"divider"})
 
+    def test_curved_body_settles_parts_wholly_within_its_path(self):
+        ledger={"p":dict(state="MAIN",observations=[],hits=[1])}
+        for pid in "ce":
+            ledger[pid]=dict(state="REVIEW",observations=[],hits=[])
+        axis=[1,0,0]
+        section=dict(primary=dict(curvedPathId="p",containedPartIds=["c"],direction=axis,frames=[]),local=[])
+        candidate=dict(groups=[dict(direction=axis,members={})])
+        settle_nonmembers(ledger,[],section,candidate,{},set())
+        self.assertEqual(ledger["c"]["state"],"OUTSIDE_BODY")
+        self.assertEqual(ledger["c"]["bodyWitnessIds"],["p"])
+        self.assertEqual(ledger["e"]["state"],"REVIEW")   # reaches past the path ends
+        ledger["c"]["state"]="REVIEW"; ledger["p"]["state"]="REVIEW"
+        settle_nonmembers(ledger,[],section,candidate,{},set())
+        self.assertEqual(ledger["c"]["state"],"REVIEW")   # no confirmed body, nothing settles
+
+    def test_lapped_plate_may_run_past_the_body_end_only(self):
+        from zijinhua_tekla.t3.l7_membership import overhangs_body_end
+        def frames(roles):
+            return [dict(scan=0,stationMm=i,roles=r) for i,r in enumerate(roles)]
+        h, empty = {"h":"上翼缘"}, {}
+        self.assertTrue(overhangs_body_end([2,3,4,5],frames([h,h,h,empty,empty,empty]),"h"))
+        self.assertTrue(overhangs_body_end([0,1,2,3],frames([empty,empty,empty,h,h,h]),"h"))
+        # The body resumes after the gap: not an end.
+        self.assertFalse(overhangs_body_end([2,3,4],frames([h,h,h,empty,empty,{"x":"腹板"}]),"h"))
+        # Never leaves the body, or is not held by this host before entering.
+        self.assertFalse(overhangs_body_end([1,2],frames([h,h,h,h]),"h"))
+        self.assertFalse(overhangs_body_end([2,3],frames([h,{"x":"腹板"},h,empty]),"h"))
+
+    def test_stacked_faces_on_a_profile_host_are_checked_face_by_face(self):
+        import numpy as np
+        from test_staged_part_roles import slab
+        from zijinhua_tekla.geometry_facts.contacts import face_cache
+        from zijinhua_tekla.geometry_facts.part_relations import stacked_faces
+        plate, host = face_cache(slab(0,50,0,20,10,12)), face_cache(slab(-10,60,-5,25,0,10))
+        normal = np.array([0.,0.,1.])
+        self.assertEqual(stacked_faces(plate,host,normal,None)["kind"],"STACKED_FACES")
+        self.assertIsNone(stacked_faces(plate,host,normal,np.array([1.,0.,0.])))
+
     def test_membership_needs_body_coverage_at_every_observation(self):
         group={k:"箱型柱壁" for k in "abcd"}
         frames=[dict(scan=0,stationMm=i,roles=group if i==0 else {},

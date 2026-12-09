@@ -145,7 +145,8 @@ def opening_fit(faces, main):
 
 
 def stacked_faces(left, right, normal, host_normal):
-    if normal is None or host_normal is None or abs(normal @ host_normal) < tol.PARALLEL_COS:
+    # A host without one plate normal (a rolled profile, a folded plate) is checked face by face below.
+    if normal is None or (host_normal is not None and abs(normal @ host_normal) < tol.PARALLEL_COS):
         return None
     uv = basis(normal)
     for fid, n, rings, _, _ in left:

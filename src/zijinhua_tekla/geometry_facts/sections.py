@@ -5,7 +5,7 @@ from itertools import combinations, product
 from .. import tolerances as tol
 
 import numpy as np
-from shapely.affinity import translate
+from shapely.affinity import affine_transform, translate
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, mapping, shape
 from shapely.ops import polygonize_full, unary_union
 
@@ -304,6 +304,42 @@ def profile_path_scans(assembly, candidate, primary, lookup):
     return scans
 
 
+def _slice_within_path(assembly, pid, unresolved, stations):
+    """Cut the other parts lying wholly between the first and last path stations with the same planes.
+
+    Sections use each station's own (lateral, vertical) frame, like the profile's material. A part
+    reaching beyond either end, or failing to cut at any station, is left unsampled and so stays
+    under review; it never blocks the profile itself.
+    """
+    first, last = stations[0], stations[-1]
+    contained = []
+    for part in assembly["parts"]:
+        other = part["partId"]
+        if other == pid or other in unresolved or part.get("points") is None:
+            continue
+        points = part["points"]
+        if (((points - first["origin"]) @ np.asarray(first["direction"])).min() < -NUM
+                or ((points - last["origin"]) @ np.asarray(last["direction"])).max() > NUM):
+            continue
+        contained.append(other)
+        cuts = {}
+        for index, station in enumerate(stations):
+            origin, normal = np.asarray(station["origin"]), np.asarray(station["direction"])
+            distances = (points - origin) @ normal
+            if distances.min() > NUM or distances.max() < -NUM:
+                continue
+            hit = slice_part(part, origin, normal, 0.)
+            if hit["state"] == "SECTION_READY":
+                frame = np.asarray(station["basis"]).T @ basis(normal)
+                cuts[index] = mapping(affine_transform(hit["geometry"], [*frame.ravel(), 0, 0]))
+            elif hit["state"] != "NO_INTERSECTION":
+                cuts = None
+                break
+        for index, section in (cuts or {}).items():
+            stations[index]["sections"][other] = section
+    return contained
+
+
 def sections(assembly, candidate, lookup):
     origin = np.asarray(candidate["origin"])
     axis = np.asarray(candidate["nextSectionDirection"])
@@ -339,7 +375,8 @@ def sections(assembly, candidate, lookup):
                         if distances.min() > NUM or distances.max() < -NUM:
                             continue
                     station["issues"][part["partId"]] = part["reason"]
-        scan = dict(group=primary["groupId"],curvedPathId=pid, frames=stations,
+        contained = _slice_within_path(assembly, pid, unresolved, stations)
+        scan = dict(group=primary["groupId"],curvedPathId=pid, frames=stations, containedPartIds=contained,
                     direction=primary["direction"],basis=stations[0]["basis"],
                     origin=stations[0]["origin"])
         return dict(result, primary=scan, local=[])

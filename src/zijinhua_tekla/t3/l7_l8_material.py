@@ -8,7 +8,7 @@ import numpy as np
 from shapely.geometry import shape
 
 from ..frozen_io import digest, read, write
-from .l7_membership import attach_relation_issues, identify_body, settle_nonmembers
+from .l7_membership import attach_relation_issues, identify_body, overhangs_body_end, settle_nonmembers
 from .l8_form import describe_body
 from .judge.section_main_material import describe_longitudinal_form, strip
 from ..geometry_facts.body_occupancy import occupancy_facts, side_attachment_facts
@@ -144,9 +144,9 @@ def run(args):
         # A paired measurement identifies the layer or opening. L7 supplies
         # the host at the occupied stations, before L8 assigns any names.
         seen = [i for i,f in enumerate(frames) if pid in f["participating"]]
-        if not all(host in frames[i]["roles"] for i in seen):
-            continue
         if fact["kind"] == "INSIDE_OPENING":
+            if not all(host in frames[i]["roles"] for i in seen):
+                continue
             connections = links.get(frozenset((pid, host)))
             if not connections:
                 continue
@@ -161,6 +161,11 @@ def run(args):
                     break
             else:
                 proof = dict(fact, reason="板面与主体分层贴合，进入前、占位期间和离开后均由同一宿主连续占位")
+                row.update(state="OUTSIDE_BODY", attachmentEvidence=proof, reason=proof["reason"])
+                continue
+            bolts = [b["id"] for b in candidate.get("boltRelations", []) if set(b["parts"]) == {pid, host}]
+            if bolts and overhangs_body_end(seen, frames, host):
+                proof = dict(fact, boltIds=bolts, reason="板面与主体分层贴合并以螺栓连接，伸出主体端头处无主体材料，为跨构件接头板")
                 row.update(state="OUTSIDE_BODY", attachmentEvidence=proof, reason=proof["reason"])
             continue
         else:

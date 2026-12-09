@@ -26,7 +26,7 @@ def identify_body(section,candidate,parts,normals,links,lands,frames,ledger):
     if "curvedPathId" in group:
         pid = group["curvedPathId"]
         if (scan.get("curvedPathId") != pid or len(frames) < 2
-                or any(set(f["sections"]) != {pid} or f["issues"] for f in scan["frames"])):
+                or any(pid not in f["sections"] or f["issues"] for f in scan["frames"])):
             return frozenset(), (), {pid}
         for frame in frames:
             frame["roles"][pid] = "整体型材段"
@@ -107,6 +107,32 @@ def identify_body(section,candidate,parts,normals,links,lands,frames,ledger):
     return main_ids, tuple(plate_groups), pending_profiles
 
 
+def overhangs_body_end(seen, frames, host):
+    """A lapped plate held by `host` at every body station it occupies, then running past the body's end.
+
+    `seen` are the frame indices the plate occupies. Within one scan they must start (or end) where the
+    host is present, including the station before entering, and continue into stations with no body
+    material at all up to the end of that scan.
+    """
+    for scan_id, occupied in groupby(seen, key=lambda i: frames[i]["scan"]):
+        run = list(occupied)
+        same = [i for i, f in enumerate(frames) if f["scan"] == scan_id]
+        for order in (run, run[::-1]):
+            inside = [i for i in order if frames[i]["roles"]]
+            if not inside or len(inside) == len(order) or order[:len(inside)] != inside:
+                continue
+            step = 1 if order is run else -1
+            before, tail = order[0] - step, order[-1]
+            beyond = [i for i in same if (i - tail) * step > 0]
+            if (before in same and host in frames[before]["roles"]
+                    and all(host in frames[i]["roles"] for i in inside)
+                    and all(not frames[i]["roles"] for i in order[len(inside):] + beyond)):
+                break
+        else:
+            return False
+    return True
+
+
 def settle_nonmembers(ledger, frames, section, candidate, parts, pending_profiles):
     """Resolve nonmembers against the body actually present throughout their observations."""
     main={pid for pid,row in ledger.items() if row["state"]=="MAIN"}
@@ -165,6 +191,14 @@ def settle_nonmembers(ledger, frames, section, candidate, parts, pending_profile
             row.update(state="OUTSIDE_BODY",role=None,
                        reason=f"核对 {len(stations)} 个实材站位。主体已有跨站接续，该件未组成或接替主体截面。",
                        bodyWitnessIds=sorted(witnesses))
+    # A curved body is the one profile proven continuous along its whole path. A part lying wholly
+    # between the first and last path stations cannot compose it, even when no station plane cuts it.
+    body=section["primary"].get("curvedPathId")
+    for pid in section["primary"].get("containedPartIds",[]) if body in main else []:
+        row=ledger[pid]
+        if row["state"]=="REVIEW" and not row["hits"] and not row["observations"] and pid not in pending_profiles:
+            row.update(state="OUTSIDE_BODY",role=None,bodyWitnessIds=[body],
+                       reason="位于已连续核实的整体型材路径首末站位之间，主材由该型材单独构成。")
     return terminal_contacts
 
 
