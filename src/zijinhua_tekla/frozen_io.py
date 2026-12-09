@@ -7,9 +7,11 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def write(path, payload):
+def write(path, payload, indent=None):
+    """Compact for files passed between stages; indent=2 for deliverables people open directly."""
     path.parent.mkdir(exist_ok=True, parents=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
+    layout = dict(indent=indent) if indent else dict(separators=(",", ":"))
+    path.write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False, **layout), encoding="utf-8")
 
 
 def digest(path):

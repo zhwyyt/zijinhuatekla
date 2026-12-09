@@ -1,11 +1,10 @@
 """Run the finite boundary / spatial joint trial on frozen assembly direction groups."""
 import argparse
-import json
 from pathlib import Path
 
 import numpy as np
 
-from ..frozen_io import digest, read
+from ..frozen_io import digest, read, write
 from ..geometry_facts.part_relations import load_relations, relation_issues
 from ..geometry_facts.sections import end_lands_by_part
 from ..geometry_facts.axis_support import group_support, opposing_boundaries
@@ -104,11 +103,9 @@ def run(args):
         if "platePairFacts" in graph:
             assemblies[-1]["platePairFacts"] = [f for f in graph["platePairFacts"] if f["part"] in ids and f["host"] in ids]
         print(a["assembly"],[(g["groupId"],round(g["components"][0]["prioritySupportMm"]),len(g["components"][0]["partIds"])) for g in ranked[:5]])
-    args.output.parent.mkdir(parents=True,exist_ok=True)
-    args.output.write_text(json.dumps(dict(batchId=groups["batchId"],geometrySha256=digest(args.geometry),
-                                         relationsSha256=digest(graph_path),groupsSha256=digest(args.groups),
-                                         groupIssues=groups.get("groupIssues", []),assemblies=assemblies),
-                                      ensure_ascii=False,allow_nan=False),encoding="utf8")
+    write(args.output, dict(batchId=groups["batchId"],geometrySha256=digest(args.geometry),
+                            relationsSha256=digest(graph_path),groupsSha256=digest(args.groups),
+                            groupIssues=groups.get("groupIssues", []),assemblies=assemblies))
 
 
 def main(argv=None):

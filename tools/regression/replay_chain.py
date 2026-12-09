@@ -61,35 +61,37 @@ def replay(source, root):
               "--host-types", root/"host-types.json", "--out", root/"corbels")
 
 
-def load(path, root):
+def load(path, root, ignore_digests=False):
     text = path.read_text("utf8", errors="replace")
     for spelling in {str(root), root.as_posix(), str(root).replace("\\", "\\\\")}:
         text = text.replace(spelling, "<ROOT>")
     if path.suffix == ".json":
         try:
-            return strip_implementation(json.loads(text))
+            return strip_implementation(json.loads(text), ignore_digests)
         except ValueError:
             pass
     return text
 
 
-def strip_implementation(value):
-    """Source-file digests change with any refactor; they record provenance, not results."""
+def strip_implementation(value, ignore_digests=False):
+    """Source-file digests change with any refactor; they record provenance, not results.
+    With ignore_digests every *Sha256 field is dropped, for changes that only re-encode files."""
+    suffix = "sha256" if ignore_digests else "implementationsha256"
     if isinstance(value, dict):
-        return {k: strip_implementation(v) for k, v in value.items() if not k.lower().endswith("implementationsha256")}
+        return {k: strip_implementation(v, ignore_digests) for k, v in value.items() if not k.lower().endswith(suffix)}
     if isinstance(value, list):
-        return [strip_implementation(v) for v in value]
+        return [strip_implementation(v, ignore_digests) for v in value]
     return value
 
 
-def diff(left, right):
+def diff(left, right, ignore_digests=False):
     def files(root):
         return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.suffix != ".log"}
     a, b = files(left), files(right)
     problems = [f"only in {left}: {p}" for p in sorted(a-b)] + [f"only in {right}: {p}" for p in sorted(b-a)]
     same = 0
     for rel in sorted(a & b):
-        if (left/rel).read_bytes() == (right/rel).read_bytes() or load(left/rel, left) == load(right/rel, right):
+        if (left/rel).read_bytes() == (right/rel).read_bytes() or load(left/rel, left, ignore_digests) == load(right/rel, right, ignore_digests):
             same += 1
         else:
             problems.append(f"differs: {rel}")
@@ -108,11 +110,13 @@ if __name__ == "__main__":
     diff_parser = sub.add_parser("diff")
     diff_parser.add_argument("left", type=Path)
     diff_parser.add_argument("right", type=Path)
+    diff_parser.add_argument("--ignore-digests", action="store_true",
+                             help="drop every *Sha256 field before comparing JSON values")
     args = parser.parse_args()
     if args.command == "run":
         for source in args.sources:
             replay(source.resolve(), args.out.resolve()/source.name)
     else:
         problems = [p for name in sorted({d.name for d in args.left.iterdir() if d.is_dir()})
-                    for p in diff(args.left/name, args.right/name)]
+                    for p in diff(args.left/name, args.right/name, args.ignore_digests)]
         sys.exit(int(bool(problems)))

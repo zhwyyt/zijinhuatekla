@@ -2,13 +2,12 @@
 import argparse
 from collections import defaultdict
 from itertools import groupby
-import json
 from pathlib import Path
 
 import numpy as np
 from shapely.geometry import shape
 
-from ..frozen_io import digest, read
+from ..frozen_io import digest, read, write
 from ..classifiers.section_main_material import describe_longitudinal_form, name_plate_segment, strip
 from ..classifiers.body_membership import longitudinal_body
 from ..classifiers.profile_body_sections import profile_body_sections, scan_group, dominant_profile
@@ -421,7 +420,7 @@ def run(args):
     if "platePairFacts" not in candidate and any(row["state"] == "REVIEW" for row in ledger.values()):
         out.setdefault("missingFacts", {})["platePairFacts"] = "旧资料缺少孔内包容及板面搭接见证，待核实例需从同批几何重建关系和主轴。"
     args.output.mkdir(parents=True,exist_ok=True)
-    (args.output/f"{name}.json").write_text(json.dumps(out,ensure_ascii=False,allow_nan=False),encoding="utf8")
+    write(args.output/f"{name}.json", out)
     write_report(out,args.output)
 
 

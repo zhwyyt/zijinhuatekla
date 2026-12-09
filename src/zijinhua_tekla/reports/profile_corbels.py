@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from hashlib import sha256
 
-from ..frozen_io import read
+from ..frozen_io import read, write
 from ..geometry_facts.part_relations import SCHEMA
 from ..classifiers.profile_corbel_roles import assembly_corbel_roles, prepare_corbel_evidence
 
@@ -70,8 +70,7 @@ def export_profile_corbels(geometry_file, attachments_dir, host_types_file, outp
                   uniquePartCount=sum(len(r["materialInstances"]) for r in results))
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
-    (output/"牛腿识别.json").write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False),
-                                     encoding="utf8")
+    write(output/"牛腿识别.json", result, indent=2)
     lines = ["# 牛腿与零件角色", "", f"已确认 {result['unitCount']} 个牛腿，{result['uniquePartCount']} 个零件实例。"]
     for r in results:
         lines.extend(["", f"## {r['assembly']}", "", f"牛腿 {len(r['units'])} 个，待核分支 {len(r['review'])} 条。",

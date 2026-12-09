@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from .l1_source import unpack
-from ..frozen_io import digest, read
+from ..frozen_io import digest, read, write
 from ..geometry_facts.planar_shell import assembly_shell
 from ..geometry_facts.sections import sections
 
@@ -43,7 +43,7 @@ def run(batch, candidate_file, geometry_file, output):
         assembly = assembly_shell(sorted(members), lookup, manifest, digests)
         result=dict(assembly=name,batchId=spatial["batchId"],candidateSha256=digest(candidate_file),
                     **sections(assembly,candidate,lookup))
-        (output/f"{name}.json").write_text(json.dumps(result,ensure_ascii=False,allow_nan=False),encoding="utf8")
+        write(output/f"{name}.json", result)
         for scan in [result["primary"],*result["local"]]:
             print(name,len(scan["frames"]),Counter(i for f in scan["frames"] for i in f["issues"].values()),flush=True)
 

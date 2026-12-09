@@ -7,7 +7,7 @@ from html import escape
 import json
 from pathlib import Path
 
-from ..frozen_io import read
+from ..frozen_io import read, write
 from ..geometry_facts.part_relations import SCHEMA
 from ..interpretation.support_brackets import group_supports
 
@@ -83,7 +83,7 @@ def review_page(result):
 def export_support_brackets(geometry, attachments, roles, host_types, out):
     result = recognize(geometry,attachments,roles,host_types)
     out.mkdir(parents=True,exist_ok=True)
-    (out/"承托架.json").write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf8")
+    write(out/"承托架.json", result, indent=2)
     (out/"承托架复核.html").write_text(review_page(result),encoding="utf8")
     return result
 

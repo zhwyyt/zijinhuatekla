@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..frozen_io import digest, read, target_ids
+from ..frozen_io import digest, read, target_ids, write
 from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.material_boundary import verify_probe_vertices
 from ..interpretation.joint_lands import backed_joint, diaphragm_joint_backing, lap_joint
@@ -369,7 +369,7 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                   counts=dict(Counter(r["role"] for r in rows)),
                   sitePacking=[dict(position=k,quantity=len(v),instances=v) for k,v in sorted(packing.items())])
     out.mkdir(parents=True,exist_ok=True)
-    (out/"零件角色.json").write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf8")
+    write(out/"零件角色.json", result, indent=2)
     lines = ["# 零件角色与现场发运","","## 对接夹板现场发运","","|原编号|件数|实例 ID|","|---|---:|---|"]
     lines.extend(f"|{v['position']}|{v['quantity']}|{'、'.join(v['instances'])}|" for v in result["sitePacking"])
     lines += ["","## 逐件结果","","|构件|编号|实例 ID|主要角色|布置、辅助作用或待核原因|","|---|---|---|---|---|"]

@@ -9,7 +9,7 @@ import re
 
 import numpy as np
 
-from ..frozen_io import digest, read
+from ..frozen_io import digest, read, write
 from ..geometry_facts import final_arc_features
 from ..geometry_facts.hole_sites import bolt_frames
 from ..geometry_facts.instance_geometry_facts import face_points
@@ -369,8 +369,7 @@ def main():
     if output.exists():
         raise FileExistsError(output)
     report = run(args.batch)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    write(output, report, indent=2)
     print(json.dumps({key: report[key] for key in
                       ("batchId", "targetCount", "runtimeTypeCounts", "sourceFormStateCounts",
                        "finalArcStateCounts", "finalArcFeatureCount")},

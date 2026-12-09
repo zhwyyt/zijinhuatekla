@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..frozen_io import digest, read
+from ..frozen_io import digest, read, write
 from ..geometry_facts.bracket_support import side_relations
 from ..geometry_facts.internal_plate_sections import internal_plate_section_facts
 from ..geometry_facts.part_relations import horizontal_edge_lands, load_relations
@@ -189,7 +189,7 @@ def run(args):
             reason = ledger.get("bodyForm", {}).get("reason") or "主材切片尚待核实"
             pending.update({pid: row.get("reason") or reason for pid, row in records.items()})
             out = dict(source_info, inputState="REVIEW", reason=reason, pendingParts=pending, bodyIds=[], parts={})
-            (args.output/f"{name}.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf8")
+            write(args.output/f"{name}.json", out)
             unit_report(out, args.output)
             continue
         pending.update({pid: row.get("reason") or "主材成员待核" for pid, row in records.items() if row["state"] == "REVIEW"})
@@ -303,7 +303,7 @@ def run(args):
             out["internalPlateSectionFacts"] = internal_plate_section_facts(ledger, sections, measured_plates, contact_hosts)
         out["sourceLabels"] = source_labels(args.batch, manifest, other | {
             e["other"] for row in rows.values() for e in row["externalRelations"]})
-        (args.output/f"{name}.json").write_text(json.dumps(out,ensure_ascii=False,allow_nan=False),encoding="utf8")
+        write(args.output/f"{name}.json", out)
         unit_report(out,args.output)
         print(name,len(rows),len(units),len(branches),len(shared),flush=True)
 

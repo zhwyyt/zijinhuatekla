@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import time
 
+from zijinhua_tekla.frozen_io import write
 from zijinhua_tekla.t3.l1_source import summarize_part
 
 root = Path(sys.argv[1]).resolve()
@@ -19,7 +20,7 @@ def calculate(path):
         return None
     if part["scopeRole"] == "TARGET":
         result = summarize_part(part,sha256(raw).hexdigest())
-        (cache/path.name).write_text(json.dumps(result, ensure_ascii=False, allow_nan=False),encoding="utf8")
+        write(cache/path.name, result)
     return path.name
 
 if __name__ == "__main__":

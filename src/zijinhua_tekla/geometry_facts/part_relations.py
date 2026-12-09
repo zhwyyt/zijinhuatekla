@@ -8,7 +8,7 @@ from shapely.geometry import LineString, MultiPoint, Polygon
 from shapely.errors import ShapelyError
 
 from .. import tolerances as tol
-from ..frozen_io import digest, read, target_ids
+from ..frozen_io import digest, read, target_ids, write
 from .contacts import _region, edge_bearings, face_cache, finite_contacts
 from .sections import basis
 from .bolt_interfaces import bolt_relations, bolt_stack_measurements
@@ -319,8 +319,7 @@ def export_relations(batch, geometry_file, out, lifting_template_file=None):
                   contextCount=len(parts)-len(target),
                   liftingTemplateSha256=(digest(lifting_template_file)
                                          if lifting_template_file else None))
-    out.parent.mkdir(parents=True,exist_ok=True)
-    out.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False),encoding="utf8")
+    write(out, result)
     return result
 
 

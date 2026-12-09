@@ -6,7 +6,6 @@ regression replays and the audit CLI.
 """
 import argparse
 from collections import Counter
-import json
 from pathlib import Path
 
 from ..frozen_io import digest, read, write
@@ -105,8 +104,8 @@ def generate(batch, native_path, destination):
     unavailable=[r for r in records if r.get("geometryStatus") == "UNAVAILABLE"]
     destination.mkdir(parents=True, exist_ok=True)
     details=destination/"实例几何证据.json"
-    details.write_text(json.dumps(dict(batchId=audit["batchId"],units="mm",coordinateSpace="GLOBAL",
-                                      parts=rows, unavailableParts=unavailable, contextParts=context),ensure_ascii=False,separators=(",",":"),allow_nan=False),encoding="utf8")
+    write(details, dict(batchId=audit["batchId"],units="mm",coordinateSpace="GLOBAL",
+                        parts=rows, unavailableParts=unavailable, contextParts=context))
     lines=["# T3 三个构件逐实例几何说明","",
            "按零件编号或实例 ID 搜索。尺寸单位为 mm。主体栏中的路径和轮廓参数来自原生建模，成品范围取自最终实体。",
            "最大面一栏给出该面外边界，弧面离散时点数包含弧上采样点。包围尺寸依零件局部 X、Y、Z 排列。面号在同一实例内有效。",

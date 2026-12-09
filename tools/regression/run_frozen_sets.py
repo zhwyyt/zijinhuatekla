@@ -1,6 +1,5 @@
 """Replay accepted main-material ledgers from frozen snapshots through the T3 relation stage."""
 import argparse
-import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -11,14 +10,10 @@ from zijinhua_tekla.t3.l2_geometry import generate
 from zijinhua_tekla.t3.l7_sections import run as sections
 from zijinhua_tekla.t3.l7_l8_material import run as material
 from zijinhua_tekla.t3.l6_axes import run as axes
-from zijinhua_tekla.frozen_io import digest, read
+from zijinhua_tekla.frozen_io import digest, read, write
 from zijinhua_tekla.interpretation.instance_directions import instance_directions
 from zijinhua_tekla.classifiers.local_direction_groups import group_instance_candidates
 from zijinhua_tekla.geometry_facts.part_relations import export_relations
-
-
-def write(path, data):
-    path.write_text(json.dumps(data,ensure_ascii=False,allow_nan=False),encoding="utf8")
 
 
 def replay(batch, native, reference, out, other_reference=None):
