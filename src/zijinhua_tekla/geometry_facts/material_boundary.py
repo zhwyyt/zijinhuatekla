@@ -98,6 +98,12 @@ def plate_panel(part):
             return r
 
 
+def is_plate_part(part):
+    """Plate families, and a strip modelled along a curved path that measures as one flat plate
+    (T2-4GKL-1 T2-4B-334: a half ring drawn as a polybeam)."""
+    return part["family"] in ("直板", "轮廓板") or (part["family"] == "弧形板带" and plate_data(part) is not None)
+
+
 def plate_data(part):
     panel = plate_panel(part)
     if panel is None:

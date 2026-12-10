@@ -47,6 +47,20 @@ def opening_reinforcement(facts):
     return None
 
 
+def opening_frame(facts):
+    """A plate standing along a straight side of a host opening: parallel, covering the whole
+    side, outside the opening and closer to it than its own standing height.
+
+    Example: T2-4GKL-1 T2-4B-130 / T2-4B-131 framing a rectangular web opening. Sizes are not assumed.
+    """
+    for fact in facts:
+        if (fact["outside"] and fact["rootAlignment"] >= tol.PARALLEL_COS
+                and fact["coveredMm"] >= fact["sideLengthMm"] - tol.SNAP_MM
+                and fact["gapMm"] < fact["standingHeightMm"]):
+            return dict(fact, reason="竖立于主材板面，沿宿主开孔直边全长布置且紧邻洞边")
+    return None
+
+
 def erection_plate(standing, overhang, isolated):
     """A plate standing on the main material's outer face along the member axis, past the body end.
 

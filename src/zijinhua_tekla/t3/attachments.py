@@ -14,7 +14,7 @@ from ..geometry_facts.part_relations import horizontal_edge_lands, load_relation
 from ..geometry_facts.joint_lands import joint_land_facts, perimeter_wall_lands, single_host_cut_roots
 from ..geometry_facts.panel_support import panel_supports
 from ..geometry_facts.prepared_cut_lands import backed_cut_lands
-from ..geometry_facts.material_boundary import end_position, measured_vertices, plate_data
+from ..geometry_facts.material_boundary import end_position, is_plate_part, measured_vertices, plate_data
 from ..geometry_facts.profile_attachments import branch_contact_facts, profile_branch_position_facts
 from .judge.profile_corbel_roles import prepare_profile_evidence
 from .judge.attachment_regions import (
@@ -229,7 +229,7 @@ def run(args):
         measured_plates = {}
         body_vertices = {pid: measured_vertices(parts[pid]) for pid in body}
         for pid in other:
-            if parts[pid]["family"] in ("直板", "轮廓板"):
+            if is_plate_part(parts[pid]):
                 touching = [(r["host"], h["faces"][int(pid > r["host"])], h["faces"][int(pid < r["host"])], h)
                             for r in roots[pid] for h in r["contacts"]]
                 plate = plate_data(parts[pid])

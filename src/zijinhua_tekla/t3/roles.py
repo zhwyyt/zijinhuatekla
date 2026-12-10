@@ -12,7 +12,7 @@ from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.splice_layout import splice_layout
 from ..geometry_facts.internal_plate_sections import has_box_cells
 from ..geometry_facts.lug_profile import standing_plate_arcs
-from ..geometry_facts.material_boundary import axial_overhang, verify_probe_vertices
+from ..geometry_facts.material_boundary import axial_overhang, is_plate_part, verify_probe_vertices
 from ..interpretation.joint_lands import diaphragm_joint_backing
 from .judge.plate_joint_roles import erection_plate, local_contacts, plate_data, solid_points
 from .judge.section_plate_roles import compound_ribs, section_findings
@@ -157,11 +157,11 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
         parts = {i:geometry[i] for i in [*att["bodyIds"],*att["parts"]]}
         body = {v["partId"]:v["role"] for v in ledger["parts"] if v["state"]=="MAIN"}
         for pid, row in att["parts"].items():
-            if parts[pid]["family"] in ("直板", "轮廓板") and (
+            if is_plate_part(parts[pid]) and (
                     "jointLands" not in row or "backedCutLands" not in row or "bodyEndPosition" not in row
                      or (has_box_cells(ledger) and "perimeterWallLands" not in row) or (ledger["system"] == "H" and "panelSupports" not in row)):
                 raise ValueError(f"{pid} 缺少板缝、切口钝边背衬、隔板周边、主体端面位置或板段支承事实，需重建附件关系")
-        plates = {i:p for i in att["parts"] if parts[i]["family"] in ("轮廓板","直板")
+        plates = {i:p for i in att["parts"] if is_plate_part(parts[i])
                   if (p := plate_data(parts[i])) is not None}
         weld_hosts = {i:{r["host"] for r in row["roots"] if frozenset((i,r["host"])) in welds}
                       for i,row in att["parts"].items()}

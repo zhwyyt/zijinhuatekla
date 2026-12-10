@@ -3,7 +3,8 @@ import unittest
 import numpy as np
 
 from zijinhua_tekla.geometry_facts.lug_profile import ring_arcs
-from zijinhua_tekla.t3.judge.plate_joint_roles import erection_plate, lifting_eye, opening_reinforcement
+from zijinhua_tekla.geometry_facts.opening_rims import host_openings
+from zijinhua_tekla.t3.judge.plate_joint_roles import erection_plate, lifting_eye, opening_frame, opening_reinforcement
 
 
 def lug_outline(head, eye, height, slit):
@@ -82,6 +83,42 @@ class OpeningReinforcementTests(unittest.TestCase):
                 self.assertIsNone(opening_reinforcement([dict(fact, opening=dict(fact["opening"], radiusMm=inner*1.2))]))  # covers the hole
                 self.assertIsNone(opening_reinforcement([dict(fact, arc=dict(rim, sweepDeg=45.0))]))  # a short notch
         self.assertIsNone(opening_reinforcement([]))
+
+class HostOpeningTests(unittest.TestCase):
+    def test_face_loops_and_host_owned_hole_groups(self):
+        # T2-4GKL-1 web F86: a rounded-rectangle opening in the face and Ø300 hole-only groups.
+        def loop(points):
+            return dict(vertices=[[x, y, 0.0] for x, y in points])
+        rounded = [(100 + 10*np.cos(a), 10 + 10*np.sin(a)) for a in np.linspace(-np.pi/2, 0, 4)]
+        rounded += [(110, 90)] + [(-10, 90), (-10, 10), (0, 0)]
+        circle = [(400 + 50*np.cos(a), 50*np.sin(a)) for a in np.linspace(0, 2*np.pi, 32, endpoint=False)]
+        face = dict(id="F1", normal=[0, 0, 1], loops=[loop([(-500, -500), (900, -500), (900, 500), (-500, 500)]),
+                                                     loop(rounded), loop(circle)])
+        own = dict(id="9", targets=dict(partToBoltTo=9, partToBeBolted=9, otherParts=[]))
+        groups = [dict(own, id=1, positions=[[-300, 0, 3.0]], declaredHole=dict(baseDiameterMm=150), boltObject=False),
+                  dict(own, id=2, positions=[[-300, 0, 0]], declaredHole=dict(baseDiameterMm=29), boltObject=True),
+                  dict(id=3, positions=[[-200, 0, 0]], declaredHole=dict(baseDiameterMm=150), boltObject=False,
+                       targets=dict(partToBoltTo=9, partToBeBolted=7, otherParts=[])),
+                  dict(own, id=4, positions=[[2000, 0, 0]], declaredHole=dict(baseDiameterMm=150), boltObject=False)]
+        host = dict(id="9", finalFaces=[face], boltGroups=groups)
+        uv = np.array([[1.0, 0], [0, 1.0], [0, 0]])
+        found = host_openings(host, "F1", np.zeros(3), uv)
+        solid = [o for o in found if o["source"] == "实体开孔"]
+        self.assertEqual([o["circle"] is None for o in solid], [True, False])
+        self.assertAlmostEqual(solid[1]["circle"]["radiusMm"], 50, places=3)
+        self.assertEqual(sorted(round(s["lengthMm"]) for s in solid[0]["sides"]), [80, 80, 100, 120])
+        self.assertEqual([(o["boltGroup"], o["circle"]["radiusMm"]) for o in found if o["source"] == "孔组开孔"], [(1, 75)])
+
+
+class OpeningFrameTests(unittest.TestCase):
+    def test_standing_plate_along_an_opening_side(self):
+        # T2-4B-130: root parallel to a 650 mm side, covering it, 12 mm outside, 125 mm high.
+        fact = dict(host="web", source="实体开孔", sideLengthMm=650.0, coveredMm=650.0, gapMm=12.0,
+                    outside=True, rootAlignment=1.0, standingHeightMm=125.0)
+        self.assertEqual(opening_frame([fact])["gapMm"], 12.0)
+        for change in (dict(outside=False), dict(rootAlignment=0.99), dict(coveredMm=400.0), dict(gapMm=300.0)):
+            with self.subTest(change=change):
+                self.assertIsNone(opening_frame([dict(fact, **change)]))
 
 if __name__ == "__main__":
     unittest.main()
