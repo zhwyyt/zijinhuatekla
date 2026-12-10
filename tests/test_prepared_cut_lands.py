@@ -147,3 +147,15 @@ class PreparedCutLandsTest(unittest.TestCase):
         self.assertEqual(decide()[1]["candidate"], "连接板")
         group["targets"]["otherParts"] = ["not-exported"]
         self.assertEqual(decide()[0], "连接板")
+
+    def test_no_evidence_for_any_role_is_an_attachment(self):
+        # User decision 2026-12-10: no evidence at all -> 附件; partial evidence stays 待核.
+        strip, geometry, roots = fixture()
+        strip["boltGroups"] = []
+        def decide(row):
+            return joint_candidates("strip", plate_data(strip), strip, row, {"host":"腹板"}, {}, {}, "BOX",
+                                    geometry, {}, None, {}, {}, [])
+        role, proof = decide(dict(roots=[], externalRelations=[], jointLands={}))
+        self.assertEqual((role, proof["reason"]), ("附件", "已定义角色的判据均未命中，按附件计"))
+        role, proof = decide(dict(roots=roots, externalRelations=[], jointLands={}))   # lies on its host
+        self.assertEqual(role, "待核")

@@ -47,7 +47,7 @@ def recognize(geometry_file, attachments, roles_file, types_file):
             status[name] = "缺少相对主材侧面的几何关系，请从同批输入重建"
             continue
         facts = att["bodySideRelations"]
-        occupied = reserved | {p for p in parts if labels[p]["role"] != "待核"}
+        occupied = reserved | {p for p in parts if labels[p]["role"] not in ("待核", "附件")}
         found = group_supports(name,facts,occupied)
         for g in found:
             g["positions"] = {p:parts[p]["part"] for p in g["roles"]}

@@ -273,14 +273,16 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                     scans,facts[pid],ledger["system"],geometry,welds,template,bounds,links[pid],adjacent[pid],
                     pid in corbels["standaloneConnections"], (diaphragms, perimeter), box_cells=box_cells,
                     box_rib=box_ribs.get(pid))
+            elif p["family"] in ("直板","轮廓板"):
+                role,proof = "待核",dict(reason="缺少完整板段、实测宽面外环或面法向，需重建单件几何")
             else:
-                reason = ("缺少完整板段、实测宽面外环或面法向，需重建单件几何"
-                          if p["family"] in ("直板","轮廓板") else "该几何形式尚无已确认的用途判据")
-                role,proof = "待核",dict(reason=reason)
+                role,proof = "附件",dict(reason="非板件，已定义角色的判据均不适用，按附件计")
             entry = dict(assembly=name,id=pid,position=p["part"],role=role,main=pid in body,evidence=proof)
             if pid in facts and "sectionIssue" in facts[pid]:
                 proof["sectionReview"] = facts[pid]["sectionIssue"]
-                if role == "待核":
+                if role in ("待核", "附件"):
+                    # Missing section facts: no evidence is not the same as no role.
+                    role = entry["role"] = "待核"
                     proof["reason"] = facts[pid]["sectionIssue"]
             cut_lands = att["parts"].get(pid, {}).get("backedCutLands", [])
             backing_candidate = proof.get("competing", {}).get("焊接垫板") or proof.get("localBacking")

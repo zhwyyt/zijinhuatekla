@@ -147,7 +147,9 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
     if any(hit.get("areaMm2", 0) > 0 and fid in part["localGeometry"]["regions"][0]["broadFaceIds"]
            for _,fid,_,hit in contacts):
         return "待核",dict(hosts=roots,reason="板面贴于宿主，接缝背衬或其他搭接作用缺少定位证据")
-    return "待核",dict(hosts=sorted(near),reason="已有位置或局部关系不足以区分用途")
+    # User decision 2026-12-10: an outside part with no evidence for any defined role is an
+    # attachment; parts with competing or incomplete evidence stay under review.
+    return "附件",dict(hosts=sorted(near),reason="已定义角色的判据均未命中，按附件计")
 
 def site_connection_plate(pid, main_ids, bolt_facts, overhang):
     """A plate bolted to this member's main material and running past the body end is installed on site."""
