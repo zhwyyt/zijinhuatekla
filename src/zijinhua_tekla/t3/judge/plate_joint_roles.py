@@ -31,6 +31,20 @@ def lifting_eye(facts):
     return None
 
 
+def erection_plate(standing, overhang, isolated):
+    """A plate standing on the main material's outer face along the member axis, past the body end.
+
+    Example: T2-4GKL-1 T2-4B-401 (user confirmed 2026-12-10). Sizes are not assumed.
+    """
+    if (not isolated or not standing or standing.get("axisNormalCos", 1.) > tol.PERP_COS_12
+            or overhang["overhangMm"] <= tol.COPLANAR_MM):
+        return None
+    return dict(host=standing["host"], hostFace=standing["hostFace"], feet=standing["feet"],
+                axisNormalCos=standing["axisNormalCos"], overhangMm=overhang["overhangMm"], endSide=overhang["endSide"],
+                notches=[a for a in standing["arcs"] if a["kind"] == "CONCAVE"],
+                reason="竖立于主材外表面，板面顺构件轴线，越过主体端头伸出，不与本次导出的其他零件连接")
+
+
 def lifting_lug(eye_facts):
     """Accept the first measured template contour unless its eye clearance is obstructed."""
     contours = eye_facts.get("contours", [])

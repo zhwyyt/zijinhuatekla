@@ -19,17 +19,21 @@ def side_attachment_facts(pid, main, parts, links, scan, frames):
     linked = sorted(h for h in main if links.get(frozenset((pid, h))))
     if not linked:
         return {}
-    projections = {p: _projection(parts[p], scan) for p in [pid, *linked]}
+    projections = {p: _projection(parts[p], scan) for p in [pid, *sorted(set(linked) | set(main))]}
     missing = [p for p, value in projections.items() if value is None]
     if missing:
         return dict(issue="缺少单件实材顶点，需重建单件几何：" + "、".join(missing))
     lo, hi, xy = projections[pid]
     cross_span = max(np.ptp(xy, axis=0))
+    body_lo = min(projections[p][0] for p in main)
+    body_hi = max(projections[p][1] for p in main)
+    # Length beyond the body end has no body material to join; only the rest must lie on the host.
+    inner = min(hi, body_hi) - max(lo, body_lo)
     hosts = []
     for host in linked:
         low, high, _ = projections[host]
         overlap = min(hi, high) - max(lo, low)
-        if overlap > 0 and hi-lo < (high-low)/2 and (overlap >= (hi-lo)/2-tol.SNAP_MM or hi-lo < cross_span):
+        if overlap > 0 and hi-lo < (high-low)/2 and (overlap >= inner/2-tol.SNAP_MM or hi-lo < cross_span):
             hosts.append(host)
     if not hosts:
         return {}

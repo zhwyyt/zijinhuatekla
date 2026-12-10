@@ -75,7 +75,7 @@ def ring_arcs(xy, closed_hole=False):
     return arcs
 
 
-def standing_plate_arcs(plate, contacts):
+def standing_plate_arcs(plate, contacts, axis=None):
     """Arcs of a plate that rests on one host face only through its edge faces.
 
     `contacts` are `(host, own face, host face, hit)` tuples. Returns None when the plate also
@@ -111,4 +111,7 @@ def standing_plate_arcs(plate, contacts):
     pairs = [dict(concave=i, convex=j, centerOffsetMm=float(np.linalg.norm(np.subtract(a["centerMm"], b["centerMm"]))))
              for i, a in enumerate(arcs) if a["kind"] == "CONCAVE"
              for j, b in enumerate(arcs) if b["kind"] == "CONVEX"]
-    return dict(host=contacts[0][0], hostFace=contacts[0][2], feet=sorted(feet), arcs=arcs, arcPairs=pairs)
+    facts = dict(host=contacts[0][0], hostFace=contacts[0][2], feet=sorted(feet), arcs=arcs, arcPairs=pairs)
+    if axis is not None:
+        facts["axisNormalCos"] = float(abs(np.asarray(axis, float) @ plate["normal"]))
+    return facts

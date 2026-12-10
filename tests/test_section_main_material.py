@@ -181,6 +181,22 @@ class MainSectionTests(unittest.TestCase):
         parts["plate"]=member(1000,1040,10)
         self.assertIsNone(attachment())
 
+    def test_side_plate_overhanging_body_end_by_more_than_half(self):
+        # T2-4GKL-1 T2-4B-401: 150 of 305 mm lies on the beam, the rest past its end.
+        scan=dict(direction=[1.,0,0],basis=[[0,0],[1,0],[0,1]],origin=[0,0,0],
+                  frames=[dict(sections={"host":mapping(box(0,0,10,10))},issues={}) for _ in range(2)])
+        def member(lo,hi,y):
+            return dict(localGeometry=dict(materialVertices=[[x,u,z] for x in (lo,hi)
+                        for u in (y,y+10) for z in (0,10)]),
+                        native=dict(kind="STRAIGHT_BEAM_PATH_AND_PROFILE",pathStart=[lo,0,0],pathEnd=[hi,0,0]))
+        parts={"host":member(0,1000,0),"plate":member(900,1150,10)}
+        frames=[dict(stationMm=x,roles={"host":"整体型材段"}) for x in (975,985)]
+        def attachment():
+            return local_side_attachment(side_attachment_facts("plate",{"host"},parts,{frozenset(parts):[1]},scan,frames))
+        self.assertTrue(attachment())
+        parts["plate"]=member(900,1150,0)   # in line with the host band: a possible continuation
+        self.assertIsNone(attachment())
+
     def test_shared_wall_preserves_closed_host_and_true_terminal_transition(self):
         plates = dict(left=(-100,-100,-90,100),shared=(90,-100,100,100),
                       top=(-90,90,90,100),bottom=(-90,-100,90,-90),

@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from zijinhua_tekla.geometry_facts.lug_profile import ring_arcs
-from zijinhua_tekla.t3.judge.plate_joint_roles import lifting_eye
+from zijinhua_tekla.t3.judge.plate_joint_roles import erection_plate, lifting_eye
 
 
 def lug_outline(head, eye, height, slit):
@@ -52,6 +52,19 @@ class LiftingEyeTests(unittest.TestCase):
         self.assertIsNone(lifting_eye(facts([eye])))
         self.assertIsNone(lifting_eye(facts([eye, dict(head, radiusMm=10.0)])))
 
+
+class ErectionPlateTests(unittest.TestCase):
+    def test_standing_along_axis_past_the_body_end(self):
+        # T2-4GKL-1 T2-4B-401: PL8 standing on the top flange, 155 mm past the beam end.
+        standing = dict(host="beam", hostFace="F1", feet=["F3"], axisNormalCos=0.0,
+                        arcs=[dict(kind="CONCAVE", centerMm=[0, 0], radiusMm=35, sweepDeg=180, ring="OUTER")])
+        overhang = dict(overhangMm=155.0, endSide="END")
+        proof = erection_plate(standing, overhang, True)
+        self.assertEqual((proof["overhangMm"], len(proof["notches"])), (155.0, 1))
+        self.assertIsNone(erection_plate(standing, dict(overhang, overhangMm=0.5), True))   # lies on the beam: a lug
+        self.assertIsNone(erection_plate(dict(standing, axisNormalCos=1.0), overhang, True))  # across the axis
+        self.assertIsNone(erection_plate(standing, overhang, False))                      # bolted or touching others
+        self.assertIsNone(erection_plate(None, overhang, True))                           # not standing on its edge
 
 if __name__ == "__main__":
     unittest.main()
