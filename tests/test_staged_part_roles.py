@@ -340,6 +340,31 @@ class StagedPartRoleTests(unittest.TestCase):
         findings = section_findings(measured, inset_parts.keys(), set(), weld_hosts={"horizontal":{"top"}})
         self.assertNotIn("横向内隔板",findings.get("horizontal",{}))
 
+    def test_electroslag_diaphragm_closed_by_stacked_bars(self):
+        # T2-3GKZ-12: the diaphragm stops 25 mm short of two walls of a 260 mm box cell; the bars
+        # on its face close both channels. The box is one segment of a composite body.
+        walls = dict(left=box(-11,-10,-10,10),right=box(10,-10,11,10),
+                     top=box(-11,10,11,11),bottom=box(-11,-11,11,-10))
+        parts = {"panel":plate_data(slab(-7,7,-10,10,-.5,.5)),
+                 "west":plate_data(slab(-10,-5,-10,10,.5,1.5)),"east":plate_data(slab(5,10,-10,10,.5,1.5))}
+        frames = [dict(stationMm=s,sections={**{p:mapping(w) for p,w in walls.items()},
+                                             **({"panel":mapping(box(-7,-10,7,10))} if s==0 else {})})
+                  for s in (-50,0,50)]
+        scan = dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=frames)
+        ledger = dict(system="分段拼板",bodySegments=[dict(sectionType="BOX")],
+                      frames=[dict(scan=0,stationMm=s,roles={p:"箱型柱壁" for p in walls}) for s in (-50,0,50)])
+        stacked = {"panel":{"west","east"},"west":{"panel"},"east":{"panel"}}
+        alone = internal_plate_section_facts(ledger, dict(primary=scan,local=[]), parts, {})
+        self.assertEqual(alone["panel"]["transverseCoverage"], [])
+        closed = internal_plate_section_facts(ledger, dict(primary=scan,local=[]), parts, {}, stacked)
+        self.assertEqual(closed["panel"]["transverseCoverage"][0]["stackedIds"], ["east","west"])
+        self.assertAlmostEqual(closed["panel"]["transverseCoverage"][0]["cavityCoverage"], 1)
+        # A bar does not borrow the larger diaphragm's area.
+        for f in frames:
+            f["sections"]["west"] = mapping(box(-10,-10,-5,10))
+        closed = internal_plate_section_facts(ledger, dict(primary=scan,local=[]), parts, {}, stacked)
+        self.assertEqual(closed["west"]["transverseCoverage"], [])
+
     def test_backing_of_diaphragm_joint(self):
         from zijinhua_tekla.t3.attachments import evidence
         from zijinhua_tekla.geometry_facts.part_relations import build_relations

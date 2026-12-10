@@ -10,6 +10,7 @@ import numpy as np
 from ..frozen_io import digest, read, target_ids, write
 from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.splice_layout import splice_layout
+from ..geometry_facts.internal_plate_sections import has_box_cells
 from ..geometry_facts.material_boundary import axial_overhang, verify_probe_vertices
 from ..interpretation.joint_lands import diaphragm_joint_backing
 from .judge.plate_joint_roles import plate_data, solid_points
@@ -157,14 +158,14 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
         for pid, row in att["parts"].items():
             if parts[pid]["family"] in ("直板", "轮廓板") and (
                     "jointLands" not in row or "backedCutLands" not in row or "bodyEndPosition" not in row
-                     or (ledger["system"] == "BOX" and "perimeterWallLands" not in row) or (ledger["system"] == "H" and "panelSupports" not in row)):
+                     or (has_box_cells(ledger) and "perimeterWallLands" not in row) or (ledger["system"] == "H" and "panelSupports" not in row)):
                 raise ValueError(f"{pid} 缺少板缝、切口钝边背衬、隔板周边、主体端面位置或板段支承事实，需重建附件关系")
         plates = {i:p for i in att["parts"] if parts[i]["family"] in ("轮廓板","直板")
                   if (p := plate_data(parts[i])) is not None}
         weld_hosts = {i:{r["host"] for r in row["roots"] if frozenset((i,r["host"])) in welds}
                       for i,row in att["parts"].items()}
         nested = {item["partId"] for item in ledger["parts"] if item.get("nestedEvidence")}
-        facts = section_findings(att.get("internalPlateSectionFacts"), plates if ledger["system"] == "BOX" else (),
+        facts = section_findings(att.get("internalPlateSectionFacts"), plates if has_box_cells(ledger) else (),
                                  nested, weld_hosts)
         diaphragms = {p: dict(f['横向内隔板'][0], broadFaceIds=parts[p]["localGeometry"]["regions"][0]["broadFaceIds"])
                       for p,f in facts.items() if f.get('横向内隔板')}

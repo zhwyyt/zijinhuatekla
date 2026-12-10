@@ -9,7 +9,7 @@ import numpy as np
 
 from ..frozen_io import digest, read, write
 from ..geometry_facts.bracket_support import side_relations
-from ..geometry_facts.internal_plate_sections import internal_plate_section_facts
+from ..geometry_facts.internal_plate_sections import has_box_cells, internal_plate_section_facts
 from ..geometry_facts.part_relations import horizontal_edge_lands, load_relations
 from ..geometry_facts.joint_lands import joint_land_facts, perimeter_wall_lands, single_host_cut_roots
 from ..geometry_facts.panel_support import panel_supports
@@ -238,7 +238,7 @@ def run(args):
                 rows[pid]["backedCutLands"] = backed_cut_lands(pid, plate, roots[pid], geometry, cut_topology)
                 rows[pid]["jointLands"] = joint_land_facts(pid, plate,
                     touching + neighbours[pid], geometry, bounds)
-                if ledger["system"] == "BOX":
+                if has_box_cells(ledger):
                     rows[pid]["perimeterWallLands"] = perimeter_wall_lands(parts[pid], neighbours[pid], parts, roots)
                 if ledger["system"] == "H":
                     rows[pid]["panelSupports"] = panel_supports(parts[pid], sections["primary"]["direction"], roots[pid], parts)
@@ -298,9 +298,11 @@ def run(args):
                                      for pair,h in local.items()])
         out = prepare_profile_evidence(out, geometry)
         out["bodySideRelations"] = side_relations(parts, rows, out["betweenAttachments"], out["bodyAxis"])
-        if ledger["system"] == "BOX":
+        if has_box_cells(ledger):
             contact_hosts = {pid:{r["host"] for r in row["roots"] if r["contacts"]} for pid,row in rows.items()}
-            out["internalPlateSectionFacts"] = internal_plate_section_facts(ledger, sections, measured_plates, contact_hosts)
+            stacked = {pid:{b for b,_,_,h in neighbours[pid] if h["kind"] == "FACE_CONTACT"} for pid in rows}
+            out["internalPlateSectionFacts"] = internal_plate_section_facts(
+                ledger, sections, measured_plates, contact_hosts, stacked)
         out["sourceLabels"] = source_labels(args.batch, manifest, other | {
             e["other"] for row in rows.values() for e in row["externalRelations"]})
         write(args.output/f"{name}.json", out)

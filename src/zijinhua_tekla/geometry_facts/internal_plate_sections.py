@@ -6,14 +6,24 @@ from .sections import cavity_facts, polygons, strip_facts
 from .. import tolerances as tol
 
 
-def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
-    """Measure cavity divisions, terminal wall seats, cross-panel supports and their stations."""
+def has_box_cells(ledger):
+    """A box body, or a composite body with a box segment (cells are found station by station)."""
+    return ledger["system"] == "BOX" or any(s["sectionType"] == "BOX" for s in ledger.get("bodySegments") or [])
+
+
+def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacked=None):
+    """Measure cavity divisions, terminal wall seats, cross-panel supports and their stations.
+
+    `stacked` maps a plate to the plates in face contact with it. A transverse plate's cell
+    coverage includes the transverse plates stacked on its faces: an electroslag diaphragm stops
+    short of two walls and the bars on both of its faces close those channels.
+    """
     scans = [sections["primary"], *sections["local"]]
     lookup = [{f["stationMm"]: f for f in scan["frames"]} for scan in scans]
     complete = [[f["stationMm"] for f in ledger["frames"] if f["roles"] and f["scan"] == k]
                 for k in range(len(scans))]
     facts = {pid: dict(cellSplits=[], wallSeats=[], capRuns=[], transverseCoverage=[]) for pid in plates}
-    if ledger["system"] != "BOX":
+    if not has_box_cells(ledger):
         return facts
     tee_runs = {}
     best_runs = {}
@@ -117,6 +127,14 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
             footprint = Polygon(uv_points)
             if not footprint.is_valid:
                 continue
+            # Only smaller stacked plates close gaps: a bar borrows nothing from the diaphragm.
+            own, closers = footprint, []
+            for other in sorted((stacked or {}).get(pid, ())):
+                if other in plates and abs(plates[other]["normal"] @ axis) >= tol.ALIGNED_COS_20:
+                    shadow = Polygon((plates[other]["outline"]-scan["origin"]) @ uv)
+                    if shadow.is_valid and shadow.area < own.area:
+                        footprint = footprint.union(shadow)
+                        closers.append(other)
             # The outer ring defines the partition boundary even for a holed diaphragm.
             # Explicitly require host material on both sides of the plate.
             ends = (plate["points"]-scan["origin"]) @ axis
@@ -149,7 +167,7 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts):
                 if (any(a@b < -tol.OPPOSED_COS_20 for j,a in enumerate(supported) for b in supported[j+1:])
                         or any(a@b < -tol.OPPOSED_COS_20 for j,a in enumerate(normals) for b in normals[j+1:])):
                     record(pid, "transverseCoverage", roles, boundarySides=len(supported),
-                           rootIds=sorted(rooted),
+                           rootIds=sorted(rooted), **({"stackedIds": closers} if closers else {}),
                            cavityCoverage=footprint.intersection(cell).area/cell.area)
                     break
     for proof in best_runs.values():
