@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from zijinhua_tekla.geometry_facts.lug_profile import ring_arcs
-from zijinhua_tekla.t3.judge.plate_joint_roles import erection_plate, lifting_eye
+from zijinhua_tekla.t3.judge.plate_joint_roles import erection_plate, lifting_eye, opening_reinforcement
 
 
 def lug_outline(head, eye, height, slit):
@@ -65,6 +65,23 @@ class ErectionPlateTests(unittest.TestCase):
         self.assertIsNone(erection_plate(dict(standing, axisNormalCos=1.0), overhang, True))  # across the axis
         self.assertIsNone(erection_plate(standing, overhang, False))                      # bolted or touching others
         self.assertIsNone(erection_plate(None, overhang, True))                           # not standing on its edge
+
+class OpeningReinforcementTests(unittest.TestCase):
+    def test_rim_concentric_with_host_opening_at_any_size(self):
+        # T2-5B-377: half ring R137 / r87 around a web opening of radius 75 (hole-only bolt group).
+        for outer, inner, hole in ((137, 87, 75), (212, 162, 150), (30, 12, 10)):
+            with self.subTest(outer=outer):
+                ring = [(outer*np.cos(a), outer*np.sin(a)) for a in np.linspace(0, np.pi, 19)]
+                ring += [(inner*np.cos(a), inner*np.sin(a)) for a in np.linspace(np.pi, 0, 19)]
+                rim = next(a for a in ring_arcs(np.array(ring)) if a["kind"] == "CONCAVE")
+                fact = dict(host="web", opening=dict(source="孔组开孔", centerMm=[0.0, 0.0], radiusMm=hole),
+                            arc=rim, centerOffsetMm=float(np.linalg.norm(rim["centerMm"])))
+                proof = opening_reinforcement([fact])
+                self.assertAlmostEqual(proof["rimRadiusMm"], inner, places=3)
+                self.assertIsNone(opening_reinforcement([dict(fact, centerOffsetMm=hole/2)]))          # off centre
+                self.assertIsNone(opening_reinforcement([dict(fact, opening=dict(fact["opening"], radiusMm=inner*1.2))]))  # covers the hole
+                self.assertIsNone(opening_reinforcement([dict(fact, arc=dict(rim, sweepDeg=45.0))]))  # a short notch
+        self.assertIsNone(opening_reinforcement([]))
 
 if __name__ == "__main__":
     unittest.main()

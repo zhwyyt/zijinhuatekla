@@ -31,6 +31,22 @@ def lifting_eye(facts):
     return None
 
 
+def opening_reinforcement(facts):
+    """The plate lies on its host and an inner arc rims a host opening, concentric and clear of it.
+
+    Example: T2-5GL-6 / T2-5GL-26 T2-5B-377 half rings around web openings. Sizes are not assumed.
+    """
+    for fact in facts:
+        radius = fact["opening"]["radiusMm"]
+        if (fact["arc"]["sweepDeg"] >= tol.OPENING_RIM_SWEEP_DEG
+                and fact["centerOffsetMm"] <= tol.radius_fit_mm(radius)
+                and fact["arc"]["radiusMm"] >= radius - tol.radius_fit_mm(radius)):
+            return dict(host=fact["host"], opening=fact["opening"], rimRadiusMm=fact["arc"]["radiusMm"],
+                        rimSweepDeg=fact["arc"]["sweepDeg"], centerOffsetMm=fact["centerOffsetMm"],
+                        reason="贴于主材板面，内缘圆弧与宿主开孔同心且不遮挡开孔")
+    return None
+
+
 def erection_plate(standing, overhang, isolated):
     """A plate standing on the main material's outer face along the member axis, past the body end.
 

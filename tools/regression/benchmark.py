@@ -16,10 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]/"src"))
 from zijinhua_tekla.frozen_io import read  # noqa: E402
 from zijinhua_tekla.t3 import layout  # noqa: E402
 
-# User decisions of 2026-12-09 (docs/verification/2026-12-09-benchmark-xuhui-t2.md).
+# User decisions of 2026-12-09 and later (docs/verification/2026-12-09-benchmark-xuhui-t2.md).
 SYNONYMS = {"发现场对夹板": "对接夹板", "发现场对接夹板": "对接夹板", "柱内隔板": "横向内隔板",
             "箱体外壁": "箱型柱壁", "臂端翼缘": "十字柱端部翼缘", "十字芯板": "十字柱柱身",
-            "H 形": "H型", "箱形": "箱型"}
+            "H 形": "H型", "箱形": "箱型", "开孔附加板": "开孔加强板"}
 MAIN_ROLES = {"十字柱柱身", "十字柱端部翼缘", "箱型柱壁", "腹板", "上翼缘", "下翼缘", "整体型材段", "主体板", "分段主体板"}
 STATE = {"MAIN": "主材", "OUTSIDE_BODY": "主体之外", "REVIEW": "待核"}
 PART_FIELDS = ("state", "role", "shape", "holes", "bevel")
@@ -94,6 +94,9 @@ def automatic(root):
 
 def score(truth_path, root, detail=None):
     truth = json.loads(Path(truth_path).read_text("utf-8"))
+    # Synonyms agreed after a truth file was frozen apply to it as well.
+    for row in [*truth["parts"].values(), *truth["assemblies"].values()]:
+        row.update({k: name(v) for k, v in row.items() if k in ("role", "section")})
     assemblies, parts = automatic(root)
     print(f"{'字段':8}{'一致':>8}{'总数':>6}")
     for field in PART_FIELDS:

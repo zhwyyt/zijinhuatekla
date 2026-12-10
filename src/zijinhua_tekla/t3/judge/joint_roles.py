@@ -3,12 +3,13 @@
 
 from ...geometry_facts.installed_eye import installed_eye_contours
 from ...geometry_facts.lug_profile import standing_plate_arcs
+from ...geometry_facts.opening_rims import opening_rim_facts
 from ...interpretation.joint_lands import backed_joint, lap_joint
 from ...interpretation.terminal_plate import terminal_hosts
 from ... import tolerances as tol
 from ...interpretation.edge_connection import opposite_edge_connection
 from ...interpretation.panel_support import transverse_h_rib
-from .plate_joint_roles import lifting_eye, lifting_lug, local_contacts
+from .plate_joint_roles import lifting_eye, lifting_lug, local_contacts, opening_reinforcement
 from .section_plate_roles import sustained
 from ...interpretation.node_roles import primary_node_role
 
@@ -52,6 +53,10 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
             lug = lifting_eye(standing_plate_arcs(plate, contacts))
         if lug:
             matches["吊耳"] = lug
+    if not part["boltGroups"] and set(roots) <= body.keys():
+        rim = opening_reinforcement(opening_rim_facts(plate, contacts, geometry))
+        if rim:
+            matches["开孔加强板"] = rim
     broad = set(part["localGeometry"]["regions"][0]["broadFaceIds"])
     # A strip lying flat on its host can also touch the neighbouring assembly at the seam.
     local_edge = any(fid not in broad and hit.get("areaMm2",0) > 0 for _,fid,_,hit in contacts)
