@@ -173,12 +173,19 @@ def component_root_facts(geometry, members, witnesses, points, body_axis):
     for p in members:
         local = geometry[p].get("localGeometry", {})
         for hit in witnesses[p]:
-            if hit["overlapMm2"]<=0:
+            # A square-cut plate on an inclined wall meets it along one edge: a coplanar line.
+            line = hit["overlapMm2"]<=0 and hit.get("lengthMm",0)>0 and hit.get("contactState")=="COPLANAR"
+            if hit["overlapMm2"]<=0 and not line:
                 continue
             face = local.get("facePlanes", {}).get(hit["faces"][0])
             if face is None:
                 return dict(issue=f"{p} 缺少根部接触面法向，需重建单件几何")
             n = np.asarray(face["normal"])
+            if line:
+                # The plate end must face the wall; a side face grazing it at a corner is no root.
+                host_face = geometry.get(hit["host"], {}).get("localGeometry", {}).get("facePlanes", {}).get(hit["faces"][1])
+                if host_face is None or n @ np.asarray(host_face["normal"]) > -tol.OPPOSED_COS_20:
+                    continue
             if abs(n@body_axis)>=tol.ALIGNED_COS_30:
                 continue
             if not local.get("materialVertices"):
@@ -199,7 +206,7 @@ def component_root_facts(geometry, members, witnesses, points, body_axis):
         return dict(roots=roots,lateral=False)
     offset = np.median(points,axis=0)-np.median([r["point"] for r in roots],axis=0)
     directions = np.asarray([r["direction"] for r in roots])
-    axis = np.asarray(max(roots,key=lambda r:r["overlapMm2"])["direction"])
+    axis = np.asarray(max(roots,key=lambda r:(r["overlapMm2"],r.get("lengthMm",0)))["direction"])
     if np.min(directions@axis)<tol.ALIGNED_COS_26:
         horizontal = offset-np.dot(offset,body_axis)*np.asarray(body_axis)
         if np.linalg.norm(horizontal)>0:

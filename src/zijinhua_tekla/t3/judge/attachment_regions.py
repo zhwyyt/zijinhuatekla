@@ -67,7 +67,8 @@ def root_interfaces(pid, roots):
         side = int(pid > root["host"])
         for h in root["interfaces"]:
             yield dict(host=root["host"], faces=[h["faces"][side],h["faces"][1-side]],
-                       overlapMm2=h["areaMm2"], signedOffsetsMm=h["signedOffsetsMm"],
+                       overlapMm2=h["areaMm2"], lengthMm=h.get("lengthMm") or 0.0, contactState=h["contactState"],
+                       signedOffsetsMm=h["signedOffsetsMm"],
                        point=h["point"], kind=h["kind"])
 
 

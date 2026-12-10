@@ -4,6 +4,7 @@ import numpy as np
 
 from zijinhua_tekla.geometry_facts.lug_profile import ring_arcs
 from zijinhua_tekla.geometry_facts.opening_rims import host_openings
+from zijinhua_tekla.geometry_facts.profile_attachments import component_root_facts
 from zijinhua_tekla.t3.judge.plate_joint_roles import (erection_plate, lifting_eye, opening_frame, opening_reinforcement,
                                                        rib_cap, transverse_rib, wall_diaphragm_rib)
 
@@ -158,6 +159,25 @@ class WallDiaphragmRibTests(unittest.TestCase):
         self.assertEqual(rib_cap(facts(plate), stems)["stems"], stems)
         self.assertIsNone(rib_cap(facts(plate), []))
         self.assertIsNone(rib_cap(facts(), stems))
+
+class InclinedRootTests(unittest.TestCase):
+    def test_line_contact_on_an_inclined_wall_roots_a_corbel(self):
+        # T3-5GKZ-10 T3-P-4539: square-cut flanges meet the inclined column wall along one edge;
+        # a side face also grazes the wall at a corner and must not count as a second root.
+        member = dict(family="型材", localGeometry=dict(
+            facePlanes={"F0": dict(normal=[-1.0, 0, 0]), "F1": dict(normal=[0.18, 0.98, 0])},
+            materialVertices=[[x, y, z] for x in (0, 500) for y in (-100, 100) for z in (0, 30)]))
+        geometry = {"flange": member, "wall": dict(localGeometry=dict(facePlanes={"F5": dict(normal=[0.98, 0.17, 0])}))}
+        def hit(face, state="COPLANAR"):
+            return dict(host="wall", faces=[face, "F5"], overlapMm2=0.0, lengthMm=30.0, contactState=state,
+                        signedOffsetsMm=[0, 0], point=[0.0, 0.0, 0.0], kind="EDGE_GAP")
+        def facts(*hits):
+            return component_root_facts(geometry, ["flange"], {"flange": list(hits)}, [[480.0, -300.0, 15.0]],
+                                        np.array([0, 0, 1.0]))
+        result = facts(hit("F0"), hit("F1"))
+        self.assertTrue(result["lateral"])
+        self.assertEqual([r["faces"][0] for r in result["roots"]], ["F0"])
+        self.assertEqual(facts(hit("F0", state="CLEARANCE"))["roots"], [])
 
 if __name__ == "__main__":
     unittest.main()
