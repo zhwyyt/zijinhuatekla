@@ -128,6 +128,7 @@ LIFTING_TEMPLATE_MM = 0.1           # lifting lug outline matches its template
 LUG_EYE_SWEEP_DEG = 180             # a lifting eye encloses at least half of its circle
 LUG_HEAD_SWEEP_DEG = 90             # the rounded lug head turns at least a quarter circle
 OPENING_RIM_SWEEP_DEG = 90          # a reinforcing plate's rim follows an opening for a quarter circle
+SECTION_RECT_FILL_RATIO = 0.9       # a rectangular outline fills >= 90% of its bounding rectangle (rounded corners allowed)
 SOURCE_FORM_MM = 0.1                # native source form agrees with the final solid
 WHOLE_FACE_COVER_RATIO = 0.99       # profile end face fully covered by a neighbour
 

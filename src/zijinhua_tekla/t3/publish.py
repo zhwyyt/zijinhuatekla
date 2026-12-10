@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from ..frozen_io import digest, read, target_ids, write
+from ..geometry_facts.profile_shape import profile_section_facts
 from ..reports import main_material_review
 from . import layout
 from .l1_source import unpack
@@ -18,12 +19,27 @@ SECTION_TYPES = {"H": "H型", "BOX": "箱型", "带翼缘十字": "十字柱", "
 SECTION_ORDER = ("箱型", "H型", "十字柱")
 
 
-def section_name(ledger):
-    """Name the main-material section; several section types along the axis make a 复杂截面."""
+def profile_section_type(facts):
+    """Box or H from the measured shape of a single-profile section; None for anything else."""
+    if not facts or facts["pieces"] != 1:
+        return None
+    if len(facts["hollows"]) == 1 and facts["outlineFill"] >= tol.SECTION_RECT_FILL_RATIO:
+        return "BOX"
+    if (not facts["hollows"] and facts["notchesOpposed"]
+            and all(n["fill"] >= tol.SECTION_RECT_FILL_RATIO for n in facts["notches"])):
+        return "H"
+    return None
+
+
+def section_name(ledger, sections=None):
+    """Name the main-material section; several section types along the axis make a 复杂截面.
+
+    A single-profile body is named from its measured section, not from the profile name.
+    """
     system = ledger["system"]
     if system == "PROFILE":
-        profiles = {p["profile"] for p in ledger["parts"] if p["state"] == "MAIN"}
-        return "H型" if profiles and all(re.match(r"(BH|H[NWMPI]?)\d", p.upper()) for p in profiles) else "整体型材"
+        kind = profile_section_type(profile_section_facts(ledger, sections)) if sections else None
+        return SECTION_TYPES.get(kind, "整体型材")
     if system in SECTION_TYPES:
         return SECTION_TYPES[system]
     kinds = {SECTION_TYPES.get(s["sectionType"], s["sectionType"]) for s in ledger.get("bodySegments") or []
@@ -79,17 +95,19 @@ def publish_current(root):
                 raise ValueError(f"{key} 缺少实材的待核批次与已确认主材结果冲突")
             evidence["reason"] = "、".join(f"{missing[i]['part']} [{i}] {missing[i]['reason']}" for i in sorted(absent))
         warning = ""
+        slices = None
         if states["MAIN"]:
             files = root/layout.EVIDENCE/key
             section = gzip.decompress((files/"slice.json.gz").read_bytes())
             axis = gzip.decompress((files/"axis.json.gz").read_bytes())
             assert sha256(section).hexdigest() == ledger["sectionsSha256"]
+            slices = json.loads(section)
             assert json.loads(section)["candidateSha256"] == sha256(axis).hexdigest()
             trials = next(g["trials"] for g in evidence["axes"] if g["group"] == ledger["axisGroup"])
             competitors = {frozenset(t["members"]) for t in trials if t["length"] > tol.SNAP_MM}
             if any(x-y and y-x for x in competitors for y in competitors):
                 warning = "本方向存在成员不同的主体候选，请对照三维复核。"
-        summaries[label] = dict(id=identity, prefix=prefix, type=kind, section=section_name(ledger),
+        summaries[label] = dict(id=identity, prefix=prefix, type=kind, section=section_name(ledger, slices),
                                 bodyForm=ledger.get("bodyForm"),main=states["MAIN"],outside=states["OUTSIDE_BODY"],pending=states["REVIEW"],
                                 previous=None,reason=evidence["reason"] if not states["MAIN"] else "",competition=warning)
     assert len(summaries) == len(assemblies)

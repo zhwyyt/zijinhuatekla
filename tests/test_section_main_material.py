@@ -15,6 +15,25 @@ from zijinhua_tekla.t3.l7_membership import settle_nonmembers
 
 
 class MainSectionTests(unittest.TestCase):
+    def test_single_profile_section_named_from_measured_shape(self):
+        # No profile name is read: a rolled tube is 箱型, an H is H型, other shapes stay 整体型材.
+        from shapely.geometry import Point
+        from zijinhua_tekla.t3.publish import section_name
+        rounded_tube = box(-100,-100,100,100).buffer(-20).buffer(20).difference(box(-90,-90,90,90).buffer(-10).buffer(10))
+        h = box(-75,190,75,200).union(box(-75,-200,75,-190)).union(box(-4,-190,4,190))
+        shapes = {"箱型": rounded_tube, "H型": h,
+                  "整体型材": [Point(0,0).buffer(100).difference(Point(0,0).buffer(90)),          # round tube
+                               box(-75,190,75,200).union(box(-4,-200,4,190)),                      # tee
+                               box(-40,190,40,200).union(box(-40,-200,40,-190)).union(box(-40,-190,-32,190)),  # channel
+                               box(0,0,100,10).union(box(0,0,10,100))]}                            # angle
+        for expected, cases in shapes.items():
+            for section in cases if isinstance(cases, list) else [cases]:
+                frames = [dict(stationMm=x, sections={"body": mapping(section)}) for x in (0, 100, 200)]
+                ledger = dict(system="PROFILE", parts=[dict(partId="body", state="MAIN", profile="名称不参与")],
+                              frames=[dict(scan=0, stationMm=x, roles={"body": "整体型材段"}) for x in (0, 100, 200)])
+                with self.subTest(expected=expected, bounds=section.bounds):
+                    self.assertEqual(section_name(ledger, dict(primary=dict(frames=frames), local=[])), expected)
+
     def test_section_name_cannot_change_membership(self):
         import json
         from hashlib import sha256
