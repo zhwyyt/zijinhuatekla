@@ -250,7 +250,7 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
             elif pid in plates:
                 role,proof = joint_candidates(pid,plates[pid],p,att["parts"][pid],body,
                     scans,facts[pid],ledger["system"],geometry,welds,template,bounds,links[pid],adjacent[pid],
-                    pid in corbels["standaloneConnections"], (diaphragms, perimeter))
+                    pid in corbels["standaloneConnections"], (diaphragms, perimeter), box_cells=box_cells)
             else:
                 reason = ("缺少完整板段、实测宽面外环或面法向，需重建单件几何"
                           if p["family"] in ("直板","轮廓板") else "该几何形式尚无已确认的用途判据")

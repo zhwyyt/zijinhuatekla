@@ -1,7 +1,10 @@
 """Finite contacts and edge spans for an oriented plate with identified neighbouring segments."""
 import numpy as np
 
+from shapely.geometry import Point, Polygon
+
 from .material_boundary import plate_panel
+from .sections import basis
 from .. import tolerances as tol
 
 
@@ -55,3 +58,31 @@ def panel_supports(part, axis, roots, geometry):
             break
     angle = float(np.degrees(np.arcsin(np.clip(abs(np.dot(panel["plateNormal"], axis)), 0, 1))))
     return dict(status="MEASURED", regionId=panel["regionId"], angleToAxisDeg=angle, hosts=supports)
+
+
+def edge_support_faces(plate, contacts, geometry, axis):
+    """Host faces a plate rests on through its edges, with their normals, whatever the host is.
+
+    Normals come from the host's own final faces, so the web and flange faces of a single rolled
+    profile count as separate faces exactly like separate web and flange plates.
+    `contacts` are `(host, own face, host face, hit)` tuples.
+    """
+    if plate is None:
+        return None
+    faces = []
+    for host, face, host_face, hit in contacts:
+        if (face in plate["broadSurfaces"] or hit.get("areaMm2", 0) <= 0
+                or hit.get("contactState") not in ("COPLANAR", "CLEARANCE") or host not in geometry):
+            continue
+        land = next((f for f in geometry[host].get("finalFaces", []) if f["id"] == host_face), None)
+        if land is not None and all((host, host_face) != (f["host"], f["hostFace"]) for f in faces):
+            # How far the plate reaches beyond this face when projected onto its plane.
+            uv = basis(np.asarray(land["normal"], float))
+            origin = np.asarray(land["loops"][0]["vertices"][0], float)
+            outline = Polygon((np.asarray(land["loops"][0]["vertices"], float) - origin) @ uv)
+            beyond = max(outline.distance(Point(q)) for q in (plate["points"] - origin) @ uv) if outline.is_valid else None
+            faces.append(dict(host=host, hostFace=host_face, edgeFace=face, normal=[float(v) for v in land["normal"]],
+                              areaMm2=float(hit["areaMm2"]), beyondFaceMm=beyond))
+    pairs = [dict(faces=[i, j], normalCos=float(np.dot(a["normal"], b["normal"])))
+             for i, a in enumerate(faces) for j, b in enumerate(faces) if i < j]
+    return dict(axisNormalCos=float(abs(np.asarray(axis, float) @ plate["normal"])), faces=faces, pairs=pairs)

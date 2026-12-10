@@ -4,12 +4,13 @@
 from ...geometry_facts.installed_eye import installed_eye_contours
 from ...geometry_facts.lug_profile import standing_plate_arcs
 from ...geometry_facts.opening_rims import opening_rim_facts, opening_side_facts
+from ...geometry_facts.panel_support import edge_support_faces
 from ...interpretation.joint_lands import backed_joint, lap_joint
 from ...interpretation.terminal_plate import terminal_hosts
 from ... import tolerances as tol
 from ...interpretation.edge_connection import opposite_edge_connection
 from ...interpretation.panel_support import transverse_h_rib
-from .plate_joint_roles import lifting_eye, lifting_lug, local_contacts, opening_frame, opening_reinforcement
+from .plate_joint_roles import lifting_eye, lifting_lug, local_contacts, opening_frame, opening_reinforcement, transverse_rib
 from .section_plate_roles import sustained
 from ...interpretation.node_roles import primary_node_role
 
@@ -22,7 +23,8 @@ def bolted_exported(pid, group, geometry):
 
 
 def joint_candidates(pid, plate, part, row, body, sections, findings, system,
-                     geometry, welds, template, bounds, local_links, adjacent, standalone=False, node_context=None):
+                     geometry, welds, template, bounds, local_links, adjacent, standalone=False, node_context=None,
+                     box_cells=False):
     contacts = local_contacts(pid,row)
     roots = sorted({h for h,_,_,_ in contacts})
     external = [e["other"] for e in row["externalRelations"] if any(
@@ -99,14 +101,18 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
         matches["加劲板"] = findings["compoundRib"]
     if "teeRib" in findings and not div:
         matches["加劲板"] = findings["teeRib"]
-    if system == "H":
-        support = transverse_h_rib(row.get("panelSupports", {}), body)
-        if support:
-            matches["加劲板"] = support
-            if external_bolts:
-                joint = matches.setdefault("连接板",dict(hosts=support["hosts"]))
-                joint.update(counterparts=sorted(set(joint.get("counterparts",[])) | external_bolts.keys()),
-                             boltGroupsByCounterpart=external_bolts)
+    support = transverse_h_rib(row.get("panelSupports", {}), body) if system == "H" else None
+    axis = (sections or {}).get("primary", {}).get("direction")
+    if not support and not box_cells and "加劲板" not in matches and axis is not None:
+        # Role-free: web and flange faces of a rolled profile count like separate plates.
+        support = transverse_rib(edge_support_faces(
+            plate, [c for c in contacts if c[0] in body], geometry, axis))
+    if support:
+        matches["加劲板"] = support
+        if external_bolts:
+            joint = matches.setdefault("连接板",dict(hosts=support["hosts"]))
+            joint.update(counterparts=sorted(set(joint.get("counterparts",[])) | external_bolts.keys()),
+                         boltGroupsByCounterpart=external_bolts)
     # User decision 2026-12-10: a plate that fills the box cell and rests on two opposed walls is a
     # diaphragm; backing the cut roots of the adjacent segment is incidental to it.
     if "焊接垫板" in matches and matches.get("横向内隔板", {}).get("opposedRootIds"):

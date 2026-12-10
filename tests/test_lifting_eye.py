@@ -4,7 +4,7 @@ import numpy as np
 
 from zijinhua_tekla.geometry_facts.lug_profile import ring_arcs
 from zijinhua_tekla.geometry_facts.opening_rims import host_openings
-from zijinhua_tekla.t3.judge.plate_joint_roles import erection_plate, lifting_eye, opening_frame, opening_reinforcement
+from zijinhua_tekla.t3.judge.plate_joint_roles import erection_plate, lifting_eye, opening_frame, opening_reinforcement, transverse_rib
 
 
 def lug_outline(head, eye, height, slit):
@@ -119,6 +119,24 @@ class OpeningFrameTests(unittest.TestCase):
         for change in (dict(outside=False), dict(rootAlignment=0.99), dict(coveredMm=400.0), dict(gapMm=300.0)):
             with self.subTest(change=change):
                 self.assertIsNone(opening_frame([dict(fact, **change)]))
+
+class TransverseRibTests(unittest.TestCase):
+    def test_web_and_flange_or_held_between_flanges_whatever_the_body(self):
+        # Rolled profile faces (T2-5B-228 on T2-5B-41) count like separate web and flange plates.
+        web = dict(host="profile", hostFace="F23", normal=[1.0, 0, 0], beyondFaceMm=0.0)
+        top = dict(host="profile", hostFace="F22", normal=[0, 0, -1.0], beyondFaceMm=0.0)
+        bottom = dict(host="profile", hostFace="F40", normal=[0, 0, 1.0], beyondFaceMm=0.0)
+        def facts(*faces, cos=1.0):
+            pairs = [dict(faces=[i, j], normalCos=float(np.dot(a["normal"], b["normal"])))
+                     for i, a in enumerate(faces) for j, b in enumerate(faces) if i < j]
+            return dict(axisNormalCos=cos, faces=list(faces), pairs=pairs)
+        self.assertEqual(transverse_rib(facts(web, top))["hosts"], ["profile"])
+        self.assertIsNotNone(transverse_rib(facts(top, bottom)))                 # T2-5B-313: between flanges
+        out = dict(beyondFaceMm=334.0)
+        self.assertIsNone(transverse_rib(facts(dict(top, **out), dict(bottom, **out))))   # T2-4MB-25 reaches out
+        self.assertIsNotNone(transverse_rib(facts(web, dict(top, **out))))      # touching the web is enough
+        self.assertIsNone(transverse_rib(facts(web, top, cos=0.0)))             # a longitudinal plate
+        self.assertIsNone(transverse_rib(facts(top)))
 
 if __name__ == "__main__":
     unittest.main()

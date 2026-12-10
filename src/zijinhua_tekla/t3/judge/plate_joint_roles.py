@@ -47,6 +47,26 @@ def opening_reinforcement(facts):
     return None
 
 
+def transverse_rib(facts):
+    """A transverse plate resting by its edges on two body faces, whatever the body is built from:
+    perpendicular faces (web and flange), or two faces facing each other (both flanges) when the
+    plate stays within both faces. A plate held between the flanges but reaching out past them
+    is an outside attachment.
+
+    Example: T2-5GL-26 T2-5B-228 on a rolled profile, T2-5GL-6 T2-5B-313/314 between flanges.
+    """
+    if not facts or facts["axisNormalCos"] < tol.ALIGNED_COS_20:
+        return None
+    for pair in sorted(facts["pairs"], key=lambda p: abs(p["normalCos"])):
+        faces = [facts["faces"][i] for i in pair["faces"]]
+        held = all(f["beyondFaceMm"] is not None and f["beyondFaceMm"] <= tol.COPLANAR_MM for f in faces)
+        if abs(pair["normalCos"]) <= tol.PERP_COS_20 or (held and pair["normalCos"] <= -tol.OPPOSED_COS_20):
+            return dict(orientation="横向", hosts=sorted({f["host"] for f in faces}), supportFaces=faces,
+                        faceNormalCos=pair["normalCos"],
+                        reason="横向板以板边贴合主材两个互相垂直或相对的板面")
+    return None
+
+
 def opening_frame(facts):
     """A plate standing along a straight side of a host opening: parallel, covering the whole
     side, outside the opening and closer to it than its own standing height.
