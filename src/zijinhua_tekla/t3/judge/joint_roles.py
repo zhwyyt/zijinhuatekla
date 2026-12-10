@@ -2,12 +2,13 @@
 
 
 from ...geometry_facts.installed_eye import installed_eye_contours
+from ...geometry_facts.lug_profile import standing_plate_arcs
 from ...interpretation.joint_lands import backed_joint, lap_joint
 from ...interpretation.terminal_plate import terminal_hosts
 from ... import tolerances as tol
 from ...interpretation.edge_connection import opposite_edge_connection
 from ...interpretation.panel_support import transverse_h_rib
-from .plate_joint_roles import lifting_lug, local_contacts
+from .plate_joint_roles import lifting_eye, lifting_lug, local_contacts
 from .section_plate_roles import sustained
 from ...interpretation.node_roles import primary_node_role
 
@@ -47,6 +48,8 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
         matches["焊接垫板"] = backing
     if not external and not local_links and not part["boltGroups"]:
         lug = lifting_lug(installed_eye_contours(plate,contacts,template,(box for i,box in bounds.items() if i!=pid)))
+        if not lug and set(roots) <= body.keys():
+            lug = lifting_eye(standing_plate_arcs(plate, contacts))
         if lug:
             matches["吊耳"] = lug
     broad = set(part["localGeometry"]["regions"][0]["broadFaceIds"])
