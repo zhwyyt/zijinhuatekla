@@ -43,6 +43,16 @@ def measured_vertices(part):
     return np.asarray(pts)
 
 
+def axial_overhang(points, body_points, direction):
+    """How far a part runs past either end of the body along the member axis (negative: stays inside)."""
+    axis = np.asarray(direction, float)
+    axis = axis / np.linalg.norm(axis)
+    part, body = np.asarray(points) @ axis, np.asarray(body_points) @ axis
+    before, after = float(body.min() - part.min()), float(part.max() - body.max())
+    return dict(overhangMm=max(before, after), endSide="START" if before >= after else "END",
+                bodyRangeMm=[float(body.min()), float(body.max())], partRangeMm=[float(part.min()), float(part.max())])
+
+
 def end_position(part, body_vertices, direction):
     """Compare all body material with the two outside planes of this one plate."""
     regions = part.get("localGeometry", {}).get("regions", [])

@@ -193,6 +193,22 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertEqual(proof["boltGroupsByCounterpart"],{"out":[19]})
         self.assertIn("w",proof["局部加劲"]["supports"])
 
+    def test_plate_bolted_to_the_body_and_past_its_end_is_a_site_connection_plate(self):
+        # T2-5GL-6 (2026-12-10 benchmark): beam-column plates shipped loose, 15-25 mm past the beam end.
+        from zijinhua_tekla.geometry_facts.material_boundary import axial_overhang
+        from zijinhua_tekla.t3.judge.joint_roles import site_connection_plate
+        body = np.array([[0,0,0],[1000,0,0],[0,100,0],[1000,100,0]], float)
+        plate = np.array([[975,0,0],[1025,0,0],[975,50,0],[1025,50,0]], float)
+        over = axial_overhang(plate, body, [1,0,0])
+        self.assertEqual((over["overhangMm"], over["endSide"]), (25., "END"))
+        bolts = {"g": dict(state="MEASURED", members=["p","web"])}
+        proof = site_connection_plate("p", {"web"}, bolts, over)
+        self.assertEqual((proof["hosts"], proof["boltGroups"]), (["web"], ["g"]))
+        self.assertIsNone(site_connection_plate("p", {"flange"}, bolts, over))       # not bolted to the body
+        inside = axial_overhang(plate - [100,0,0], body, [1,0,0])
+        self.assertLess(inside["overhangMm"], 0)
+        self.assertIsNone(site_connection_plate("p", {"web"}, bolts, inside))       # stays within the body
+
     def test_two_bolt_zones_both_clamps_and_separate_ears(self):
         groups = {1:({"a","left","right"},np.array([0,0,1]),np.array([[0,3,0]])),
                   2:({"b","left","right"},np.array([0,0,-1]),np.array([[0,-3,0]]))}

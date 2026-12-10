@@ -4,6 +4,7 @@
 from ...geometry_facts.installed_eye import installed_eye_contours
 from ...interpretation.joint_lands import backed_joint, lap_joint
 from ...interpretation.terminal_plate import terminal_hosts
+from ... import tolerances as tol
 from ...interpretation.edge_connection import opposite_edge_connection
 from ...interpretation.panel_support import transverse_h_rib
 from .plate_joint_roles import lifting_lug, local_contacts
@@ -112,3 +113,13 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
            for _,fid,_,hit in contacts):
         return "待核",dict(hosts=roots,reason="板面贴于宿主，接缝背衬或其他搭接作用缺少定位证据")
     return "待核",dict(hosts=sorted(near),reason="已有位置或局部关系不足以区分用途")
+
+def site_connection_plate(pid, main_ids, bolt_facts, overhang):
+    """A plate bolted to this member's main material and running past the body end is installed on site."""
+    bolts = sorted(bid for bid, fact in bolt_facts.items() if fact.get("state") == "MEASURED"
+                   and pid in fact["members"] and main_ids & set(fact["members"]))
+    if not bolts or overhang["overhangMm"] <= tol.COPLANAR_MM:
+        return None
+    hosts = sorted({m for bid in bolts for m in bolt_facts[bid]["members"]} & main_ids)
+    return dict(hosts=hosts, boltGroups=bolts, axialOverhang=overhang,
+                reason=f"与本构件主材以螺栓连接，伸出主材端头 {overhang['overhangMm']:.1f} mm，发到现场安装")

@@ -10,11 +10,11 @@ import numpy as np
 from ..frozen_io import digest, read, target_ids, write
 from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.splice_layout import splice_layout
-from ..geometry_facts.material_boundary import verify_probe_vertices
+from ..geometry_facts.material_boundary import axial_overhang, verify_probe_vertices
 from ..interpretation.joint_lands import diaphragm_joint_backing
 from .judge.plate_joint_roles import plate_data, solid_points
 from .judge.section_plate_roles import compound_ribs, section_findings
-from .judge.joint_roles import joint_candidates
+from .judge.joint_roles import joint_candidates, site_connection_plate
 from .judge.splice_plates import bolt_stack, splice_candidates, splice_joints
 from .judge.profile_corbel_roles import assembly_corbel_roles, prepare_corbel_evidence
 
@@ -233,6 +233,11 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                 values = {r for r,_ in assignments[pid]}
                 role = values.pop() if len(values)==1 else "待核"
                 proof = dict(joints=[j for _,j in assignments[pid]])
+            elif pid in plates and (site := site_connection_plate(
+                    pid, set(body), relation_facts["boltStackFacts"],
+                    axial_overhang(solid_points(p), np.concatenate([solid_points(geometry[m]) for m in body]),
+                                   scans["primary"]["direction"]))):
+                role,proof = "发现场连接板",site
             elif pid in plates:
                 role,proof = joint_candidates(pid,plates[pid],p,att["parts"][pid],body,
                     scans,facts[pid],ledger["system"],geometry,welds,template,bounds,links[pid],adjacent[pid],
