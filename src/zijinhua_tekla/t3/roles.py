@@ -46,13 +46,16 @@ def supplement_joint_geometry(path, manifest, geometry):
 
 
 def r1_splices(context, connections, geometry, axes, main_ids, bolt_stack_facts):
-    stacks = {}
+    stacks, open_stacks = {}, {}
     neighbours = set()
     for b in connections["boltGroups"]:
-        stack = bolt_stack(bolt_stack_facts.get(str(b["identity"]["id"]), {}))
+        fact = bolt_stack_facts.get(str(b["identity"]["id"]), {})
+        stack = bolt_stack(fact)
         if stack:
             stacks[b["identity"]["id"]] = stack
             neighbours.update(stack[0])
+        elif (pair := bolt_stack(fact, size=2)):
+            open_stacks[b["identity"]["id"]] = pair
     plates = {i:solid_points(geometry[i]) for i in neighbours & geometry.keys()
               if geometry[i]["family"] in ("直板", "轮廓板")}
     for part in context:
@@ -65,7 +68,7 @@ def r1_splices(context, connections, geometry, axes, main_ids, bolt_stack_facts)
                 stack = bolt_stack(bolt_stack_facts.get(str(b["id"]), {}))
                 if stack:
                     stacks[b["id"]] = stack
-    candidates = splice_candidates(stacks, plates.keys(), axes.keys(), main_ids)
+    candidates = splice_candidates(stacks, plates.keys(), axes.keys(), main_ids, open_stacks)
     layouts = [splice_layout(c["covers"], c["ends"], plates, axes[c["axisPart"]]) for c in candidates]
     return splice_joints(candidates, layouts)
 

@@ -199,15 +199,27 @@ class StagedPartRoleTests(unittest.TestCase):
         parts = {p:plate_data(slab(-2,2,lo,hi,z0,z1))["points"] for p,lo,hi,z0,z1 in
                  [("a",1,5,-1,1),("b",-5,-1,-1,1),("left",-5,5,-2,-1),("right",-5,5,1,2)]}
         axes = {"a":np.array([0,1,0])}
-        def splices(groups, main_ids):
-            candidates = splice_candidates(groups,parts.keys(),axes.keys(),main_ids)
+        def splices(groups, main_ids, open_stacks=None):
+            candidates = splice_candidates(groups,parts.keys(),axes.keys(),main_ids,open_stacks)
             layouts = [splice_layout(c["covers"],c["ends"],parts,axes[c["axisPart"]]) for c in candidates]
             return splice_joints(candidates,layouts)
         joint, = splices(groups,set())
         self.assertEqual(joint["ears"],["a","b"])
         self.assertEqual(joint["covers"],["left","right"])
-        self.assertFalse(splices(groups,{"b"}))
+        # A clamped main-material web is still an ear; a main-material cover is not a splice cover.
+        self.assertEqual(len(splices(groups,{"b"})), 1)
+        self.assertFalse(splices(groups,{"left"}))
         self.assertFalse(splices({1:groups[1]},set()))
+        # Shipped with one member (2026-12-09 benchmark, column splices): the far zone bolts only the
+        # two covers because the other member is not in the batch.
+        open_end = {2:(frozenset({"left","right"}),groups[2][1],groups[2][2])}
+        joint, = splices({1:groups[1]},set(),open_end)
+        self.assertEqual((joint["ears"],joint["covers"]),(["a"],["left","right"]))
+        self.assertFalse(splices({1:groups[1]},set(),{2:(frozenset({"left","x"}),groups[2][1],groups[2][2])}))
+        # A sub-millimetre modelled gap between an ear and the covers is still flush (coplanar 1 mm).
+        parts["b"] = parts["b"] + [0,0,.12]
+        self.assertEqual(len(splices(groups,set())), 1)
+        parts["b"] = parts["b"] - [0,0,.12]
         parts["right"] += [50,0,0]
         self.assertFalse(splices(groups,set()))
         facts = bolt_stack_measurements([dict(identity=dict(id=3),properties={"Bolt":{"value":False}})])
