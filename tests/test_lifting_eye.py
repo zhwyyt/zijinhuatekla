@@ -4,7 +4,8 @@ import numpy as np
 
 from zijinhua_tekla.geometry_facts.lug_profile import ring_arcs
 from zijinhua_tekla.geometry_facts.opening_rims import host_openings
-from zijinhua_tekla.t3.judge.plate_joint_roles import erection_plate, lifting_eye, opening_frame, opening_reinforcement, transverse_rib
+from zijinhua_tekla.t3.judge.plate_joint_roles import (erection_plate, lifting_eye, opening_frame, opening_reinforcement,
+                                                       rib_cap, transverse_rib, wall_diaphragm_rib)
 
 
 def lug_outline(head, eye, height, slit):
@@ -137,6 +138,26 @@ class TransverseRibTests(unittest.TestCase):
         self.assertIsNotNone(transverse_rib(facts(web, dict(top, **out))))      # touching the web is enough
         self.assertIsNone(transverse_rib(facts(web, top, cos=0.0)))             # a longitudinal plate
         self.assertIsNone(transverse_rib(facts(top)))
+
+class WallDiaphragmRibTests(unittest.TestCase):
+    def test_short_rib_between_wall_and_diaphragm_and_its_cap(self):
+        # T2-3GKZ-4: T2-3P-416 rests on wall T2-3P-415 and diaphragm T2-3P-219; T2-3P-417 caps it.
+        wall = dict(host="wall", hostFace="F1", normal=[1.0, 0, 0], beyondFaceMm=0.0)
+        plate = dict(host="diaphragm", hostFace="F139", normal=[0, 0, 1.0], beyondFaceMm=0.0)
+        other_wall = dict(host="wall2", hostFace="F2", normal=[0, 1.0, 0], beyondFaceMm=0.0)
+        def facts(*faces, cos=0.0):
+            pairs = [dict(faces=[i, j], normalCos=float(np.dot(a["normal"], b["normal"])))
+                     for i, a in enumerate(faces) for j, b in enumerate(faces) if i < j]
+            return dict(axisNormalCos=cos, faces=list(faces), pairs=pairs)
+        body, diaphragms = {"wall": "箱型柱壁", "wall2": "箱型柱壁"}, {"diaphragm": {}}
+        self.assertEqual(wall_diaphragm_rib(facts(wall, plate), body, diaphragms)["hosts"], ["diaphragm", "wall"])
+        self.assertIsNone(wall_diaphragm_rib(facts(wall, plate, cos=1.0), body, diaphragms))   # transverse plate
+        self.assertIsNone(wall_diaphragm_rib(facts(wall, other_wall), body, diaphragms))       # no diaphragm
+        self.assertIsNone(wall_diaphragm_rib(facts(plate), body, diaphragms))                  # one face only
+        stems = [dict(stem="rib", capFace="F2", stemFace="F14")]
+        self.assertEqual(rib_cap(facts(plate), stems)["stems"], stems)
+        self.assertIsNone(rib_cap(facts(plate), []))
+        self.assertIsNone(rib_cap(facts(), stems))
 
 if __name__ == "__main__":
     unittest.main()

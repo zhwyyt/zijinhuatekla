@@ -67,6 +67,31 @@ def transverse_rib(facts):
     return None
 
 
+def wall_diaphragm_rib(facts, body, diaphragms):
+    """A longitudinal plate resting by its edges on a body wall and on a diaphragm face at right
+    angles: a short rib between the wall and the diaphragm, whatever its length.
+
+    Example: T2-3GKZ-4 T2-3P-416 / T2-3P-421 between the box walls and diaphragm T2-3P-219.
+    """
+    if not facts or facts["axisNormalCos"] > tol.PERP_COS_12:
+        return None
+    for pair in facts["pairs"]:
+        faces = [facts["faces"][i] for i in pair["faces"]]
+        hosts = {f["host"] for f in faces}
+        if (abs(pair["normalCos"]) <= tol.PERP_COS_20 and hosts & body.keys() and hosts & diaphragms.keys()):
+            return dict(orientation="纵向", hosts=sorted(hosts), supportFaces=faces, faceNormalCos=pair["normalCos"],
+                        reason="纵向板以板边分别贴合箱壁与横向内隔板，两面互相垂直")
+    return None
+
+
+def rib_cap(diaphragm_faces, stem_edges):
+    """A plate whose edge rests on a diaphragm and whose broad face takes the end edge of a rib."""
+    if not diaphragm_faces or not diaphragm_faces["faces"] or not stem_edges:
+        return None
+    return dict(orientation="纵向", memberRole="加劲肋盖板", stems=stem_edges, supportFaces=diaphragm_faces["faces"],
+                reason="板边贴合横向内隔板，板面承接加劲肋端边")
+
+
 def opening_frame(facts):
     """A plate standing along a straight side of a host opening: parallel, covering the whole
     side, outside the opening and closer to it than its own standing height.

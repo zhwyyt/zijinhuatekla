@@ -24,7 +24,7 @@ def bolted_exported(pid, group, geometry):
 
 def joint_candidates(pid, plate, part, row, body, sections, findings, system,
                      geometry, welds, template, bounds, local_links, adjacent, standalone=False, node_context=None,
-                     box_cells=False):
+                     box_cells=False, box_rib=None):
     contacts = local_contacts(pid,row)
     roots = sorted({h for h,_,_,_ in contacts})
     external = [e["other"] for e in row["externalRelations"] if any(
@@ -101,6 +101,8 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
         matches["加劲板"] = findings["compoundRib"]
     if "teeRib" in findings and not div:
         matches["加劲板"] = findings["teeRib"]
+    if box_rib and "加劲板" not in matches:
+        matches["加劲板"] = box_rib
     support = transverse_h_rib(row.get("panelSupports", {}), body) if system == "H" else None
     axis = (sections or {}).get("primary", {}).get("direction")
     if not support and not box_cells and "加劲板" not in matches and axis is not None:

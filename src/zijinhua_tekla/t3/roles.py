@@ -12,9 +12,10 @@ from ..geometry_facts.part_relations import SCHEMA, load_relations
 from ..geometry_facts.splice_layout import splice_layout
 from ..geometry_facts.internal_plate_sections import has_box_cells
 from ..geometry_facts.lug_profile import standing_plate_arcs
+from ..geometry_facts.panel_support import edge_support_faces
 from ..geometry_facts.material_boundary import axial_overhang, is_plate_part, verify_probe_vertices
 from ..interpretation.joint_lands import diaphragm_joint_backing
-from .judge.plate_joint_roles import erection_plate, local_contacts, plate_data, solid_points
+from .judge.plate_joint_roles import erection_plate, local_contacts, plate_data, rib_cap, solid_points, wall_diaphragm_rib
 from .judge.section_plate_roles import compound_ribs, section_findings
 from .judge.joint_roles import bolted_exported, joint_candidates, site_connection_plate
 from .judge.splice_plates import bolt_stack, splice_candidates, splice_joints
@@ -209,6 +210,26 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
             if backing:
                 perimeter[pid] = backing
                 facts[pid]["diaphragmBacking"] = backing
+        # Short ribs between a box wall and a diaphragm, then the caps that take their end edges.
+        box_ribs = {}
+        axis = scans["primary"]["direction"]
+        candidates = [pid for pid in plates if pid not in body and pid not in diaphragms] if diaphragms else []
+        for pid in candidates:
+            touching = [c for c in local_contacts(pid, att["parts"][pid]) if c[0] in body]
+            touching += [c for c in adjacent[pid] if c[0] in diaphragms]
+            proof = wall_diaphragm_rib(edge_support_faces(plates[pid], touching, geometry, axis), body, diaphragms)
+            if proof:
+                box_ribs[pid] = proof
+        for pid in candidates:
+            if pid in box_ribs:
+                continue
+            stems = [dict(stem=other, capFace=face, stemFace=other_face) for other, face, other_face, hit in adjacent[pid]
+                     if other in box_ribs and hit.get("areaMm2", 0) > 0 and face in plates[pid]["broadSurfaces"]
+                     and other_face not in plates[other]["broadSurfaces"]]
+            proof = rib_cap(edge_support_faces(plates[pid], [c for c in adjacent[pid] if c[0] in diaphragms],
+                                               geometry, axis), stems)
+            if proof:
+                box_ribs[pid] = proof
         for pid,p in sorted(parts.items()):
             if pid in body:
                 role,proof = body[pid],dict(source="已验收主体清单")
@@ -250,7 +271,8 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
             elif pid in plates:
                 role,proof = joint_candidates(pid,plates[pid],p,att["parts"][pid],body,
                     scans,facts[pid],ledger["system"],geometry,welds,template,bounds,links[pid],adjacent[pid],
-                    pid in corbels["standaloneConnections"], (diaphragms, perimeter), box_cells=box_cells)
+                    pid in corbels["standaloneConnections"], (diaphragms, perimeter), box_cells=box_cells,
+                    box_rib=box_ribs.get(pid))
             else:
                 reason = ("缺少完整板段、实测宽面外环或面法向，需重建单件几何"
                           if p["family"] in ("直板","轮廓板") else "该几何形式尚无已确认的用途判据")
