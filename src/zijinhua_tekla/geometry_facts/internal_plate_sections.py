@@ -156,6 +156,8 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacke
                 sides = [LineString([a,b]) for a,b in zip(corners,corners[1:])]
                 supported = []
                 rooted = (contact_hosts or {}).get(pid, set()) & walls.keys()
+                # Weld gaps can keep the panel off the walls; its stacked bars rest on them.
+                via_bars = set().union(*((contact_hosts or {}).get(c, set()) for c in closers)) & walls.keys() - rooted
                 for side in sides:
                     if (side.length < tol.INNER_PLATE_EDGE_RATIO*cell.length or
                             side.intersection(footprint.buffer(tol.INNER_PLATE_EDGE_BUFFER_MM)).length < tol.INNER_PLATE_EDGE_RATIO*side.length):
@@ -163,7 +165,7 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacke
                     vector = np.diff(np.asarray(side.coords),axis=0)[0]
                     supported.append(vector/side.length)
                 normals = []
-                for wid in sorted(rooted & walls.keys()):
+                for wid in sorted(rooted | via_bars):
                     wall = strip_facts(wid,walls[wid])
                     if not wall or footprint.distance(walls[wid]) > wall["width"]/2:
                         continue
@@ -177,6 +179,7 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacke
                                                   for j,a in enumerate(supported) for b in supported[j+1:])):
                     extra = {"stackedIds": closers} if closers else {}
                     extra.update({"opposedRootIds": opposed} if opposed else {})
+                    extra.update({"stackedRootIds": sorted(via_bars)} if via_bars else {})
                     extra.update({"bodyEnd": True} if at_end else {})
                     record(pid, "transverseCoverage", roles, boundarySides=len(supported),
                            rootIds=sorted(rooted), **extra,

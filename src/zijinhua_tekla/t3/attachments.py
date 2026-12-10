@@ -300,7 +300,7 @@ def run(args):
         out["bodySideRelations"] = side_relations(parts, rows, out["betweenAttachments"], out["bodyAxis"])
         if has_box_cells(ledger):
             contact_hosts = {pid:{r["host"] for r in row["roots"] if r["contacts"]} for pid,row in rows.items()}
-            stacked = {pid:{b for b,_,_,h in neighbours[pid] if h["kind"] == "FACE_CONTACT"} for pid in rows}
+            stacked = {pid:{b for b,_,_,h in neighbours[pid] if h["areaMm2"] > 0} for pid in rows}
             out["internalPlateSectionFacts"] = internal_plate_section_facts(
                 ledger, sections, measured_plates, contact_hosts, stacked)
         out["sourceLabels"] = source_labels(args.batch, manifest, other | {

@@ -385,6 +385,50 @@ class StagedPartRoleTests(unittest.TestCase):
         self.assertEqual(measure(box(-11,-11,11,11), {"left","right"})["transverseCoverage"], [])
         self.assertEqual(measure(box(-10,-10,10,10), {"left","right"}, z=(52,60))["transverseCoverage"], [])
 
+    def test_diaphragm_off_the_walls_rests_on_its_bars(self):
+        # T3-5GKZ-10 T3-P-6367: weld gaps keep the panel off every wall; its bars touch two walls.
+        walls = dict(left=box(-12,-10,-10,10),right=box(10,-10,12,10),
+                     top=box(-12,10,12,12),bottom=box(-12,-12,12,-10))
+        parts = {"panel":plate_data(slab(-7,7,-9,9,-.5,.5)),
+                 "west":plate_data(slab(-9.5,-5,-9,9,.5,1.5)),"east":plate_data(slab(5,9.5,-9,9,.5,1.5))}
+        frames = [dict(stationMm=s,sections={**{p:mapping(w) for p,w in walls.items()},
+                                             **({"panel":mapping(box(-7,-9,7,9))} if s==0 else {})})
+                  for s in (-50,0,50)]
+        scan = dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=frames)
+        ledger = dict(system="BOX",frames=[dict(scan=0,stationMm=s,roles={p:"箱型柱壁" for p in walls})
+                                           for s in (-50,0,50)])
+        stacked = {"panel":{"west","east"}}
+        def hits(hosts):
+            return internal_plate_section_facts(ledger,dict(primary=scan,local=[]),parts,hosts,stacked)["panel"]["transverseCoverage"]
+        self.assertEqual(hits({}), [])
+        hit = hits({"west":{"left"},"east":{"right"}})[0]
+        self.assertEqual((hit["rootIds"],hit["stackedRootIds"],hit["opposedRootIds"]), ([],["left","right"],["left","right"]))
+        self.assertEqual(hits({"west":{"left"}}), [])
+
+    def test_bar_reaching_the_wall_along_one_edge_bridges_the_opening(self):
+        # Square-cut bars in an inclined box meet the wall along a coplanar line, not a face.
+        from zijinhua_tekla.t3.attachments import evidence
+        from zijinhua_tekla.geometry_facts.part_relations import build_relations
+        from zijinhua_tekla.geometry_facts.joint_lands import perimeter_wall_lands
+        from zijinhua_tekla.geometry_facts.material_boundary import panel_boundaries
+        parts = dict(strip=slab(-20,20,38,65,0,2), panel=slab(-50,50,-50,50,-5,0), wall=slab(-75,75,65,70,-80,80))
+        for pid, part in parts.items():
+            part.update(id=pid, assemblyId="box")
+            region = part["localGeometry"]["regions"][0]
+            region["broadFaceIds"] = ["top","bottom"]
+            region["broadSurfaces"] = panel_boundaries(region,{f["id"]:f for f in part["finalFaces"]})
+        graph = build_relations(parts,set(parts),[])
+        contacts,roots,_,_ = evidence(parts,{"wall"},graph["relations"],{},dict.fromkeys(parts,"box"))
+        neighbours = [("panel",h["faces"][1],h["faces"][0],h) for h in contacts.get(("panel","strip"),[])]
+        hit = next(h for h in roots["strip"][0]["contacts"] if h["areaMm2"] > 0)
+        points = np.asarray(hit["boundary"])
+        far = max(((a,b) for a in points for b in points), key=lambda ab: np.linalg.norm(ab[0][:2]-ab[1][:2]))
+        hit.update(areaMm2=0.0, boundary=[list(far[0]),list(far[1])], lengthMm=float(np.linalg.norm(far[0]-far[1])))
+        lands = perimeter_wall_lands(parts["strip"], neighbours, parts, roots)
+        self.assertEqual([l["openingGapMm"] for l in lands], [[15,15]])
+        hit["contactState"] = "CLEARANCE"
+        self.assertEqual(perimeter_wall_lands(parts["strip"], neighbours, parts, roots), [])
+
     def test_backing_of_diaphragm_joint(self):
         from zijinhua_tekla.t3.attachments import evidence
         from zijinhua_tekla.geometry_facts.part_relations import build_relations

@@ -258,7 +258,9 @@ def _bridged_wall_edges(part, panel, fid, panel_face, roots, perimeter, backing,
         for hit in root["contacts"]:
             side = int(part["id"] > wall)
             end_face = hit["faces"][side]
-            if hit["areaMm2"] <= 0 or end_face in part["localGeometry"]["regions"][0]["broadFaceIds"]:
+            # A square-cut bar in an inclined box meets the wall along one edge: a coplanar line.
+            reaches = hit["areaMm2"] > 0 or (hit.get("lengthMm") or 0) > 0 and hit["contactState"] == "COPLANAR"
+            if not reaches or end_face in part["localGeometry"]["regions"][0]["broadFaceIds"]:
                 continue
             patch = (np.asarray(hit["boundary"])-origin) @ uv
             face_normal = np.asarray(part["localGeometry"]["facePlanes"][end_face]["normal"]) @ uv
