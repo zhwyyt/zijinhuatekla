@@ -50,7 +50,11 @@ def ring_arcs(xy, closed_hole=False):
     orientation = 1 if Polygon(ring).exterior.is_ccw else -1
     if closed_hole:
         fit = _circle(ring)
-        if fit and np.max(np.abs(np.linalg.norm(ring - fit[0], axis=1) - fit[1])) <= tol.radius_fit_mm(fit[1]):
+        # A circle is sampled densely (at least eight steps round it); a cyclic polygon such as a
+        # square or trapezoid hole is not.
+        steps = np.diff(np.unwrap(np.arctan2(*(np.vstack([ring, ring[:1]]) - fit[0]).T[::-1]))) if fit else None
+        if (fit and np.max(np.abs(np.linalg.norm(ring - fit[0], axis=1) - fit[1])) <= tol.radius_fit_mm(fit[1])
+                and np.max(np.abs(steps)) <= np.pi / 4 + 1e-9):
             return [dict(kind="CONCAVE", centerMm=[float(v) for v in fit[0]], radiusMm=fit[1], sweepDeg=360.0)]
     doubled = np.vstack([ring, ring])
     runs = []

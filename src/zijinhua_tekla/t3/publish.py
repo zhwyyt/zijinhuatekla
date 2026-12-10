@@ -23,10 +23,10 @@ def profile_section_type(facts):
     """Box or H from the measured shape of a single-profile section; None for anything else."""
     if not facts or facts["pieces"] != 1:
         return None
-    if len(facts["hollows"]) == 1 and facts["outlineFill"] >= tol.SECTION_RECT_FILL_RATIO:
+    if len(facts["hollows"]) == 1 and not facts["outlineIsCircle"]:
         return "BOX"
-    if (not facts["hollows"] and facts["notchesOpposed"]
-            and all(n["fill"] >= tol.SECTION_RECT_FILL_RATIO for n in facts["notches"])):
+    # Two flanges joined by a web: two notches on opposite sides, each closed by material at both ends.
+    if not facts["hollows"] and facts["notchesOpposed"] and all(facts["notchesBoundedBothEnds"]):
         return "H"
     return None
 

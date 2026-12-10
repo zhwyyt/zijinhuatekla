@@ -16,22 +16,41 @@ from zijinhua_tekla.t3.l7_membership import settle_nonmembers
 
 class MainSectionTests(unittest.TestCase):
     def test_single_profile_section_named_from_measured_shape(self):
-        # No profile name is read: a rolled tube is 箱型, an H is H型, other shapes stay 整体型材.
+        # No profile name is read. H: two flanges joined by a web, whatever their slope, width or
+        # offset. Box: one hollow inside a non-circular outline. Everything else stays 整体型材.
+        from shapely import affinity
         from shapely.geometry import Point
         from zijinhua_tekla.t3.publish import section_name
-        rounded_tube = box(-100,-100,100,100).buffer(-20).buffer(20).difference(box(-90,-90,90,90).buffer(-10).buffer(10))
-        h = box(-75,190,75,200).union(box(-75,-200,75,-190)).union(box(-4,-190,4,190))
-        shapes = {"箱型": rounded_tube, "H型": h,
-                  "整体型材": [Point(0,0).buffer(100).difference(Point(0,0).buffer(90)),          # round tube
-                               box(-75,190,75,200).union(box(-4,-200,4,190)),                      # tee
-                               box(-40,190,40,200).union(box(-40,-200,40,-190)).union(box(-40,-190,-32,190)),  # channel
-                               box(0,0,100,10).union(box(0,0,10,100))]}                            # angle
+        web = box(-3,-90,3,90)
+        def flange(y0, y1, tilt=0, x0=-50, x1=50):
+            return affinity.rotate(box(x0,y0,x1,y1), tilt, origin=(0,(y0+y1)/2))
+        def tube(outer, inner):
+            return outer.difference(inner)
+        tapered = Polygon([(-50,100),(50,100),(50,92),(3,84),(3,-84),(50,-92),(50,-100),(-50,-100),
+                           (-50,-92),(-3,-84),(-3,84),(-50,92)])
+        shapes = {
+            "H型": [web.union(flange(90,100)).union(flange(-100,-90)), tapered,
+                    web.union(flange(90,100,10)).union(flange(-100,-90)),
+                    web.union(flange(90,100,25)).union(flange(-100,-90)),
+                    web.union(flange(90,100,x0=-80,x1=80)).union(flange(-100,-90,x0=-40,x1=40)),
+                    web.union(flange(90,100,x0=-20,x1=80)).union(flange(-100,-90))],
+            "箱型": [tube(box(-100,-100,100,100), box(-90,-90,90,90)),
+                     tube(box(-100,-100,100,100).buffer(-20).buffer(20), box(-90,-90,90,90).buffer(-10).buffer(10)),
+                     tube(Polygon([(-100,-100),(100,-100),(70,100),(-70,100)]),
+                          Polygon([(-90,-90),(90,-90),(63,90),(-63,90)]))],
+            "整体型材": [tube(Point(0,0).buffer(100), Point(0,0).buffer(90)),
+                         tube(Point(0,0).buffer(100,resolution=2), Point(0,0).buffer(90,resolution=2)),
+                         box(-50,90,50,100).union(box(-3,-100,3,90)),                                     # tee
+                         box(-40,90,10,100).union(box(-40,-100,10,-90)).union(box(-40,-90,-34,90)),       # channel
+                         web.union(box(-3,90,50,100)).union(box(-50,-100,3,-90)),                         # zed
+                         box(-50,-3,50,3).union(box(-3,-50,3,50)),                                        # cross
+                         box(0,0,100,10).union(box(0,0,10,100))]}                                         # angle
         for expected, cases in shapes.items():
-            for section in cases if isinstance(cases, list) else [cases]:
+            for index, section in enumerate(cases):
                 frames = [dict(stationMm=x, sections={"body": mapping(section)}) for x in (0, 100, 200)]
                 ledger = dict(system="PROFILE", parts=[dict(partId="body", state="MAIN", profile="名称不参与")],
                               frames=[dict(scan=0, stationMm=x, roles={"body": "整体型材段"}) for x in (0, 100, 200)])
-                with self.subTest(expected=expected, bounds=section.bounds):
+                with self.subTest(expected=expected, case=index):
                     self.assertEqual(section_name(ledger, dict(primary=dict(frames=frames), local=[])), expected)
 
     def test_section_name_cannot_change_membership(self):
