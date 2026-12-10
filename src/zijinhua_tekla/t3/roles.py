@@ -156,17 +156,18 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
     for name,(ledger,scans,att) in sources.items():
         parts = {i:geometry[i] for i in [*att["bodyIds"],*att["parts"]]}
         body = {v["partId"]:v["role"] for v in ledger["parts"] if v["state"]=="MAIN"}
+        box_cells = has_box_cells(ledger, scans)
         for pid, row in att["parts"].items():
             if is_plate_part(parts[pid]) and (
                     "jointLands" not in row or "backedCutLands" not in row or "bodyEndPosition" not in row
-                     or (has_box_cells(ledger) and "perimeterWallLands" not in row) or (ledger["system"] == "H" and "panelSupports" not in row)):
+                     or (box_cells and "perimeterWallLands" not in row) or (ledger["system"] == "H" and "panelSupports" not in row)):
                 raise ValueError(f"{pid} 缺少板缝、切口钝边背衬、隔板周边、主体端面位置或板段支承事实，需重建附件关系")
         plates = {i:p for i in att["parts"] if is_plate_part(parts[i])
                   if (p := plate_data(parts[i])) is not None}
         weld_hosts = {i:{r["host"] for r in row["roots"] if frozenset((i,r["host"])) in welds}
                       for i,row in att["parts"].items()}
         nested = {item["partId"] for item in ledger["parts"] if item.get("nestedEvidence")}
-        facts = section_findings(att.get("internalPlateSectionFacts"), plates if has_box_cells(ledger) else (),
+        facts = section_findings(att.get("internalPlateSectionFacts"), plates if box_cells else (),
                                  nested, weld_hosts)
         diaphragms = {p: dict(f['横向内隔板'][0], broadFaceIds=parts[p]["localGeometry"]["regions"][0]["broadFaceIds"])
                       for p,f in facts.items() if f.get('横向内隔板')}

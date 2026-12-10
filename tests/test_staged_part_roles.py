@@ -340,6 +340,23 @@ class StagedPartRoleTests(unittest.TestCase):
         findings = section_findings(measured, inset_parts.keys(), set(), weld_hosts={"horizontal":{"top"}})
         self.assertNotIn("横向内隔板",findings.get("horizontal",{}))
 
+    def test_rolled_tube_body_measures_its_hollow_like_welded_walls(self):
+        # A rolled square tube is one part per station; its hollow is the cell.
+        from zijinhua_tekla.geometry_facts.internal_plate_sections import has_box_cells
+        tube = box(-11,-11,11,11).difference(box(-10,-10,10,10))
+        h_section = box(-11,10,11,11).union(box(-11,-11,11,-10)).union(box(-.5,-10,.5,10))
+        parts = {"panel":plate_data(slab(-10,10,-10,10,-.5,.5))}
+        for section, expected in ((tube, 1), (h_section, 0)):
+            frames = [dict(stationMm=s,sections={"body":mapping(section),
+                                                 **({"panel":mapping(box(-10,-10,10,10))} if s==0 else {})})
+                      for s in (-50,0,50)]
+            sections = dict(primary=dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=frames),local=[])
+            ledger = dict(system="PROFILE",frames=[dict(scan=0,stationMm=s,roles={"body":"整体型材段"}) for s in (-50,0,50)])
+            with self.subTest(expected=expected):
+                self.assertEqual(has_box_cells(ledger, sections), bool(expected))
+                hits = internal_plate_section_facts(ledger, sections, parts, {"panel":{"body"}})["panel"]["transverseCoverage"]
+                self.assertEqual(len(hits), expected)
+
     def test_electroslag_diaphragm_closed_by_stacked_bars(self):
         # T2-3GKZ-12: the diaphragm stops 25 mm short of two walls of a 260 mm box cell; the bars
         # on its face close both channels. The box is one segment of a composite body.

@@ -1,14 +1,28 @@
 """Station evidence for plates inside established wall groups."""
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, shape
+from shapely.ops import unary_union
 
 from .sections import cavity_facts, polygons, strip_facts
 from .. import tolerances as tol
 
 
-def has_box_cells(ledger):
-    """A box body, or a composite body with a box segment (cells are found station by station)."""
-    return ledger["system"] == "BOX" or any(s["sectionType"] == "BOX" for s in ledger.get("bodySegments") or [])
+def enclosed_cells(walls):
+    """Closed hollows of the body section at one station, whatever the walls are made of."""
+    union = unary_union(list(walls.values())).buffer(tol.SNAP_MM).buffer(-tol.SNAP_MM)
+    return [Polygon(ring) for part in polygons(union) for ring in part.interiors
+            if Polygon(ring).area > tol.AREA_PRESENT_MM2]
+
+
+def has_box_cells(ledger, sections):
+    """A built-up box, a composite body with a box segment, or any body whose section encloses a
+    hollow at some station (a rolled tube as well as welded walls)."""
+    if ledger["system"] == "BOX" or any(s["sectionType"] == "BOX" for s in ledger.get("bodySegments") or []):
+        return True
+    scans = [sections["primary"], *sections["local"]]
+    lookup = [{f["stationMm"]: f for f in scan["frames"]} for scan in scans]
+    return any(enclosed_cells({i: shape(lookup[f["scan"]][f["stationMm"]]["sections"][i]) for i in f["roles"]})
+               for f in ledger["frames"] if f["roles"])
 
 
 def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacked=None):
@@ -23,7 +37,7 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacke
     complete = [[f["stationMm"] for f in ledger["frames"] if f["roles"] and f["scan"] == k]
                 for k in range(len(scans))]
     facts = {pid: dict(cellSplits=[], wallSeats=[], capRuns=[], transverseCoverage=[]) for pid in plates}
-    if not has_box_cells(ledger):
+    if not has_box_cells(ledger, sections):
         return facts
     tee_runs = {}
     best_runs = {}
@@ -38,6 +52,10 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacke
         walls = {i:shape(cuts[i]) for i in roles}
         cavity = cavity_facts(walls)
         cells = [cavity] if cavity is not None and cavity.area > tol.AREA_PRESENT_MM2 else []
+        if not cells:
+            # Walls that are not separate strips (a rolled tube): take the hollow itself.
+            cells = enclosed_cells(walls)
+            cavity = unary_union(cells) if cells else cavity
         transverse, longitudinal = [], []
         for pid in cuts.keys() & plates.keys() - roles.keys():
             plate = plates[pid]

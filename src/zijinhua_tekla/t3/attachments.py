@@ -201,6 +201,7 @@ def run(args):
         for scan in [sections["primary"],*sections["local"]]:
             scan["framesByStation"]={f["stationMm"]:f for f in scan["frames"]}
         sampled=positions(ledger,sections)
+        box_cells=has_box_cells(ledger,sections)
         contacts,roots,external,relations=evidence(parts,body,graph["relations"],verified,owners)
         end_roots=defaultdict(list)
         for item in graph["profileEndInterfaces"]:
@@ -238,7 +239,7 @@ def run(args):
                 rows[pid]["backedCutLands"] = backed_cut_lands(pid, plate, roots[pid], geometry, cut_topology)
                 rows[pid]["jointLands"] = joint_land_facts(pid, plate,
                     touching + neighbours[pid], geometry, bounds)
-                if has_box_cells(ledger):
+                if box_cells:
                     rows[pid]["perimeterWallLands"] = perimeter_wall_lands(parts[pid], neighbours[pid], parts, roots)
                 if ledger["system"] == "H":
                     rows[pid]["panelSupports"] = panel_supports(parts[pid], sections["primary"]["direction"], roots[pid], parts)
@@ -298,7 +299,7 @@ def run(args):
                                      for pair,h in local.items()])
         out = prepare_profile_evidence(out, geometry)
         out["bodySideRelations"] = side_relations(parts, rows, out["betweenAttachments"], out["bodyAxis"])
-        if has_box_cells(ledger):
+        if box_cells:
             contact_hosts = {pid:{r["host"] for r in row["roots"] if r["contacts"]} for pid,row in rows.items()}
             stacked = {pid:{b for b,_,_,h in neighbours[pid] if h["areaMm2"] > 0} for pid in rows}
             out["internalPlateSectionFacts"] = internal_plate_section_facts(
