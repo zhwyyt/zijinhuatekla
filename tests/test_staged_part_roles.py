@@ -365,6 +365,26 @@ class StagedPartRoleTests(unittest.TestCase):
         closed = internal_plate_section_facts(ledger, dict(primary=scan,local=[]), parts, {}, stacked)
         self.assertEqual(closed["west"]["transverseCoverage"], [])
 
+    def test_end_cap_diaphragm_rests_on_opposed_walls(self):
+        # T2-3P-511: a cap set 12 mm into the box end, measured by its own section at the last station.
+        walls = dict(left=box(-11,-10,-10,10),right=box(10,-10,11,10),
+                     top=box(-11,10,11,11),bottom=box(-11,-11,11,-10))
+        def measure(cut, hosts, z=(46,54)):
+            parts = {"cap":plate_data(slab(-10,10,-10,10,*z))}
+            frames = [dict(stationMm=s,sections={**{p:mapping(w) for p,w in walls.items()},
+                                                 **({"cap":mapping(cut)} if s==50 else {})}) for s in (-50,0,50)]
+            scan = dict(direction=[0,0,1],basis=[[1,0],[0,1],[0,0]],origin=[0,0,0],frames=frames)
+            ledger = dict(system="BOX",frames=[dict(scan=0,stationMm=s,roles={p:"箱型柱壁" for p in walls})
+                                               for s in (-50,0,50)])
+            return internal_plate_section_facts(ledger,dict(primary=scan,local=[]),parts,{"cap":hosts})["cap"]
+        hit = measure(box(-10,-10,10,10), {"left","right"})["transverseCoverage"][0]
+        self.assertTrue(hit["bodyEnd"])
+        self.assertEqual(hit["opposedRootIds"], ["left","right"])
+        self.assertEqual(measure(box(-10,-10,10,10), {"left"})["transverseCoverage"], [])
+        # An end plate over the wall ends is not set into the cell.
+        self.assertEqual(measure(box(-11,-11,11,11), {"left","right"})["transverseCoverage"], [])
+        self.assertEqual(measure(box(-10,-10,10,10), {"left","right"}, z=(52,60))["transverseCoverage"], [])
+
     def test_backing_of_diaphragm_joint(self):
         from zijinhua_tekla.t3.attachments import evidence
         from zijinhua_tekla.geometry_facts.part_relations import build_relations

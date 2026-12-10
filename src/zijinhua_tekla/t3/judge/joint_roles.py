@@ -91,6 +91,10 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
                 joint = matches.setdefault("连接板",dict(hosts=support["hosts"]))
                 joint.update(counterparts=sorted(set(joint.get("counterparts",[])) | external_bolts.keys()),
                              boltGroupsByCounterpart=external_bolts)
+    # User decision 2026-12-10: a plate that fills the box cell and rests on two opposed walls is a
+    # diaphragm; backing the cut roots of the adjacent segment is incidental to it.
+    if "焊接垫板" in matches and matches.get("横向内隔板", {}).get("opposedRootIds"):
+        matches["横向内隔板"] = dict(matches["横向内隔板"], 托住剖口根部=matches.pop("焊接垫板"))
     if node_context and len(matches) == 2:
         resolved = primary_node_role(pid, matches, row, node_context, adjacent, broad, local_links)
         if resolved:

@@ -108,3 +108,21 @@ class PreparedCutLandsTest(unittest.TestCase):
         geometry["host"].pop("finalFaces")
         for welds in ({}, {frozenset(("strip","unrelated")):[777]}):
             self.assertEqual(decide(welds), "焊接垫板")
+
+    def test_diaphragm_on_opposed_walls_absorbs_cut_root_backing(self):
+        # T2-3GKZ-12 T2-3P-521 at the cross-to-box transition (user decision 2026-12-10).
+        strip, geometry, roots = fixture()
+        data = plate_data(strip)
+        strip["boltGroups"] = []
+        row = dict(roots=roots, externalRelations=[], jointLands={},
+                   backedCutLands=backed_cut_lands("strip", data, roots, geometry, {}))
+        panel = dict(stationMm=0, hosts=["w1", "w2", "w3", "w4"], rootIds=["w1", "w3"], cavityCoverage=1.0)
+        def decide(hit):
+            return joint_candidates("strip", data, strip, row, {"host":"腹板"}, {}, {"横向内隔板":[hit]}, "BOX",
+                                    geometry, {}, None, {}, {}, [])
+        role, proof = decide(dict(panel, opposedRootIds=["w1", "w3"]))
+        self.assertEqual(role, "横向内隔板")
+        self.assertEqual(proof["托住剖口根部"]["hosts"], ["host"])
+        role, proof = decide(panel)
+        self.assertEqual(role, "待核")
+        self.assertEqual(set(proof["competing"]), {"焊接垫板", "横向内隔板"})

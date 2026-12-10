@@ -125,7 +125,18 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacke
             plate = plates[pid]
             uv_points = (plate["outline"]-scan["origin"]) @ uv
             footprint = Polygon(uv_points)
-            if not footprint.is_valid:
+            # The outer ring defines the partition boundary even for a holed diaphragm.
+            # Explicitly require host material on both sides of the plate, or, for a cap set into
+            # the box end, the plate's own section at the last complete station.
+            ends = (plate["points"]-scan["origin"]) @ axis
+            first, last = min(complete[k]), max(complete[k])
+            inside = first < min(ends)-tol.SNAP_MM and last > max(ends)+tol.SNAP_MM
+            at_end = not inside and station in (first, last) and (
+                min(ends)+tol.SNAP_MM < last <= max(ends)+tol.SNAP_MM
+                or min(ends)-tol.SNAP_MM <= first < max(ends)-tol.SNAP_MM)
+            if at_end:
+                footprint = shape(cuts[pid])
+            if not (inside or at_end) or not footprint.is_valid:
                 continue
             # Only smaller stacked plates close gaps: a bar borrows nothing from the diaphragm.
             own, closers = footprint, []
@@ -135,11 +146,6 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacke
                     if shadow.is_valid and shadow.area < own.area:
                         footprint = footprint.union(shadow)
                         closers.append(other)
-            # The outer ring defines the partition boundary even for a holed diaphragm.
-            # Explicitly require host material on both sides of the plate.
-            ends = (plate["points"]-scan["origin"]) @ axis
-            if not (min(complete[k]) < min(ends)-tol.SNAP_MM and max(complete[k]) > max(ends)+tol.SNAP_MM):
-                continue
             for cell in cells:
                 if (footprint.intersection(cell).area < tol.INNER_PLATE_COVER_RATIO*cell.area
                         or footprint.difference(cell.buffer(tol.SNAP_MM)).area > tol.INNER_PLATE_SPILL_RATIO*cell.area):
@@ -157,17 +163,23 @@ def internal_plate_section_facts(ledger, sections, plates, contact_hosts, stacke
                     vector = np.diff(np.asarray(side.coords),axis=0)[0]
                     supported.append(vector/side.length)
                 normals = []
-                for wid in rooted & walls.keys():
+                for wid in sorted(rooted & walls.keys()):
                     wall = strip_facts(wid,walls[wid])
                     if not wall or footprint.distance(walls[wid]) > wall["width"]/2:
                         continue
                     direction = wall["center"]-np.array(cell.centroid.coords[0])
-                    normals.append(direction/np.linalg.norm(direction))
-                # The panel crosses this cavity and the box continues on both sides.
-                if (any(a@b < -tol.OPPOSED_COS_20 for j,a in enumerate(supported) for b in supported[j+1:])
-                        or any(a@b < -tol.OPPOSED_COS_20 for j,a in enumerate(normals) for b in normals[j+1:])):
+                    normals.append((wid, direction/np.linalg.norm(direction)))
+                opposed = sorted({w for j,(a,u) in enumerate(normals) for b,v in normals[j+1:]
+                                  if u@v < -tol.OPPOSED_COS_20 for w in (a,b)})
+                # The panel crosses this cavity and the box continues on both sides; a cap at the
+                # box end must itself rest on two opposed walls.
+                if opposed or (not at_end and any(a@b < -tol.OPPOSED_COS_20
+                                                  for j,a in enumerate(supported) for b in supported[j+1:])):
+                    extra = {"stackedIds": closers} if closers else {}
+                    extra.update({"opposedRootIds": opposed} if opposed else {})
+                    extra.update({"bodyEnd": True} if at_end else {})
                     record(pid, "transverseCoverage", roles, boundarySides=len(supported),
-                           rootIds=sorted(rooted), **({"stackedIds": closers} if closers else {}),
+                           rootIds=sorted(rooted), **extra,
                            cavityCoverage=footprint.intersection(cell).area/cell.area)
                     break
     for proof in best_runs.values():
