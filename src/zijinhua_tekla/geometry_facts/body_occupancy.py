@@ -19,21 +19,17 @@ def side_attachment_facts(pid, main, parts, links, scan, frames):
     linked = sorted(h for h in main if links.get(frozenset((pid, h))))
     if not linked:
         return {}
-    projections = {p: _projection(parts[p], scan) for p in [pid, *sorted(set(linked) | set(main))]}
+    projections = {p: _projection(parts[p], scan) for p in [pid, *linked]}
     missing = [p for p, value in projections.items() if value is None]
     if missing:
         return dict(issue="缺少单件实材顶点，需重建单件几何：" + "、".join(missing))
     lo, hi, xy = projections[pid]
     cross_span = max(np.ptp(xy, axis=0))
-    body_lo = min(projections[p][0] for p in main)
-    body_hi = max(projections[p][1] for p in main)
-    # Length beyond the body end has no body material to join; only the rest must lie on the host.
-    inner = min(hi, body_hi) - max(lo, body_lo)
     hosts = []
     for host in linked:
         low, high, _ = projections[host]
         overlap = min(hi, high) - max(lo, low)
-        if overlap > 0 and hi-lo < (high-low)/2 and (overlap >= inner/2-tol.SNAP_MM or hi-lo < cross_span):
+        if overlap > 0 and hi-lo < (high-low)/2 and (overlap >= (hi-lo)/2-tol.SNAP_MM or hi-lo < cross_span):
             hosts.append(host)
     if not hosts:
         return {}
@@ -72,15 +68,52 @@ def side_attachment_facts(pid, main, parts, links, scan, frames):
                 connectionIds=sorted({w for h in hosts for w in links[frozenset((pid,h))]}, key=str))
 
 
+def _straddled_end(pid, lo, hi, frames, scan, body, inside, links):
+    """The part runs across the body end: the body keeps one section up to its end, the part
+    shares those stations without cutting into the body bands, and nothing follows past the end."""
+    supported = [i for i,ids in enumerate(body) if ids]
+    if not supported or not inside or any(scan["frames"][i]["issues"] for i in inside):
+        return {}
+    first, last = supported[0], supported[-1]
+    if lo < frames[last]["stationMm"] < hi:
+        side, run = "END", [i for i in range(len(frames)) if frames[i]["stationMm"] < lo][-1:] +             [i for i in supported if frames[i]["stationMm"] >= lo]
+    elif lo < frames[first]["stationMm"] < hi:
+        side, run = "START", [i for i in supported if frames[i]["stationMm"] <= hi] +             [i for i in range(len(frames)) if frames[i]["stationMm"] > hi][:1]
+    else:
+        return {}
+    hosts = body[run[0]] if run else set()
+    if (len(run) < 2 or not hosts or any(body[i] != hosts for i in run)
+            or not any(links.get(frozenset((pid, h))) for h in hosts)):
+        return {}
+    stations = []
+    for i in run:
+        raw = scan["frames"][i]
+        if raw["issues"]:
+            return {}
+        if pid not in raw["sections"]:
+            continue
+        cut = shape(raw["sections"][pid])
+        stations.append(dict(stationMm=frames[i]["stationMm"], intersectedHostIds=sorted(
+            h for h in hosts if cut.intersects(shape(raw["sections"][h]).buffer(-tol.SNAP_MM)))))
+    if not stations:
+        return {}
+    end = frames[last if side == "END" else first]["stationMm"]
+    return dict(rangeMm=[lo, hi], straddledBodyEnd=side, bodyEndStationMm=end, endHostIds=sorted(hosts),
+                stations=stations)
+
+
 def occupancy_facts(pid, part, main, frames, scan, links, is_plate):
     projection = _projection(part, scan)
     if projection is None:
         return dict(issue=f"{pid} 缺少单件实材顶点，需重建单件几何")
     lo, hi, xy = projection
-    if hi-lo > max(np.ptp(xy, axis=0))+tol.SNAP_MM:
-        return {}
     body = [set(f["roles"]) if f["roles"] and set(f["roles"]) <= main else set() for f in frames]
     inside = [i for i,f in enumerate(frames) if pid in f["participating"]]
+    straddle = _straddled_end(pid, lo, hi, frames, scan, body, inside, links)
+    if straddle:
+        return straddle
+    if hi-lo > max(np.ptp(xy, axis=0))+tol.SNAP_MM:
+        return {}
     if not inside or any(scan["frames"][i]["issues"] for i in inside):
         return {}
     before = [i for i,f in enumerate(frames) if f["stationMm"] < lo]
