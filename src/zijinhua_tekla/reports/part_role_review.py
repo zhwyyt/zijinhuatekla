@@ -81,7 +81,16 @@ def _explain(row):
     elif "boundarySides" in e:
         clues.append(f"站位 {e['stationMm']:.1f} mm，支承边界 {e['boundarySides']} 侧")
     if "feet" in e:
-        clues.append(f"{e['template']}；双脚 {_ids(e['feet'])} 固定在 {e['host']} 的 {e['hostFace']} 面，挂接净空通过")
+        seat = f"板脚 {_ids(e['feet'])} 立在 {e['host']} 的 {e['hostFace']} 面"
+        if "template" in e:
+            clues.append(f"{e['template']}；双脚 {_ids(e['feet'])} 固定在 {e['host']} 的 {e['hostFace']} 面，挂接净空通过")
+        elif "eyeRadiusMm" in e:
+            clues.append(f"头部圆弧 R{e['headRadiusMm']:.0f} 与吊孔 r{e['eyeRadiusMm']:.0f} 同心，"
+                         f"孔心高出贴合边 {e['eyeHeightMm']:.0f} mm；{seat}")
+        elif "overhangMm" in e:
+            clues.append(f"{seat}，越过主体端头 {e['overhangMm']:.0f} mm")
+        else:
+            clues.append(seat)
     if row["role"] == "对接夹板":
         clues.append("独立发现场")
     if row["role"] == "待核" and not clues:

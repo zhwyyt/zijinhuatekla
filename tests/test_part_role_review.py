@@ -37,6 +37,18 @@ class PartRoleReviewTest(unittest.TestCase):
                 else:
                     self.assertNotIn("螺栓组", clues)
 
+    def test_lug_and_erection_plate_evidence_without_template(self):
+        # Geometric lugs (step 13) and erection plates (step 14) carry feet but no template.
+        seat = dict(host="beam", hostFace="F1", feet=["F3"])
+        for role, evidence, expected in (
+                ("吊耳", dict(seat, eyeRadiusMm=15.0, headRadiusMm=45.0, eyeHeightMm=40.0), "R45 与吊孔 r15"),
+                ("马板", dict(seat, overhangMm=155.0), "越过主体端头 155 mm"),
+                ("吊耳", dict(seat, template="模板 A"), "模板 A")):
+            with self.subTest(role=role, expected=expected):
+                for part in self.roles["parts"]:
+                    part.update(role=role, evidence=evidence)
+                self.assertIn(expected, review_data(self.roles, self.geo)["parts"][0]["clues"])
+
     def test_mismatched_or_duplicate_instance_and_batch_rejected(self):
         for key, value in [("batchId", "other"), ("coordinateSpace", "LOCAL"),
                            ("parts", self.geo["parts"][:1] * 2)]:
