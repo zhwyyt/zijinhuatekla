@@ -12,6 +12,13 @@ from .section_plate_roles import sustained
 from ...interpretation.node_roles import primary_node_role
 
 
+def bolted_exported(pid, group, geometry):
+    """Exported parts other than `pid` that one bolt group fastens."""
+    targets = group.get("targets") or {}
+    ids = {targets.get("partToBoltTo"), targets.get("partToBeBolted"), *targets.get("otherParts", [])}
+    return sorted(str(i) for i in ids if i is not None and str(i) != pid and str(i) in geometry)
+
+
 def joint_candidates(pid, plate, part, row, body, sections, findings, system,
                      geometry, welds, template, bounds, local_links, adjacent, standalone=False, node_context=None):
     contacts = local_contacts(pid,row)
@@ -112,6 +119,13 @@ def joint_candidates(pid, plate, part, row, body, sections, findings, system,
         return "待核",dict(hosts=sorted({w["host"] for w in overhangs}), candidate="焊接垫板或贴板",
                          hostOuterEdgeRuns=overhangs, reason="单侧板面贴合并伸出母材外边，待焊位置和背衬用途尚未定位")
     if near and part["boltGroups"]:
+        # User decision 2026-12-10: a plate on the main material whose bolt groups reach no other
+        # exported part is bolted to a counterpart outside the export. The counterpart can only
+        # be there if the plate reaches outside the body envelope.
+        if (near <= body.keys() and row.get("spatialState") in ("主体外侧", "跨主体包络")
+                and not any(bolted_exported(pid, group, geometry) for group in part["boltGroups"])):
+            return "连接板",dict(hosts=sorted(near),counterparts=[],boltGroups=[g["id"] for g in part["boltGroups"]],
+                               reason="贴于主材，螺栓组不连接本次导出的其他零件，对侧连接件在导出范围外")
         return "待核",dict(candidate="连接板",hosts=sorted(near),reason="缺少可追溯的对侧接口")
     if any(hit.get("areaMm2", 0) > 0 and fid in part["localGeometry"]["regions"][0]["broadFaceIds"]
            for _,fid,_,hit in contacts):

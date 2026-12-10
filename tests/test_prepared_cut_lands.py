@@ -126,3 +126,24 @@ class PreparedCutLandsTest(unittest.TestCase):
         role, proof = decide(panel)
         self.assertEqual(role, "待核")
         self.assertEqual(set(proof["competing"]), {"焊接垫板", "横向内隔板"})
+
+    def test_bolted_plate_with_counterpart_outside_export_is_connection(self):
+        # T2-3P-501 / T2-3P-151: hole-only bolt groups on a plate standing out of the column.
+        strip, geometry, roots = fixture()
+        data = plate_data(strip)
+        group = dict(id=9, targets=dict(partToBoltTo="strip", partToBeBolted="strip", otherParts=[]))
+        strip["boltGroups"] = [group]
+        row = dict(roots=roots, externalRelations=[], jointLands={}, spatialState="主体外侧")
+        def decide():
+            return joint_candidates("strip", data, strip, row, {"host":"腹板"}, {}, {}, "BOX",
+                                    geometry, {}, None, {}, {}, [])
+        role, proof = decide()
+        self.assertEqual((role, proof["boltGroups"], proof["counterparts"]), ("连接板", [9], []))
+        for state in ("主体包络内", "无完整主体同站"):
+            row["spatialState"] = state
+            self.assertEqual(decide()[0], "待核")
+        row["spatialState"] = "跨主体包络"
+        group["targets"]["otherParts"] = ["host"]
+        self.assertEqual(decide()[1]["candidate"], "连接板")
+        group["targets"]["otherParts"] = ["not-exported"]
+        self.assertEqual(decide()[0], "连接板")
