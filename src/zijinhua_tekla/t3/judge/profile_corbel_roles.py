@@ -266,7 +266,7 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
         if "spanMm" not in section:
             result["review"].append(dict(core=core,memberIds=members,reason=section["issue"]))
             continue
-        spine, unit_review = _section_roles(section)
+        spine, unit_review = _section_roles(section, interfaces)
         for p,role in spine.items():
             roles[p]["role"] = role
         for p,role in _unit_plate_roles(members, spine, interfaces, geometry, [*pairs,*joined]).items():
@@ -387,7 +387,10 @@ def _unit_plate_roles(members, spine, interfaces, geometry, edges):
     return roles
 
 
-def _section_roles(section):
+def _section_roles(section, interfaces=()):
+    """The single H spine of a corbel section. When several H layouts are measured, the one whose
+    web carries an outer joint is the corbel; the others are local stiffening (T3-5GKZ-2: web
+    T3-P-4950 joins the outside member, T3-P-4992 under the top flange does not)."""
     options = []
     issue = None
     for layout in section["layouts"]:
@@ -396,6 +399,9 @@ def _section_roles(section):
         if all(covered for covered,_ in contacts):
             a,b = layout["flanges"]
             options.append({layout["web"]:"牛腿腹板",a:"牛腿翼缘",b:"牛腿翼缘"})
+    if len(options) > 1:
+        joined = [o for o in options if any(p in interfaces and r == "牛腿腹板" for p, r in o.items())]
+        options = joined if len(joined) == 1 else options
     return (options[0] if len(options)==1 else {}), issue
 
 

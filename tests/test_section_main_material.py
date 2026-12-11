@@ -70,6 +70,17 @@ class MainSectionTests(unittest.TestCase):
             part["family"] = "直板"
         self.assertEqual(coplanar_plates(geometry, "web", ["below", "apart"]), ["below"])
 
+    def test_two_h_layouts_pick_the_web_with_the_outer_joint(self):
+        # T3-5GKZ-2: web T3-P-4950 (outer joint) with both flanges, and a local H formed by
+        # T3-P-4992 under the top flange and the mid-height plate T3-P-4694.
+        from zijinhua_tekla.t3.judge.profile_corbel_roles import _section_roles
+        full = [dict(coverage=1.0)]
+        section = dict(layouts=[dict(web="web", flanges=["top", "bottom"], contacts=[full, full]),
+                                dict(web="rib", flanges=["top", "mid"], contacts=[full, full])])
+        self.assertEqual(_section_roles(section, {"web": {"beam": [1]}})[0], {"web":"牛腿腹板","top":"牛腿翼缘","bottom":"牛腿翼缘"})
+        self.assertEqual(_section_roles(section, {"top": {"beam": [1]}})[0], {})   # joint not on a web: still open
+        self.assertEqual(_section_roles(section)[0], {})
+
     def test_section_name_cannot_change_membership(self):
         import json
         from hashlib import sha256
