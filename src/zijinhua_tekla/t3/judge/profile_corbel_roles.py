@@ -249,7 +249,7 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
             continue
         if (not fact.get("lateral") or host_type not in ("梁","柱") or
                 (len(interfaces)>1 and len({q for v in interfaces.values() for q in v})>1
-                 and not _interfaces_on_one_spine(fact, interfaces, [*pairs,*joined]))):
+                 and not _interfaces_on_one_core(fact, interfaces))):
             result["review"].append(dict(core=core,memberIds=members,externalJoints=interfaces,
                 reason=fact.get("issue","侧伸承接、单元边界或普通接口用途待区分")))
             continue
@@ -329,21 +329,12 @@ def _substantial_web_contact(witnesses):
     return False, None
 
 
-def _interfaces_on_one_spine(fact, interfaces, edges):
-    """Several outer joints belong to one corbel when the cluster has a single H spine and every
-    joint plate is that spine or welded straight onto it (T2-4GKL-1: web T2-4B301 clamped by a
-    secondary beam, plate T2-4B287 off the web to another member)."""
-    if "spanMm" not in fact.get("section", {}):
-        return False
-    spine, _ = _section_roles(fact["section"])
-    if not spine:
-        return False
-    touching = {p: set() for p in interfaces}
-    for a, b in edges:
-        for p, q in ((a, b), (b, a)):
-            if p in touching:
-                touching[p].add(q)
-    return all(p in spine or touching[p] & spine.keys() for p in interfaces)
+def _interfaces_on_one_core(fact, interfaces):
+    """Several outer joints belong to one corbel when every joint part was reached from the
+    rooted core of the same cluster (user decision 2026-12-11: membership does not depend on the
+    section type; an unrecognised section only leaves the member roles open). Example:
+    T2-4GKL-1 web T2-4B301 clamped by a secondary beam and plate T2-4B287 to another member."""
+    return bool(fact.get("lateral")) and set(interfaces) <= set(fact.get("resolved", ()))
 
 
 def _attach_enclosed_plates(result, attachments, geometry):
