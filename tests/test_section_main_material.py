@@ -53,6 +53,23 @@ class MainSectionTests(unittest.TestCase):
                 with self.subTest(expected=expected, case=index):
                     self.assertEqual(section_name(ledger, dict(primary=dict(frames=frames), local=[])), expected)
 
+    def test_corbel_with_a_second_joint_plate_on_its_web(self):
+        # T2-4GKL-1: H spine T2-4B301 (web) / T2-4B251, T2-4B-12 (flanges); T2-4B287 off the web
+        # reaches another member; T2-4B363 continues the web below the bottom flange.
+        from test_staged_part_roles import slab
+        from zijinhua_tekla.geometry_facts.profile_attachments import coplanar_plates
+        from zijinhua_tekla.t3.judge.profile_corbel_roles import _interfaces_on_one_spine
+        full = [dict(coverage=1.0)]
+        section = dict(spanMm=700.0, layouts=[dict(web="web", flanges=["top", "bottom"], contacts=[full, full])])
+        interfaces = {"web": {"beam": [1]}, "tab": {"other": [2]}}
+        self.assertTrue(_interfaces_on_one_spine(dict(section=section), interfaces, [("tab", "web")]))
+        self.assertFalse(_interfaces_on_one_spine(dict(section=section), interfaces, [("tab", "loose")]))
+        self.assertFalse(_interfaces_on_one_spine(dict(section=dict(spanMm=700.0, layouts=[])), interfaces, [("tab", "web")]))
+        geometry = dict(web=slab(0,200,0,300,0,10), below=slab(0,200,300,400,0,10), apart=slab(0,200,300,400,20,30))
+        for pid, part in geometry.items():
+            part["family"] = "直板"
+        self.assertEqual(coplanar_plates(geometry, "web", ["below", "apart"]), ["below"])
+
     def test_section_name_cannot_change_membership(self):
         import json
         from hashlib import sha256

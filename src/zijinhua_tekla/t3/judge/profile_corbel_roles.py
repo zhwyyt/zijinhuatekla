@@ -4,7 +4,8 @@ import re
 from ...interpretation.node_roles import bolted_web_and_flanges
 from .attachment_regions import attachment_clusters, root_interfaces
 from ...geometry_facts.profile_attachments import (
-    bolt_positions_at_profile_end, component_root_facts, component_section_facts, profile_plate_position,
+    bolt_positions_at_profile_end, component_root_facts, component_section_facts, coplanar_plates,
+    profile_plate_position,
 )
 from ...rules import norm_spec
 from ... import tolerances as tol
@@ -247,7 +248,8 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
             result["review"].append(dict(core=core,memberIds=members,reason="缺少本候选组的牛腿测量，需重建牛腿事实"))
             continue
         if (not fact.get("lateral") or host_type not in ("梁","柱") or
-                (len(interfaces)>1 and len({q for v in interfaces.values() for q in v})>1)):
+                (len(interfaces)>1 and len({q for v in interfaces.values() for q in v})>1
+                 and not _interfaces_on_one_spine(fact, interfaces, [*pairs,*joined]))):
             result["review"].append(dict(core=core,memberIds=members,externalJoints=interfaces,
                 reason=fact.get("issue","侧伸承接、单元边界或普通接口用途待区分")))
             continue
@@ -280,6 +282,7 @@ def recognize_assembly_corbels(attachments, geometry, host_type, body_axis=None,
         result["units"].append(unit)
         for p in members:
             result["materialInstances"][p]=dict(part=geometry[p]["part"],unitRoles={unit_id:roles[p]["role"]})
+    _attach_enclosed_plates(result, attachments, geometry)
     # Parts left between two or more corbels split out of one cluster are attachments of those corbels.
     clusters, *_ = _clusters(attachments, splice_ids)
     for cluster in clusters:
@@ -324,6 +327,51 @@ def _substantial_web_contact(witnesses):
         if hit["coverage"]>=.5:
             return True, None
     return False, None
+
+
+def _interfaces_on_one_spine(fact, interfaces, edges):
+    """Several outer joints belong to one corbel when the cluster has a single H spine and every
+    joint plate is that spine or welded straight onto it (T2-4GKL-1: web T2-4B301 clamped by a
+    secondary beam, plate T2-4B287 off the web to another member)."""
+    if "spanMm" not in fact.get("section", {}):
+        return False
+    spine, _ = _section_roles(fact["section"])
+    if not spine:
+        return False
+    touching = {p: set() for p in interfaces}
+    for a, b in edges:
+        for p, q in ((a, b), (b, a)):
+            if p in touching:
+                touching[p].add(q)
+    return all(p in spine or touching[p] & spine.keys() for p in interfaces)
+
+
+def _attach_enclosed_plates(result, attachments, geometry):
+    """A plate in the plane of an established corbel web, resting on its flange and touching no
+    other attachment, continues that web as a stiffener of the corbel (T2-4B363, user decision
+    2026-12-11). Other plates keep their own judgement, so body stiffeners are not absorbed."""
+    rows = attachments["parts"]
+    for unit in result["units"]:
+        if unit.get("section") == "待核" or not unit.get("mainMaterialIds"):
+            continue
+        members = set(unit["members"])
+        web = next((p for p in unit["members"] if unit["roles"][p]["role"] == "牛腿腹板"), None)
+        flanges = {p for p in unit["members"] if unit["roles"][p]["role"] == "牛腿翼缘"}
+        joining = [p for p, row in rows.items()
+                   if p not in result["materialInstances"] and row.get("contactNeighbors")
+                   and set(row["contactNeighbors"]) <= members]
+        open_members = [p for p in unit["members"] if unit["roles"][p]["role"] == "待核附件"]
+        extension = set(coplanar_plates(geometry, web, joining + open_members)) if web else set()
+        for p in open_members:
+            if p in extension and set(rows.get(p, {}).get("contactNeighbors", [])) & flanges:
+                unit["roles"][p]["role"] = "牛腿加劲板"
+                result["materialInstances"][p]["unitRoles"][unit["unitId"]] = "牛腿加劲板"
+        for p in sorted(joining):
+            if p not in extension or not set(rows[p]["contactNeighbors"]) & flanges:
+                continue
+            unit["members"].append(p)
+            unit["roles"][p] = dict(role="牛腿加劲板", joinedBy="与牛腿腹板共面并承于牛腿翼缘")
+            result["materialInstances"][p] = dict(part=geometry[p]["part"], unitRoles={unit["unitId"]: "牛腿加劲板"})
 
 
 def _unit_plate_roles(members, spine, interfaces, geometry, edges):

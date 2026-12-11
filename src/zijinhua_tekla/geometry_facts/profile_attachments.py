@@ -277,3 +277,21 @@ def component_section_facts(geometry, members, contacts, axis):
                                 contacts=[web_contact_facts(geometry[web],geometry[p],contacts,web,p)
                                           for p in (a,b)]))
     return dict(spanMm=span, layouts=layouts)
+
+
+def coplanar_plates(geometry, web, candidates):
+    """Candidates whose plate lies in the plane of `web` (same normal, offset within COPLANAR_MM)."""
+    reference = plate_panel(geometry[web])
+    if reference is None:
+        return []
+    normal = np.asarray(reference["plateNormal"], float)
+    level = float(np.median(np.asarray(geometry[web]["localGeometry"]["materialVertices"]) @ normal))
+    found = []
+    for pid in candidates:
+        panel = plate_panel(geometry[pid]) if geometry[pid]["family"] in ("直板", "轮廓板") else None
+        if panel is None or abs(np.asarray(panel["plateNormal"]) @ normal) < tol.PARALLEL_COS:
+            continue
+        offset = float(np.median(np.asarray(geometry[pid]["localGeometry"]["materialVertices"]) @ normal)) - level
+        if abs(offset) <= tol.COPLANAR_MM:
+            found.append(pid)
+    return found
