@@ -74,7 +74,8 @@ def build(root, out):
     for label, s in summary.items():
         form = s.get("bodyForm") or {}
         axis = form.get("axis") or {}
-        units = [u for u in corbels if u.get("assembly") in (label, s["id"])]
+        # Built-up branch units carry the assembly only in their id, as in benchmark.py.
+        units = [u for u in corbels if (u.get("assembly") or u["unitId"].split("/")[0]) in (label, s["id"])]
         assemblies.append([label, s["id"], s["type"], s["section"], form.get("form"), axis.get("shape"),
                            axis.get("bendCount"), s["main"], s["outside"], s["pending"], len(units),
                            s.get("reason") or s.get("competition") or "", "", "", "", "", "", ""])
