@@ -81,6 +81,24 @@ class MainSectionTests(unittest.TestCase):
         self.assertEqual(_section_roles(section, {"top": {"beam": [1]}})[0], {})   # joint not on a web: still open
         self.assertEqual(_section_roles(section)[0], {})
 
+    def test_protrusion_between_sampled_stations_is_outside(self):
+        # T2-4GKL-1 T2-4B366: a skewed plate whose protruding corner lies between sampled stations.
+        from zijinhua_tekla.geometry_facts.sections import envelope_reach
+        from zijinhua_tekla.t3.judge.attachment_regions import spatial_state
+        frames = [dict(stationMm=x, sections={"beam": mapping(box(-150, -500, 150, 500))}) for x in (0, 50, 100)]
+        scan = dict(origin=[0, 0, 0], direction=[1.0, 0, 0], basis=[[0, 0], [1, 0], [0, 1]], frames=frames,
+                    framesByStation={f["stationMm"]: f for f in frames})
+        ledger = dict(frames=[dict(scan=0, stationMm=x, roles={"beam": "整体型材段"}) for x in (0, 50, 100)])
+        skew = dict(localGeometry=dict(materialVertices=[[40, -8, 0], [90, -210, 0], [40, -8, 300], [90, -210, 300]]))
+        inside = dict(localGeometry=dict(materialVertices=[[40, -8, 0], [90, -140, 0]]))
+        reach = envelope_reach(ledger, dict(primary=scan, local=[]), dict(skew=skew, inside=inside))
+        self.assertAlmostEqual(reach["skew"], 60.0)
+        self.assertEqual(reach["inside"], 0.0)
+        sampled = [dict(areaMm2=100.0, outsideMm2=0.0)]
+        self.assertEqual(spatial_state(sampled, reach["skew"]), "跨主体包络")
+        self.assertEqual(spatial_state(sampled, reach["inside"]), "主体包络内")
+        self.assertEqual(spatial_state(sampled), "主体包络内")
+
     def test_section_name_cannot_change_membership(self):
         import json
         from hashlib import sha256

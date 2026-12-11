@@ -16,6 +16,7 @@ from ..geometry_facts.panel_support import panel_supports
 from ..geometry_facts.prepared_cut_lands import backed_cut_lands
 from ..geometry_facts.material_boundary import end_position, is_plate_part, measured_vertices, plate_data
 from ..geometry_facts.profile_attachments import branch_contact_facts, profile_branch_position_facts
+from ..geometry_facts.sections import envelope_reach
 from .judge.profile_corbel_roles import prepare_profile_evidence
 from .judge.attachment_regions import (
     attachment_clusters, group_branches, positions, profile_branch, spatial_state,
@@ -201,6 +202,7 @@ def run(args):
         for scan in [sections["primary"],*sections["local"]]:
             scan["framesByStation"]={f["stationMm"]:f for f in scan["frames"]}
         sampled=positions(ledger,sections)
+        reach=envelope_reach(ledger,sections,{pid:parts[pid] for pid in other})
         box_cells=has_box_cells(ledger,sections)
         contacts,roots,external,relations=evidence(parts,body,graph["relations"],verified,owners)
         end_roots=defaultdict(list)
@@ -217,7 +219,8 @@ def run(args):
         rows={}
         for pid in sorted(other):
             rows[pid]=dict(part=parts[pid]["part"],family=parts[pid]["family"],profile=parts[pid]["native"]["profile"],
-                           spatialState=spatial_state(sampled[pid]),samples=sampled[pid],roots=roots[pid],
+                           spatialState=spatial_state(sampled[pid],reach.get(pid)),samples=sampled[pid],
+                           envelopeReachMm=reach.get(pid),roots=roots[pid],
                            externalRelations=external[pid])
         neighbours = defaultdict(list)
         for (a,b), hits in contacts.items():

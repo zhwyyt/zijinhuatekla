@@ -11,11 +11,14 @@ from ...spatial_features import _collect_appendage_clusters
 from ... import tolerances as tol
 
 
-def spatial_state(samples):
+def spatial_state(samples, reach=None):
+    """`reach` is how far the part's vertices go outside the body envelope at their nearest body
+    station; it catches protrusions that fall between sampled stations."""
     if not samples:
         return "无完整主体同站"
     inside=any(s["areaMm2"]-s["outsideMm2"]>tol.AREA_PRESENT_MM2 for s in samples)
-    outside=any(s["outsideMm2"]>tol.AREA_PRESENT_MM2 for s in samples)
+    outside=(any(s["outsideMm2"]>tol.AREA_PRESENT_MM2 for s in samples)
+             or (reach is not None and reach>tol.COPLANAR_MM))
     return "跨主体包络" if inside and outside else "主体外侧" if outside else "主体包络内"
 
 

@@ -281,6 +281,44 @@ def positions(ledger,sections):
     return samples
 
 
+def envelope_reach(ledger, sections, parts):
+    """How far each part's material vertices reach outside the body envelope.
+
+    Each vertex is compared with the body hull of the nearest body station of every scan whose
+    stations span it; a vertex inside any such hull is inside. Station samples alone can miss a
+    skewed plate whose protruding corner lies between two sampled stations (T2-4GKL-1 T2-4B366).
+    """
+    scans = [sections["primary"], *sections["local"]]
+    hulls = defaultdict(list)
+    for frame in ledger["frames"]:
+        if frame["roles"]:
+            source = scans[frame["scan"]]["framesByStation"][frame["stationMm"]]
+            hulls[frame["scan"]].append((frame["stationMm"], unary_union(
+                [shape(source["sections"][pid]) for pid in frame["roles"]]).convex_hull))
+    for frames in hulls.values():
+        frames.sort(key=lambda item: item[0])
+    reach = {}
+    for pid, part in parts.items():
+        vertices = part.get("localGeometry", {}).get("materialVertices")
+        if not vertices or not hulls:
+            continue
+        points = np.asarray(vertices, float)
+        best = np.full(len(points), np.inf)
+        for index, frames in hulls.items():
+            scan = scans[index]
+            origin = np.asarray(scan["origin"], float)
+            along = (points - origin) @ np.asarray(scan["direction"], float)
+            uv = (points - origin) @ np.asarray(scan["basis"], float)
+            stations = np.array([s for s, _ in frames])
+            covered = (along >= stations[0] - tol.SNAP_MM) & (along <= stations[-1] + tol.SNAP_MM)
+            for k in np.flatnonzero(covered):
+                hull = frames[int(np.argmin(np.abs(stations - along[k])))][1]
+                best[k] = min(best[k], hull.distance(Point(uv[k])))
+        if np.isfinite(best).any():
+            reach[pid] = float(best[np.isfinite(best)].max())
+    return reach
+
+
 def profile_path_scans(assembly, candidate, primary, lookup):
     leads = primary["components"][0]["candidateIds"]
     ids = {primary["members"][cid]["partId"] for cid in leads if primary["members"][cid]["source"] == "型材路径直段"}
