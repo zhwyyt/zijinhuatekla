@@ -185,6 +185,7 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
         units.extend(corbels["units"])
         branch_review.extend(dict(assembly=name,**r) for r in corbels["review"])
         corbel_members = corbels["materialInstances"]
+        unresolved_units = {u["unitId"] for u in corbels["units"] if u.get("section") == "待核"}
         links = defaultdict(dict)
         for c in att["modelComponents"]:
             for edge in c["internalRelations"]:
@@ -250,9 +251,18 @@ def export_part_roles(batch, geometry_file, sections_dir, ledgers_dir, attachmen
                     proof["orientation"] = "横向"
                 elif role=="接口连接板":
                     role = "连接板"
-                elif role=="待核附件":
+                elif role=="待核附件" and corbel_members[pid].get("memberReview"):
                     role = "待核"
-                    proof["reason"] = corbel_members[pid].get("memberReview", "已归入牛腿，单元内的具体用途待核")
+                    proof["reason"] = corbel_members[pid]["memberReview"]
+                elif role=="待核附件" and unresolved_units & roles.keys():
+                    # The corbel's own web and flanges are not named yet; its members are open.
+                    role = "待核"
+                    proof["reason"] = "牛腿截面未定，单元内用途待核"
+                elif role=="待核附件":
+                    # User decision 2026-12-10: once the corbel section is established, a part joined
+                    # to the corbel cluster with no more specific role is an attachment of that corbel.
+                    role = "牛腿附件"
+                    proof["reason"] = "与牛腿零件簇相连，单元内无更具体角色，按牛腿附件计"
             elif pid in assignments:
                 values = {r for r,_ in assignments[pid]}
                 role = values.pop() if len(values)==1 else "待核"
