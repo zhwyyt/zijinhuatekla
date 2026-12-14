@@ -1,0 +1,1246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>计划复核工作台</title>
+<style>
+/* Layout: two views under one header — 构件清单 (wide table + preview) and 零件复核 (assemblies | 3D over parts | detail). Cool steel neutrals; role colours are the only strong hues. */
+:root{
+  --bg:#e9edf0; --panel:#ffffff; --sunk:#f3f6f8; --ink:#16212a; --muted:#5a6a76; --line:#d3dbe1;
+  --accent:#1d6a86; --accent-ink:#ffffff; --warn:#b8720b; --warn-bg:#fff3dc; --edit:#6247b0; --edit-bg:#efeafc; --ok:#2c7d55; --ok-bg:#e5f4ec;
+  --scene:#f4f6f8;
+  --f-body:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+  --f-mono:"Cascadia Mono","Consolas","Microsoft YaHei",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1519; --panel:#172027; --sunk:#131b21; --ink:#e2e9ee; --muted:#93a3ae; --line:#2a3640;
+  --accent:#4eb0cf; --accent-ink:#0b1216; --warn:#e6a83f; --warn-bg:#33270f; --edit:#a993f1; --edit-bg:#261f3d; --ok:#5cc08d; --ok-bg:#16301f;
+  --scene:#121a20; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1519; --panel:#172027; --sunk:#131b21; --ink:#e2e9ee; --muted:#93a3ae; --line:#2a3640;
+  --accent:#4eb0cf; --accent-ink:#0b1216; --warn:#e6a83f; --warn-bg:#33270f; --edit:#a993f1; --edit-bg:#261f3d; --ok:#5cc08d; --ok-bg:#16301f;
+  --scene:#121a20; color-scheme:dark}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+*{box-sizing:border-box}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.app{height:100%;display:grid;grid-template-rows:auto 1fr;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;gap:10px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+.brand{display:flex;flex-direction:column;gap:1px;min-width:0}
+.brand h1{margin:0;font-size:16px;font-weight:600}
+.brand small{color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:2px;background:var(--sunk);border:1px solid var(--line);border-radius:7px;padding:2px}
+.tabs button{border:0;background:none;border-radius:5px;padding:5px 14px;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tabs .n{font-size:11px;margin-left:5px;color:var(--warn);font-weight:600}
+.pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--warn-bg);color:var(--warn)}
+.prog{display:flex;align-items:center;gap:14px;flex:1;min-width:240px;flex-wrap:wrap}
+.meter{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter .bar{width:90px;height:7px;border-radius:5px;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.meter .bar i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.meter b{color:var(--ink)}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 12px;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:default}
+kbd{font-family:var(--f-mono);font-size:11px;border:1px solid currentColor;border-radius:3px;padding:0 3px;opacity:.75}
+.view{min-height:0}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.pane h2{margin:0;font-size:13px;font-weight:600;color:var(--muted)}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--sunk);border-radius:999px;padding:2px 10px;font-size:12px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip .n{font-variant-numeric:tabular-nums;opacity:.8;margin-left:4px}
+.ctl{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:3px 6px;font-size:12px}
+input.ctl[type=search]{width:150px}
+.badge{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.badge.warn{background:var(--warn-bg);color:var(--warn)} .badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.edit{background:var(--edit-bg);color:var(--edit)}
+.badge.mute{background:var(--sunk);color:var(--muted);font-weight:500}
+.table-wrap{overflow:auto;flex:1}
+table{border-collapse:collapse;width:100%;font-size:13px}
+thead th{position:sticky;top:0;background:var(--sunk);text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+thead th.sort{cursor:pointer} thead th.sort:hover{color:var(--ink)}
+tbody td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--sunk)}
+tbody tr.sel{background:color-mix(in srgb,var(--accent) 13%,var(--panel))}
+tbody tr.sample td{color:var(--muted)}
+tbody tr.splitrow td{background:var(--sunk);color:var(--muted)} tbody tr.splitrow td.mark{padding-left:22px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mark{font-family:var(--f-mono);color:var(--ink)!important}
+.ov{color:var(--edit)!important;font-weight:600}
+.th{display:inline-flex;align-items:center;gap:4px}
+.fbtn{border:1px solid transparent;background:none;border-radius:4px;padding:0 3px;line-height:1.2;color:var(--muted);font-size:11px}
+.fbtn:hover{border-color:var(--line);background:var(--panel)}
+.fbtn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.flist{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.flist label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.flist .c{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;padding-left:10px}
+.fsort{display:flex;gap:6px}
+.fsort button{flex:1}
+.clearall{border:0;background:none;color:var(--accent);font-size:12px;padding:0}
+.bulkbar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 10%,var(--panel));font-size:13px}
+.bulkbar b{font-variant-numeric:tabular-nums}
+.teams{display:flex;flex-wrap:wrap;gap:6px}
+.teams button{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:3px 10px;font-size:12.5px}
+.teams button:hover{border-color:var(--accent);color:var(--accent)}
+.teams button.cur{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.over{color:var(--warn);font-weight:600}
+.tin{border:1px solid var(--line);border-radius:5px;padding:3px 6px;background:var(--panel);min-width:0;width:100%}
+.tin.bad{border-color:var(--warn);color:var(--warn)}
+.sugg{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.16);max-height:220px;overflow:auto;min-width:180px;padding:3px}
+.sugg div{padding:3px 8px;border-radius:4px;cursor:pointer;white-space:nowrap;font-size:13px}
+.sugg div.hi,.sugg div:hover{background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.sugg .none{color:var(--muted);cursor:default}
+.bulkbar .tin{width:160px}
+.cellbtn{border:1px dashed transparent;background:none;padding:0 3px;border-radius:4px;text-align:left}
+.cellbtn:hover{border-color:var(--line)}
+.cellbtn.unsure{color:var(--warn);font-weight:600;border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.alloc{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.tchip{font-size:11.5px;border-radius:4px;padding:1px 6px;background:var(--ok-bg);color:var(--ok);white-space:nowrap}
+.tchip.left{background:var(--warn-bg);color:var(--warn)}
+.dot{width:9px;height:9px;border-radius:2px;display:inline-block;flex:none;vertical-align:-1px;margin-right:5px}
+.state{font-size:11px;font-weight:600}
+.state.待核{color:var(--warn)} .state.已改{color:var(--edit)} .state.已确认{color:var(--ok)} .state.自动{color:var(--muted);font-weight:400}
+.foot{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--sunk);flex-wrap:wrap;font-size:12px}
+.docview{display:grid;grid-template-columns:230px minmax(0,1fr);gap:10px;height:100%}
+.doclist{overflow:auto;padding:6px;display:flex;flex-direction:column;gap:2px;flex:1}
+.doclist button{border:0;background:none;text-align:left;border-radius:5px;padding:5px 8px;display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.doclist button:hover{background:var(--sunk)}
+.doclist button[aria-current="true"]{background:color-mix(in srgb,var(--accent) 13%,var(--panel));font-weight:600}
+.doclist .grp{font-size:11px;color:var(--muted);padding:8px 8px 2px;letter-spacing:.04em}
+.doclist .n{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:400}
+.docmeta{border-top:1px solid var(--line);padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12px}
+.docmeta dt{color:var(--muted)} .docmeta dd{margin:0}
+#viewDocs table{font-family:"微软雅黑 Light","Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-size:12.5px;width:auto;min-width:100%}
+#viewDocs thead th,#viewDocs td{border:1px solid var(--line);padding:3px 8px;text-align:center;white-space:nowrap}
+#viewDocs thead tr.xh th{position:sticky;top:0;z-index:1;font-family:"SimSun","宋体",serif;font-weight:700;color:var(--ink);font-size:12.5px;background:var(--sunk)}
+#viewDocs thead tr.xt td{position:static;background:var(--panel);font-family:"SimSun","宋体",serif;font-weight:700}
+#viewDocs .t1{font-size:20px;padding:6px}
+#viewDocs .t2{font-size:15px}
+#viewDocs .m{font-size:13px}
+#viewDocs .l{text-align:left}
+#viewDocs td.num{text-align:center;font-variant-numeric:tabular-nums}
+#viewDocs tbody tr{cursor:default}
+#viewDocs .xf{text-align:left;font-weight:400}
+select.ctl.need{color:var(--muted);border-style:dashed}
+.duein{border:1px solid var(--line);border-radius:4px;background:var(--panel);padding:1px 4px;font:inherit;font-weight:400}
+.issues{padding:6px 12px;border-bottom:1px solid var(--line);font-size:12.5px;display:flex;flex-direction:column;gap:2px}
+.issues .e{color:var(--bad)} .issues .w{color:var(--warn)} .issues .i{color:var(--muted)}
+.foot select{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:3px}
+.muted{color:var(--muted);font-size:12px}
+/* list view */
+.listview{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,32%);gap:10px;height:100%}
+.summary{display:flex;gap:16px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.summary b{color:var(--ink);font-size:14px;margin-right:2px}
+.preview{display:grid;grid-template-rows:minmax(300px,1fr) auto;min-height:0}
+.units{display:flex;flex-direction:column;gap:4px}
+.unit{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:4px 8px;text-align:left;font-size:12.5px}
+.unit[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.unit .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.unit .u2{color:var(--muted);margin-left:auto;white-space:nowrap}
+.pinfo{padding:12px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);font-size:13px}
+input[data-opts]{padding-right:22px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;cursor:pointer}
+.pv2{grid-template-rows:minmax(260px,46%) minmax(0,1fr)}
+.pside{display:flex;flex-direction:column;min-height:0;border-top:1px solid var(--line)}
+.asmbar{justify-content:flex-start;gap:8px;flex-wrap:wrap}
+.asmbar select{min-width:240px;font-family:var(--f-mono)}
+.kv{display:grid;grid-template-columns:76px 1fr;gap:4px 10px}
+.kv span:nth-child(odd){color:var(--muted);font-size:12px}
+/* review view */
+.review{display:grid;grid-template-columns:250px minmax(0,1fr) 320px;gap:10px;height:100%}
+.asmlist{overflow:auto;flex:1}
+.asm{padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.asm:hover{background:var(--sunk)}
+.asm.sel{background:color-mix(in srgb,var(--accent) 13%,var(--panel));box-shadow:inset 3px 0 0 var(--accent)}
+.asm .top{display:flex;justify-content:space-between;gap:6px}
+.asm .name{font-family:var(--f-mono);font-weight:500}
+.asm .meta{color:var(--muted);font-size:12px}
+.center{display:grid;grid-template-rows:minmax(220px,55%) minmax(0,1fr);gap:10px;min-height:0}
+.scene{position:relative;background:var(--scene)}
+.stage{position:absolute;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.stools{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.stools>*{pointer-events:auto}
+.stitle{background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:12px}
+.stitle b{font-family:var(--f-mono);font-weight:500}
+.sbtns{display:flex;gap:6px;flex-wrap:wrap}
+.sbtns .btn{padding:2px 9px;font-size:12px;background:color-mix(in srgb,var(--panel) 88%,transparent)}
+.sbtns .btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.legend{position:absolute;left:10px;bottom:8px;right:150px;display:flex;gap:4px 8px;flex-wrap:wrap;font-size:11.5px;pointer-events:none}
+.legend span{background:color-mix(in srgb,var(--panel) 85%,transparent);padding:1px 6px;border-radius:4px}
+.hint{position:absolute;right:10px;bottom:8px;font-size:11px;color:var(--muted);text-align:right}
+.detail{overflow:auto;flex:1;padding:12px;display:flex;flex-direction:column;gap:12px}
+.dmark{font-family:var(--f-mono);font-size:20px;font-weight:500}
+.field{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:center}
+.field>span{color:var(--muted);font-size:12px}
+.field select{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:5px 7px}
+.why{background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px}
+.why.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+.why b{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.derived{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.derived label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted)}
+.derived input{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:4px 6px;font-size:13px;min-width:0}
+.derived input.over{border-color:var(--edit);color:var(--edit)}
+.inst{display:flex;flex-wrap:wrap;gap:4px}
+.inst button{border:1px solid var(--line);background:var(--sunk);border-radius:4px;font-family:var(--f-mono);font-size:11px;padding:1px 6px}
+.inst button.on{border-color:var(--accent);color:var(--accent)}
+.dact{display:flex;gap:8px;flex-wrap:wrap}
+.log{border-top:1px solid var(--line);padding:8px 12px;max-height:28%;overflow:auto;font-size:12px}
+.log h3{margin:0 0 4px;font-size:12px;color:var(--muted);font-weight:500}
+.log ul{list-style:none;margin:0;padding:0}
+.log li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.log button{border:0;background:none;color:var(--accent);padding:0}
+.empty{color:var(--muted);font-size:13px;padding:18px 12px}
+/* popover editor */
+.pop{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;width:300px;display:flex;flex-direction:column;gap:8px}
+.pop h4{margin:0;font-size:13px}
+.prow{display:grid;grid-template-columns:1fr 70px 26px;gap:6px;align-items:center}
+.prow input{border:1px solid var(--line);border-radius:5px;padding:3px 6px;background:var(--panel);text-align:right;min-width:0}
+.prow select{border:1px solid var(--line);border-radius:5px;padding:3px;background:var(--panel)}
+.prow button{border:0;background:none;color:var(--muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:6px;font-size:13px;max-width:min(560px,calc(100% - 32px));z-index:50}
+.sheet{position:fixed;inset:0;background:rgba(10,16,20,.45);display:flex;align-items:center;justify-content:center;z-index:45;padding:16px}
+.sheet>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;max-width:460px;width:100%;display:flex;flex-direction:column;gap:12px}
+.sheet h3{margin:0;font-size:16px}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+@media (max-width:1180px){.review{grid-template-columns:230px minmax(0,1fr)}.review .right{grid-column:1/-1}.listview{grid-template-columns:1fr}.docview{grid-template-columns:1fr}}
+@media (max-width:760px){html,body{height:auto}.app{height:auto}.review{grid-template-columns:1fr}.center{grid-template-rows:340px auto}.asmlist{max-height:260px}.table-wrap{max-height:460px}}
+@media (prefers-reduced-motion:reduce){.meter .bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><h1>计划复核工作台</h1><small id="batchName">正在读取批次…</small></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabList" aria-selected="true">构件清单<span class="n" id="tabListN"></span></button>
+      <button role="tab" id="tabParts" aria-selected="false">零件复核<span class="n" id="tabPartsN"></span></button>
+      <button role="tab" id="tabDocs" aria-selected="false">单据预览</button>
+    </div>
+    <span class="pill" id="batchState">复核中</span>
+    <div class="prog">
+      <div class="meter" id="pMeter" title="待核零件已改判或已确认的比例"><span>零件待核</span><span class="bar"><i id="pBar"></i></span><span id="pText"></span></div>
+      <div class="meter" title="已分配到装焊班组的构件件数"><span>班组分配</span><span class="bar"><i id="aBar"></i></span><span id="aText"></span></div>
+    </div>
+    <div class="hbtns">
+      <button class="btn warn" id="nextBtn" title="跳到下一个待核零件">下一个待核 <kbd>J</kbd></button>
+
+      <button class="btn primary" id="confirmBtn">确认批次</button>
+    </div>
+  </header>
+
+  <!-- 构件清单 -->
+  <section class="view listview" id="viewList">
+    <div class="pane">
+      <div class="phead">
+        <div class="chips" id="lFilters"></div>
+        <div class="chips">
+          <select class="ctl" id="lKind" aria-label="按类型筛选"></select>
+          <select class="ctl" id="lSection" aria-label="按截面筛选"></select>
+          <input class="ctl" type="search" id="lSearch" placeholder="构件编号" aria-label="查找构件编号">
+          <label class="muted"><input type="checkbox" id="lSamples" checked> 显示示例行</label>
+        </div>
+      </div>
+      <div class="summary" id="lSummary"></div>
+      <div class="bulkbar" id="lBulk" hidden></div>
+      <div class="table-wrap">
+        <table>
+          <thead id="lHead"></thead>
+          <tbody id="lRows"></tbody>
+        </table>
+      </div>
+      <div class="foot">
+        <span id="lSel">已选 0 个构件</span>
+        <select id="lLine" aria-label="批量设置流水线"></select>
+        <button class="btn sm" id="lLineBtn">设为该流水线</button>
+        <span class="muted">勾选构件可整件分配班组；同编号拆给多个班组时，点“装焊班组”单元格添加班组并填件数</span>
+      </div>
+    </div>
+    <div class="pane preview">
+      <div class="scene" id="listScene">
+        <div class="stools"><div class="stitle" id="pvTitle">选一个构件查看模型</div>
+          <div class="sbtns">
+            <button class="btn" id="pvPrev" title="上一个构件（↑）">上一件 <kbd>↑</kbd></button>
+            <button class="btn" id="pvNext" title="下一个构件（↓）">下一件 <kbd>↓</kbd></button>
+            <button class="btn" id="pvHide" aria-pressed="false">只看主材、牛腿和承托板</button>
+            <button class="btn" id="pvReset">复位</button>
+          </div></div>
+        <div class="hint">拖动旋转 · 滚轮缩放 · 右键平移<br>点零件选中它所在的分组，点空白处恢复</div>
+      </div>
+      <div class="pinfo" id="pvInfo"><div class="muted">选一个构件查看主材、牛腿和承托板。</div></div>
+    </div>
+  </section>
+
+  <!-- 单据预览：按装焊任务单生成器的规则，从当前复核结果实时生成 -->
+  <section class="view docview" id="viewDocs" hidden>
+    <div class="pane">
+      <div class="phead"><h2>生产单据</h2></div>
+      <div class="doclist" id="docList"></div>
+      <dl class="docmeta" id="docMeta"></dl>
+    </div>
+    <div class="pane">
+      <div class="phead"><h2 id="docTitle"></h2><span class="muted" id="docSum"></span><button class="btn primary sm" id="docDownload">下载工作簿</button></div>
+      <div class="issues" id="docIssues"></div>
+      <div class="table-wrap"><table><thead id="dHead"></thead><tbody id="dBody"></tbody></table></div>
+      <div class="foot" id="docFoot"></div>
+    </div>
+  </section>
+
+  <!-- 零件复核 -->
+  <section class="view listview" id="viewParts" hidden>
+    <div class="pane">
+      <div class="phead asmbar">
+        <button class="btn sm" id="asmPrev" title="上一个构件（PageUp）">‹ 上一构件</button>
+        <select class="ctl" id="pAsm" aria-label="选择构件"></select>
+        <button class="btn sm" id="asmNext" title="下一个构件（PageDown）">下一构件 ›</button>
+        <label class="muted"><input type="checkbox" id="asmPendOnly"> 只在有待核的构件间切换</label>
+      </div>
+      <div class="phead">
+        <div class="chips" id="sFilters"></div>
+        <div class="chips">
+          <select class="ctl" id="roleFilter" aria-label="按角色筛选"></select>
+          <input class="ctl" type="search" id="pSearch" placeholder="零件编号" aria-label="查找零件编号">
+        </div>
+      </div>
+      <div class="summary" id="pSummary"></div>
+      <div class="table-wrap">
+        <table>
+          <thead id="pHead"></thead>
+          <tbody id="pRows"></tbody>
+        </table>
+      </div>
+      <div class="foot">
+        <span id="pSel">已选 0 行</span>
+        <select id="bulkRole" aria-label="批量改为角色"></select>
+        <button class="btn sm" id="bulkRoleBtn">改判选中行</button>
+        <button class="btn sm" id="bulkOkBtn">标记选中行无误</button>
+        <span class="muted">↑↓ 逐个零件 · PageUp/PageDown 切换构件 · J 下一个待核 · Enter 确认无误</span>
+      </div>
+    </div>
+    <div class="pane preview pv2">
+      <div class="scene" id="partsScene">
+        <div class="stools">
+          <div class="stitle" id="sceneTitle">—</div>
+          <div class="sbtns">
+            <button class="btn" id="soloBtn" aria-pressed="false" title="只显示选中的这一件零件">单独看此零件</button>
+            <button class="btn" id="hideMain" aria-pressed="false">隐藏主材</button>
+            <button class="btn" id="onlyPending" aria-pressed="false">突出待核</button>
+            <button class="btn" id="resetView">复位</button>
+          </div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="hint">拖动旋转 · 滚轮缩放 · 右键平移<br>点零件选中</div>
+      </div>
+      <div class="pside">
+        <div class="detail" id="detail"></div>
+        <div class="log"><h3 id="logTitle">本次修改</h3><ul id="log"></ul></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="stage" id="stage"><canvas id="cv"></canvas><div class="loading" id="loading">正在载入模型数据…</div></div>
+<div class="pop" id="pop" hidden></div>
+<div class="sugg" id="sugg" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<div class="sheet" id="sheet" hidden><div id="sheetBody"></div></div>
+
+<script type="application/json" id="planner-data">__DATA__</script>
+<script>
+(() => {
+const ROLE_GROUPS = [
+  ["主材", ["整体型材段","箱型柱壁","腹板","上翼缘","下翼缘","十字柱柱身","十字柱端部翼缘"]],
+  ["牛腿", ["牛腿腹板","牛腿翼缘","牛腿加劲板","牛腿连接板","牛腿附件"]],
+  ["连接与对接", ["连接板","发现场连接板","对接夹板","对接耳板"]],
+  ["加劲与隔板", ["加劲板","横向内隔板","纵向分腔板","开孔加强板"]],
+  ["其他", ["焊接垫板","吊耳","马板","端板","附件"]],
+];
+const COLORS = {
+  "整体型材段":"#98a5b0","箱型柱壁":"#98a5b0","腹板":"#98a5b0","上翼缘":"#98a5b0","下翼缘":"#98a5b0","十字柱柱身":"#98a5b0","十字柱端部翼缘":"#98a5b0",
+  "牛腿腹板":"#5b6ee1","牛腿翼缘":"#5b6ee1","牛腿加劲板":"#7d8cf0","牛腿连接板":"#3f86c9","牛腿附件":"#9aa8f5",
+  "连接板":"#3f86c9","发现场连接板":"#e0712c","对接夹板":"#e0712c","对接耳板":"#ec9a5a",
+  "加劲板":"#2a9a8c","横向内隔板":"#1d7a72","纵向分腔板":"#1d7a72","开孔加强板":"#8b5bbf",
+  "焊接垫板":"#b18a37","吊耳":"#c23f78","马板":"#d0679c","端板":"#6f7f8c","附件":"#c3ccd2","待核":"#f2a516"
+};
+// 备注 comes only from the model (Tekla user fields, see build_prototype.py); it is not derived from the role.
+const CN=["一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四","十五","十六","十七","十八","十九","二十","二十一","二十二","二十三","二十四"];
+// 组织架构配置（预留接口）：正式版由服务器读取《钢厂组织架构.xlsx》（装焊报检 → 班组，钢构厂 → 所属厂），
+// 班组下拉和单据按厂拆分都从这里来，修改配置即可。原型用代称，不放真实人名。所属厂为空 = 不分厂（发现场、外协）。
+const ORG = [
+  ...CN.slice(0,12).map(n=>({team:`装焊${n}组`, factory:"一厂"})), ...CN.slice(12).map(n=>({team:`装焊${n}组`, factory:"三厂"})),
+  {team:"H钢一线班组",factory:"一厂"},{team:"H钢二线班组",factory:"一厂"},{team:"箱型组立班组",factory:"一厂"},{team:"十字柱班组",factory:"三厂"},
+  {team:"小件组",factory:"三厂"},{team:"小件二组",factory:"一厂"},{team:"埋件组",factory:"三厂"},{team:"外协装焊",factory:""},{team:"发现场",factory:""},
+];
+const TEAMS = ORG.map(o=>o.team);
+const FACTORY_OF = Object.fromEntries(ORG.map(o=>[o.team,o.factory]));
+const TEAMSET = new Set(TEAMS);
+// 配置接口（预留）：外形 / 工序只能从这里的可选值中选，不允许随手输入。
+// 正式版从服务器配置读取并可自定义；每项可带 when(part)——按零件特征（截面族、孔、坡口、角色等）限定该值对哪些零件可选，具体规则后定。
+// 取值与装焊任务单生成器的字典一致（它决定零件进哪张单据），when 都为空 = 对所有零件可选。
+const FIELD_OPTIONS = {
+  shape:   ["方块主材","异形主材","方块","异形"].map(value=>({value})).concat([{value:"",label:"（空）"}]),
+  process: ["下料","下料割孔","下料折弯","下料坡口","下料割孔折弯","下料割孔坡口","型材","角钢","圆管","成品槽","挂钩","钢筋","套筒","外协","不下"].map(value=>({value})),
+};
+const optionsFor = (kind,part) => FIELD_OPTIONS[kind].filter(o=>!o.when||o.when(part));
+const optAllowed = (kind,part,v) => optionsFor(kind,part).some(o=>o.value===v);
+function fuzzy(q,name){ if(!q) return 1; if(name.includes(q)) return 2; let i=0; for (const ch of name){ if (ch===q[i]) i++; if (i===q.length) return 1; } return 0; }
+// 流水线配置：[名称, 所属厂, 不出任务单]，与装焊任务单生成器一致
+const LINE_CFG = [["传统线","三厂",false],["三厂箱型线","三厂",false],["H钢智能线","一厂",false],["PEC流水线1线","一厂",false],["箱型中线","一厂",false],["箱型南线","一厂",false],
+  ["手工组立","",false],["型材","",false],["埋件","",false],["角钢","",false],["下料","",true],["领料","",true],["流水线","",false]];
+const LINES = LINE_CFG.map(x=>x[0]);
+// 构件类型代码配置（预留接口）：取值同装焊任务单生成器的字典；进构件清单“构件类型”列。
+// 正式版由后端自动识别（autoCtype），识别规则待计划与深化确定；人工可改，改过的以人工为准。
+const CTYPE_CODES = ["PEC","异型PEC","LHX","LYX","LXG","LXX","XXG","CXG","ZHX","MMS","XGB","发现场","框架梁连接板发现场","腹板双夹板发现场","箱形梁盖板发现场"];
+const autoCtype = r => r.ctype || "";   // 后端识别结果写在 r.ctype；规则未定，现在都为空
+const SECTIONS = ["H型","箱型","十字柱","复杂截面","整体型材"];
+const FORMS = ["同截面","变截面","未知"];
+// 确认批次的条件：零件角色、牛腿截面允许带着待核确认（单据按当前结果出）；其余自动识别项必须清零。
+const UNSURE = new Set(["未知","待核","",null,undefined]);
+function keyIssues(){
+  const out=[];
+  for (const r of rows.filter(x=>x.real)) {
+    if (UNSURE.has(aval(r,"section"))) out.push({asm:r.name, item:"主材截面", val:aval(r,"section")??"空"});
+    if (UNSURE.has(aval(r,"form"))) out.push({asm:r.name, item:"主材形态", val:aval(r,"form")??"空"});
+  }
+  for (const p of parts) if (p.main && isPending(p)) out.push({asm:p.asm, item:"主材零件 "+p.mark, val:"角色待核"});
+  return out;
+}
+const MAIN = new Set(ROLE_GROUPS[0][1]);
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const store = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d }catch{ return d } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)) }catch{} } };
+
+const D = JSON.parse($("planner-data").textContent);
+const parts = D.parts, byId = {}; parts.forEach((p,i)=>{ byId[p.id]=p; p.idx=i; });
+// 待核 is a review flag, not a role: an unclear part still gets a role — the one its same-mark siblings in the
+// assembly already have (if they agree), otherwise 附件 — and stays flagged until a person confirms or changes it.
+(()=>{ const sib={}; for (const p of parts) if (p.role!=="待核") (sib[p.asm+"\u0001"+p.mark]=sib[p.asm+"\u0001"+p.mark]||new Set()).add(p.role);
+  for (const p of parts) if (p.role==="待核"){ const s=sib[p.asm+"\u0001"+p.mark]; p.pend=true; p.role = s&&s.size===1 ? [...s][0] : "附件"; } })();
+const partsOf = {}; parts.forEach(p=>(partsOf[p.asm]=partsOf[p.asm]||[]).push(p));
+function kindFromName(n){ return /GKZ|GZ|KZ/.test(n)?"柱":/GKL|GL|GXL|XL|KL/.test(n)?"梁":"—"; }
+function sectionFromSpec(s){ return /^B?H/i.test(s)?"H型":/^[□B]/.test(s)?"箱型":"—"; }
+const rows = [
+  ...D.assemblies.map(a=>{ const ps=partsOf[a.name]||[], mains=[...new Set(ps.filter(p=>p.main).map(p=>p.profile))];
+    return {...a, spec:mains.length===1?mains[0]:mains.length?mains[0]+" 等":"—", length:Math.max(0,...ps.filter(p=>p.main).map(p=>p.length))}; }),
+  ...D.samples.map(s=>({...s, kind:kindFromName(s.name), section:sectionFromSpec(s.spec), form:null, axis:null, corbels:null, brackets:null}))
+];
+const rowBy = {}; rows.forEach(r=>rowBy[r.name]=r);
+const UNIT_COLORS=["#5b6ee1","#e0712c","#2a9a8c","#c23f78","#8b5bbf","#3f86c9","#b18a37"];
+D.assemblies.forEach(a=>(a.units||[]).forEach((u,k)=>u.members.forEach(id=>{ if(byId[id]) byId[id].unit=k; })));
+D.assemblies.forEach(a=>(a.bracketUnits||[]).forEach((u,k)=>u.members.forEach(id=>{ if(byId[id]) byId[id].bk=k; })));
+const BRACKET_COLORS=["#d4a017","#6aa84f","#a05a2c","#7f6fd1"];
+// Assembly-level group of a part: main material, corbel k, bracket k, or the rest.
+const groupOf = p => p.main ? "main" : p.unit!==undefined ? "c"+p.unit : p.bk!==undefined ? "b"+p.bk : "other";
+const groupColor = g => g==="main" ? BODY_COLOR : g[0]==="c" ? UNIT_COLORS[+g.slice(1)%UNIT_COLORS.length] : g[0]==="b" ? BRACKET_COLORS[+g.slice(1)%BRACKET_COLORS.length] : OTHER_COLOR;
+const BODY_COLOR="#4f6d82", OTHER_COLOR="#cfd6db", GREY="#c4c9cd";
+
+const S = store.get("planner-proto-v2", {});
+const st = { roles:S.roles||{}, over:S.over||{}, ok:new Set(S.ok||[]), alloc:S.alloc||{}, line:S.line||{}, asmOver:S.asmOver||{}, split:S.split||{}, ctype:S.ctype||{}, log:S.log||[] };
+const ui = { view:"list", sel:null, mark:null, inst:null, lFilter:"all", lKind:"", lSection:"", lq:"", lSamples:true, lChecked:new Set(), sort:["name",1],
+             rFilter:"all", rq:"", sFilter:"all", role:"", pq:"", rowChecked:new Set(), hideMain:false, onlyPending:false,
+             pvHide:false, focus:null, solo:false, allParts:false };
+function save(){ store.set("planner-proto-v2",{roles:st.roles,over:st.over,ok:[...st.ok],alloc:st.alloc,line:st.line,asmOver:st.asmOver,split:st.split,ctype:st.ctype,log:st.log}); }
+
+// ---------- derived values
+const roleOf = p => st.roles[p.id] ?? p.role;
+const isPending = p => !!p.pend && !st.ok.has(p.id) && !(st.roles[p.id] && st.roles[p.id]!==p.role);
+function stateOf(p){ if (st.roles[p.id] && st.roles[p.id]!==p.role) return "已改"; if (isPending(p)) return "待核"; if (st.ok.has(p.id)) return "已确认"; return "自动"; }
+// 不切板的工序没有外形，否则会被算进配件下料单
+const NO_SHAPE = new Set(["型材","角钢","圆管","成品槽","挂钩","钢筋","套筒","外协","不下"]);
+function shapeOf(p){ if (NO_SHAPE.has(processOf(p))) return ""; return MAIN.has(roleOf(p)) ? "方块主材" : (p.shape||""); }
+function processOf(p){ const r=roleOf(p); if (r==="焊接垫板") return "不下"; if (!MAIN.has(r)&&(p.family==="直型材"||p.family==="整体 H 型钢")) return "型材";
+  return "下料"+(p.holes&&p.holes!=="无孔"?"割孔":"")+(p.bevel==="有剖口"?"坡口":""); }
+const remarkOf = p => p.remark||"";
+const field = (p,k) => (st.over[p.id]&&st.over[p.id][k]!==undefined) ? st.over[p.id][k] : ({shape:shapeOf,process:processOf,remark:remarkOf})[k](p);
+const aval = (r,k) => (st.asmOver[r.name]&&st.asmOver[r.name][k]!==undefined) ? st.asmOver[r.name][k] : r[k];
+const ctypeOf = r => st.ctype[r.name] ?? autoCtype(r);
+const lineOf = r => st.line[r.name] || (aval(r,"section")==="H型" ? "H钢智能线" : r.real ? "手工组立" : "H钢智能线");
+// 拆型材 C: UI preview of linggoujian's split (H/T/BOX → s/x/f plates); the real split comes from that backend later.
+function splitPlates(profile){
+  const n="([\\d.]+)", m4=re=>{ const x=String(profile||"").trim().match(re); return x&&x.slice(1,5).map(Number); };
+  let v;
+  if ((v=m4(new RegExp(`^(?:BH|HM|HN|HW|H)${n}\\*${n}\\*${n}\\*${n}`,"i")))){ const [H,B,t1,t2]=v; return [["s","上翼缘",`PL${t2}*${B}`],["x","下翼缘",`PL${t2}*${B}`],["f","腹板",`PL${t1}*${H-2*t2}`]]; }
+  if ((v=m4(new RegExp(`^(?:TM|TN|T)${n}\\*${n}\\*${n}\\*${n}`,"i")))){ const [H,B,t1,t2]=v; return [["s","翼缘",`PL${t2}*${B}`],["f","腹板",`PL${t1}*${H-t2}`]]; }
+  if ((v=m4(new RegExp(`^(?:BOX|□)${n}\\*${n}\\*${n}\\*${n}`,"i")))){ const [H,B,t1,t2]=v; return [["s","上翼缘",`PL${t2}*${B}`],["x","下翼缘",`PL${t2}*${B}`],["f1","腹板1",`PL${t1}*${H-2*t2}`],["f2","腹板2",`PL${t1}*${H-2*t2}`]]; }
+  return null;
+}
+const splitOf = (asm,p) => st.split[asm]==="C" && p.main ? splitPlates(p.profile) : null;
+const allocOf = r => st.alloc[r.name]||[];
+const assigned = r => allocOf(r).reduce((s,a)=>s+a.n,0);
+const pendOf = name => (partsOf[name]||[]).filter(isPending).length;
+const editOf = name => (partsOf[name]||[]).filter(p=>stateOf(p)==="已改").length;
+
+function setRole(list, role){
+  const changed=[];
+  for (const p of list){ const before=roleOf(p); if (before===role) continue; if (role===p.role) delete st.roles[p.id]; else st.roles[p.id]=role; st.ok.add(p.id); changed.push({id:p.id,from:before,to:role}); }
+  if (changed.length){ st.log.unshift({t:Date.now(),items:changed}); st.log=st.log.slice(0,200); save(); }
+  return changed.length;
+}
+function undo(i){ const e=st.log[i]; if(!e) return; for (const c of e.items){ const p=byId[c.id]; if (c.from===p.role) delete st.roles[c.id]; else st.roles[c.id]=c.from; } st.log.splice(i,1); save(); refresh(); toast("已撤销"); }
+
+// ---------- header
+function renderHeader(){
+  const pend=parts.filter(p=>p.pend), done=pend.filter(p=>!isPending(p)).length, left=pend.length-done;
+  $("pBar").style.width=(pend.length?done/pend.length*100:100)+"%";
+  $("pText").innerHTML=`剩 <b>${left}</b> / ${pend.length}`;
+  const vis=rows.filter(r=>r.real||ui.lSamples), tot=vis.reduce((s,r)=>s+r.qty,0), as=vis.reduce((s,r)=>s+Math.min(r.qty,assigned(r)),0);
+  $("aBar").style.width=(tot?as/tot*100:0)+"%";
+  $("aText").innerHTML=`<b>${as}</b> / ${tot} 件`;
+  $("tabPartsN").textContent = left?left:"";
+  $("tabListN").textContent = tot-as ? `未分 ${tot-as}` : "";
+  $("nextBtn").disabled = left===0;
+  $("pMeter").hidden = $("nextBtn").hidden = ui.view!=="parts";
+  $("batchName").textContent=`${D.batch} · 识别构件 ${D.assemblies.length} 个（${parts.length} 件）· 另有 ${D.samples.length} 行示例构件（取自清单模板，仅演示分配）`;
+}
+
+// ---------- Excel-style column filters (both tables)
+const gField=(g,k)=>{ const v=new Set(g.list.map(x=>field(x,k))); return v.size===1?[...v][0]:"不一"; };
+const teamValues=r=>{ const al=allocOf(r), left=r.qty-assigned(r); return [...al.map(a=>a.team), ...(left>0?["未分配"]:[])]; };
+const COLS={
+  l:[["name","构件编号",r=>r.name],["spec","规格",r=>r.spec],["qty","数量",r=>r.qty,1],["kind","类型",r=>aval(r,"kind")],
+     ["section","主材截面",r=>aval(r,"section")],["form","主材形态",r=>aval(r,"form")??"—"],["axis","轴线",r=>r.axis??"—"],
+     ["corbels","牛腿",r=>aval(r,"corbels")??"—",1],["brackets","承托板",r=>aval(r,"brackets")??"—",1],["split","拆型材",r=>st.split[r.name]||""],
+     ["team","装焊班组",teamValues],["line","流水线",r=>lineOf(r)],["ctype","构件类型代码",r=>ctypeOf(r)]],
+  p:[["asm","构件编号",g=>g.list[0].asm],["mark","零件编号",g=>g.mark],["spec","规格",g=>g.list[0].profile],["length","长度",g=>g.list[0].length,1],["qty","数量",g=>g.list.length,1],
+     ["material","材质",g=>g.list[0].material],["role","零件角色",g=>groupRole(g)],["shape","外形",g=>gField(g,"shape")],
+     ["process","工序",g=>gField(g,"process")],["remark","备注",g=>gField(g,"remark")],["state","状态",g=>groupState(g)]]
+};
+const colF={l:{},p:{},d:{}}, colS={l:null,p:null,d:null};
+const vlist=v=>(Array.isArray(v)?v:[v]).map(x=>x===""||x==null?"（空白）":String(x));
+function passCols(t,row,skip){ for (const [k,,get] of COLS[t]){ if(k===skip||!colF[t][k]) continue; if(!vlist(get(row)).some(v=>colF[t][k].has(v))) return false; } return true; }
+function applyCols(t,rows){
+  let out=rows.filter(r=>passCols(t,r,null));
+  if (colS[t]){ const [k,dir]=colS[t], col=COLS[t].find(c=>c[0]===k), get=col[2];
+    out=out.slice().sort((a,b)=>{ if (t==="l"&&a.real!==b.real) return a.real?-1:1; const x=get(a), y=get(b), xn=typeof x==="number", yn=typeof y==="number";
+      return (xn&&yn?x-y:String(vlist(x)[0]).localeCompare(String(vlist(y)[0]),"zh",{numeric:true}))*dir; }); }
+  return out;
+}
+function renderHead(t){
+  const anyF=Object.keys(colF[t]).length;
+  const chk = t==="l" ? `<input type="checkbox" id="lAll" aria-label="全选构件" ${ui.lChecked.size&&ui.lChecked.size>=lVisible().length?"checked":""}>` : `<input type="checkbox" id="rowAll" aria-label="全选零件">`;
+  $(t==="l"?"lHead":"pHead").innerHTML=`<tr><th>${chk}</th>${COLS[t].map(([k,l,,num])=>{ const on=colF[t][k]||(colS[t]&&colS[t][0]===k);
+    const mark=colS[t]&&colS[t][0]===k?(colS[t][1]>0?"↑":"↓"):"▾";
+    return `<th class="${num?"num":""}"><span class="th">${l}<button class="fbtn ${on?"on":""}" data-colf="${t}:${k}" aria-label="筛选${l}">${mark}</button></span></th>`; }).join("")}</tr>`
+    + (anyF?`<tr><th colspan="${COLS[t].length+1}" style="font-weight:400"><button class="clearall" data-clearf="${t}">清除全部列筛选（${anyF} 列）</button></th></tr>`:"");
+}
+function openColFilter(t,k,anchor){
+  const [,label0,get,num,hint]=COLS[t].find(c=>c[0]===k), label=label0||hint||"";
+  const base = t==="l" ? lBase() : t==="d" ? dBase() : pBase();
+  const counts=new Map(); base.filter(r=>passCols(t,r,k)).forEach(r=>vlist(get(r)).forEach(v=>counts.set(v,(counts.get(v)||0)+1)));
+  const vals=[...counts.keys()].sort((a,b)=>num?(parseFloat(a)||0)-(parseFloat(b)||0):a.localeCompare(b,"zh",{numeric:true}));
+  const cur=colF[t][k];
+  const draw=q=>{ const shown=vals.filter(v=>!q||v.toLowerCase().includes(q.toLowerCase()));
+    $("fl").innerHTML=`<label><input type="checkbox" id="fAll" ${shown.every(v=>!cur||cur.has(v))?"checked":""}> （全选${q?"搜索结果":""}）</label>`+
+      shown.map(v=>`<label><input type="checkbox" data-fv="${esc(v)}" ${!cur||cur.has(v)?"checked":""}> ${esc(v)}<span class="c">${counts.get(v)}</span></label>`).join(""); };
+  $("pop").innerHTML=`<h4>${label}</h4><div class="fsort"><button class="btn sm" id="fAsc">升序</button><button class="btn sm" id="fDesc">降序</button></div>
+    <input class="ctl" type="search" id="fq" placeholder="搜索" aria-label="搜索值"><div class="flist" id="fl"></div>
+    <div class="dact"><button class="btn sm" id="fClear">清除此列筛选</button><button class="btn sm" id="pcancel">取消</button><button class="btn primary sm" id="fOk">确定</button></div>`;
+  draw("");
+  const rerender=()=>{ if(t==="l") renderList(); else if(t==="d") renderDocs(); else renderParts(); };
+  $("pop").onchange=e=>{ if(e.target.id==="fAll"){ $("fl").querySelectorAll("[data-fv]").forEach(x=>x.checked=e.target.checked); } };
+  $("pop").oninput=e=>{ if(e.target.id==="fq") draw(e.target.value.trim()); };
+  $("pop").onclick=e=>{ const id=e.target.id;
+    if(id==="pcancel"){ $("pop").hidden=true; }
+    if(id==="fAsc"||id==="fDesc"){ colS[t]=[k,id==="fAsc"?1:-1]; $("pop").hidden=true; rerender(); }
+    if(id==="fClear"){ delete colF[t][k]; if(colS[t]&&colS[t][0]===k) colS[t]=null; $("pop").hidden=true; rerender(); }
+    if(id==="fOk"){ const q=$("fq").value.trim(), boxes=[...$("fl").querySelectorAll("[data-fv]")];
+      let keep=new Set(boxes.filter(b=>b.checked).map(b=>b.dataset.fv));
+      if(!q && keep.size===vals.length) delete colF[t][k]; else colF[t][k]=keep;
+      $("pop").hidden=true; rerender(); } };
+  const b=anchor.getBoundingClientRect(), pop=$("pop"); pop.hidden=false;
+  pop.style.left=Math.max(8,Math.min(innerWidth-310,b.left-120))+"px"; pop.style.top=Math.min(innerHeight-pop.offsetHeight-8,b.bottom+4)+"px";
+}
+
+// ---------- 构件清单
+function lVisible(){ return applyCols("l", lBase()); }
+function lBase(){
+  const q=ui.lq.toLowerCase();
+  let list=rows.filter(r=>(r.real||ui.lSamples)&&(!ui.lKind||aval(r,"kind")===ui.lKind)&&(!ui.lSection||aval(r,"section")===ui.lSection)&&(!q||r.name.toLowerCase().includes(q)));
+  list=list.filter(r=> ui.lFilter==="all" || (ui.lFilter==="unassigned"&&assigned(r)<r.qty) || (ui.lFilter==="split"&&allocOf(r).length>1) || (ui.lFilter==="edited"&&st.asmOver[r.name]));
+  // Recognised assemblies first, examples after.
+  return list.sort((a,b)=>{ if (a.real!==b.real) return a.real?-1:1; return a.name.localeCompare(b.name,"zh",{numeric:true}); });
+}
+function renderList(){
+  const base=rows.filter(r=>r.real||ui.lSamples);
+  const f=[["all","全部",base.length],["unassigned","未分配完",base.filter(r=>assigned(r)<r.qty).length],["split","已拆分班组",base.filter(r=>allocOf(r).length>1).length],["edited","构件信息已修改",base.filter(r=>st.asmOver[r.name]).length]];
+  $("lFilters").innerHTML=f.map(([k,l,n])=>`<button class="chip" data-lf="${k}" aria-pressed="${ui.lFilter===k}">${l}<span class="n">${n}</span></button>`).join("");
+  const kinds=[...new Set(base.map(r=>aval(r,"kind")))], secs=[...new Set(base.map(r=>aval(r,"section")))];
+  $("lKind").innerHTML=`<option value="">全部类型</option>`+kinds.map(k=>`<option ${k===ui.lKind?"selected":""}>${esc(k)}</option>`).join("");
+  $("lSection").innerHTML=`<option value="">全部截面</option>`+secs.map(k=>`<option ${k===ui.lSection?"selected":""}>${esc(k)}</option>`).join("");
+  renderHead("l");
+  const list=lVisible(), tot=list.reduce((s,r)=>s+r.qty,0), as=list.reduce((s,r)=>s+Math.min(r.qty,assigned(r)),0);
+  $("lSummary").innerHTML=`<span><b>${list.length}</b>个构件编号</span><span><b>${tot}</b>件</span><span><b>${as}</b>件已分配班组</span><span><b>${tot-as}</b>件未分配</span>`;
+  const ov=(r,k,v)=>st.asmOver[r.name]&&st.asmOver[r.name][k]!==undefined?`<span class="ov" title="人工修改，自动结果：${esc(r[k]??"—")}">${esc(v)}</span>`:esc(v??"—");
+  $("lRows").innerHTML=list.map(r=>{ const al=allocOf(r), left=r.qty-assigned(r);
+    const allocHtml = `<button class="cellbtn" data-alloc="${esc(r.name)}"><span class="alloc">${al.map(a=>`<span class="tchip">${esc(a.team)}${r.qty>1?` ×${a.n}`:""}</span>`).join("")}${left>0?`<span class="tchip left">${al.length?`未分 ${left}`:"未分配"}</span>`:""}</span></button>`;
+    const editable=(k,v)=> r.real?`<button class="cellbtn ${(k==="section"||k==="form")&&UNSURE.has(v)?"unsure":""}" data-aedit="${esc(r.name)}" data-k="${k}" ${(k==="section"||k==="form")&&UNSURE.has(v)?`title="关键识别项待核，确认批次前必须改成明确值"`:""}>${ov(r,k,v)}</button>`:esc(v??"—");
+    return `<tr class="${ui.sel===r.name?"sel":""} ${r.real?"":"sample"}" data-row="${esc(r.name)}">
+      <td><input type="checkbox" data-lchk="${esc(r.name)}" ${ui.lChecked.has(r.name)?"checked":""} aria-label="选中 ${esc(r.name)}"></td>
+      <td class="mark">${esc(r.name)} ${r.real?"":`<span class="badge mute">示例</span>`}</td><td>${esc(r.spec)}</td><td class="num">${r.qty}</td>
+      <td>${esc(aval(r,"kind"))}</td><td>${editable("section",aval(r,"section"))}</td><td>${editable("form",aval(r,"form"))}</td><td>${esc(r.axis??"—")}</td>
+      <td class="num">${editable("corbels",aval(r,"corbels"))}</td><td class="num">${editable("brackets",aval(r,"brackets"))}</td>
+      <td><button class="cellbtn" data-split="${esc(r.name)}" title="点一下标记 C（型材拆板），再点取消">${st.split[r.name]?`<b>${esc(st.split[r.name])}</b>`:`<span class="muted">—</span>`}</button></td>
+      <td>${allocHtml}</td>
+      <td><select class="ctl" data-line="${esc(r.name)}" aria-label="${esc(r.name)} 流水线">${LINES.map(l=>`<option ${l===lineOf(r)?"selected":""}>${l}</option>`).join("")}</select>${st.line[r.name]?"":` <span class="muted" title="按识别截面建议">建议</span>`}</td>
+      <td><select class="ctl ${ctypeOf(r)?"":"need"}" data-ctype="${esc(r.name)}" aria-label="${esc(r.name)} 构件类型代码"><option value="">未识别</option>${CTYPE_CODES.map(c=>`<option ${c===ctypeOf(r)?"selected":""}>${esc(c)}</option>`).join("")}</select></td></tr>`; }).join("")
+    || `<tr><td colspan="14" class="empty">没有符合筛选的构件。</td></tr>`;
+  $("lSel").textContent=`已选 ${ui.lChecked.size} 个构件`;
+  renderBulk();
+  $("lLine").innerHTML=LINES.map(t=>`<option>${t}</option>`).join("");
+  renderPreview();
+}
+function renderPreview(){
+  const r=rowBy[ui.sel];
+  if(!r){ $("pvTitle").textContent="选一个构件查看模型"; $("pvInfo").innerHTML=`<div class="muted">选一个构件查看主材、牛腿和待核情况。</div>`; return; }
+  $("pvTitle").innerHTML=`<b>${esc(r.name)}</b> · ${esc(aval(r,"kind"))} · ${esc(aval(r,"section"))}`;
+  if(!r.real){ $("pvInfo").innerHTML=`<div class="kv"><span>规格</span><span>${esc(r.spec)}</span><span>数量</span><span>${r.qty}</span><span>单重</span><span>${r.weight} kg</span></div><div class="muted">示例行取自清单模板，没有模型和识别结果，只用来演示上百个构件时的筛选与班组拆分。</div>`; return; }
+  const ps=partsOf[r.name], mains=ps.filter(p=>p.main), units=r.units||[], bks=r.bracketUnits||[];
+  const mainRoles=[...new Set(mains.map(roleOf))];
+  const unitBtn=(key,label,sub)=>`<button class="unit" data-focus="${key}" aria-pressed="${ui.focus===key}"><span class="sw" style="background:${groupColor(key)}"></span>${label}<span class="u2">${sub}</span></button>`;
+  const others=ps.filter(p=>groupOf(p)==="other").length;
+  $("pvInfo").innerHTML=`<div class="kv"><span>主材截面</span><span>${esc(aval(r,"section"))}</span><span>主材形态</span><span>${esc(aval(r,"form")??"—")}</span><span>轴线</span><span>${esc(r.axis??"—")}</span><span>牛腿</span><span>${aval(r,"corbels")} 个</span><span>承托板</span><span>${aval(r,"brackets")==null?"不适用（非梁）":aval(r,"brackets")+" 组"}</span><span>拆型材</span><span>${!st.split[r.name]?"—":(()=>{ const ms=[...new Map(mains.map(p=>[p.mark,p])).values()], ok=ms.filter(p=>splitPlates(p.profile));
+      return ok.length?ok.map(p=>`${esc(p.mark)} ${esc(p.profile)} → ${splitPlates(p.profile).map(([suf,,spec])=>esc(p.mark+suf)+" "+spec).join("，")}`).join("<br>")
+        : `<span class="badge warn">C</span> 主材不是型材（${esc([...new Set(ms.map(p=>p.profile))].slice(0,2).join("、"))}），没有可拆的型材`; })()}</span></div>
+    <div class="units">${unitBtn("main","主材",`${mains.length} 件 · ${esc(mainRoles.join("、"))}`)}
+    ${units.map((u,k)=>unitBtn("c"+k,`牛腿 ${k+1}`,`${esc(!u.section||u.section==="待核"?"截面未定":u.section)} · ${u.members.length} 件`)).join("")}
+    ${bks.map((u,k)=>unitBtn("b"+k,`承托板 ${k+1}`,`${u.members.length} 件`)).join("")}
+    ${bks.length?"":`<div class="muted">承托板：未识别到</div>`}
+    ${ui.pvHide?"":unitBtn("other","其他零件",`${others} 件`)}</div>
+    <div class="muted">点分组或直接点三维里的零件：选中的一组按颜色显示，其余灰显；再点一次或点空白处恢复。</div>`;
+}
+
+// ---------- 零件复核
+function groups(asm){ const m=new Map(); for (const p of partsOf[asm]||[]){ if(!m.has(p.mark)) m.set(p.mark,[]); m.get(p.mark).push(p); }
+  return [...m].map(([mark,list])=>({asm,mark,key:asm+"\u0001"+mark,list})).sort((a,b)=>a.mark.localeCompare(b.mark,"zh",{numeric:true})); }
+// One row per part mark; different roles on the same mark need a person ("角色不一致").
+const groupRole = g => { const s=new Set(g.list.map(roleOf)); return s.size===1 ? [...s][0] : "角色不一致"; };
+function groupState(g){ if (groupRole(g)==="角色不一致") return "待核"; const s=g.list.map(stateOf); for (const k of ["待核","已改"]) if (s.includes(k)) return k; return s.every(x=>x==="已确认")?"已确认":"自动"; }
+// Same order as the 构件清单 table (by assembly number).
+const realSorted = () => rows.filter(r=>r.real).sort((a,b)=>a.name.localeCompare(b.name,"zh",{numeric:true}));
+function asmCycle(){ const real=realSorted(); return ui.rFilter==="pending" ? real.filter(r=>pendOf(r.name)||r.name===ui.sel) : real; }
+function renderAsms(){
+  const allPend=realSorted().reduce((n,r)=>n+pendOf(r.name),0);
+  $("pAsm").innerHTML=`<option value="__ALL__" ${ui.allParts?"selected":""}>全部构件 · ${realSorted().length} 个 · ${allPend?`待核 ${allPend}`:"无待核"}</option>`+realSorted().map(r=>{ const n=pendOf(r.name); return `<option value="${esc(r.name)}" ${!ui.allParts&&r.name===ui.sel?"selected":""}>${esc(r.name)} · ${esc(aval(r,"kind"))}${esc(aval(r,"section"))} · ${n?`待核 ${n}`:"无待核"}</option>`; }).join("");
+  $("asmPendOnly").checked = ui.rFilter==="pending";
+}
+function stepAsm(dir){
+  if (ui.allParts){ // jump to the first row of the next/previous assembly in the table
+    const rowsV=pVisible(), asms=[...new Set(rowsV.map(g=>g.asm))].filter(a=>ui.rFilter!=="pending"||pendOf(a)||a===ui.sel), j=asms.indexOf(ui.sel)+dir;
+    if (j<0||j>=asms.length) return toast(j<0?"已经是第一个构件":"已经是最后一个构件");
+    const g=rowsV.find(x=>x.asm===asms[j]); return selectMark(g.mark,null,g.asm); }
+  const list=asmCycle(); if(!list.length) return;
+  const i=list.findIndex(r=>r.name===ui.sel), j=i<0?0:i+dir;
+  if (j<0||j>=list.length) return toast(j<0?"已经是第一个构件":"已经是最后一个构件");
+  selectRow(list[j].name);
+}
+function stepPart(dir){
+  const list=pVisible(); if(!list.length) return;
+  const i=list.findIndex(isSel), j=i<0?(dir>0?0:list.length-1):i+dir;
+  if (j<0||j>=list.length) return toast(j<0?"已经是第一个零件":ui.allParts?"已经是最后一个零件":"已经是本构件最后一个零件，PageDown 切到下一构件");
+  selectMark(list[j].mark,null,list[j].asm);
+}
+// 全部构件: every recognised assembly's parts in one table; otherwise the current assembly.
+const tableGroups = () => ui.allParts ? realSorted().flatMap(r=>groups(r.name)) : (partsOf[ui.sel]?groups(ui.sel):[]);
+const isSel = g => g.asm===ui.sel && g.mark===ui.mark;
+function pBase(){ const q=ui.pq.toLowerCase();
+  return tableGroups().filter(g=>(ui.sFilter==="all"||groupState(g)===ui.sFilter)&&(!ui.role||groupRole(g)===ui.role)&&(!q||g.mark.toLowerCase().includes(q))); }
+function pVisible(){ return applyCols("p", pBase()); }
+function roleOptions(cur){ return ROLE_GROUPS.map(([g,rs])=>`<optgroup label="${g}">${rs.map(r=>`<option ${r===cur?"selected":""}>${r}</option>`).join("")}</optgroup>`).join(""); }
+function optCell(g,k){ const v=gField(g,k); if (v==="不一"||g.list.every(p=>optAllowed(k,p,field(p,k)))) return esc(v);
+  return `<span class="badge warn" title="不在可选列表，请在零件详情里重新选择">${esc(v)}</span>`; }
+function renderParts(){
+  const gs=tableGroups();
+  const c=k=>gs.filter(g=>k==="all"||groupState(g)===k).length;
+  $("sFilters").innerHTML=[["all","全部"],["待核","待核"],["已改","已改"],["已确认","已确认"]].map(([k,l])=>`<button class="chip" data-sf="${k}" aria-pressed="${ui.sFilter===k}">${l}<span class="n">${c(k)}</span></button>`).join("");
+  const roles=[...new Set(gs.map(groupRole))].sort((a,b)=>a.localeCompare(b,"zh"));
+  $("roleFilter").innerHTML=`<option value="">全部角色</option>`+roles.map(r=>`<option ${r===ui.role?"selected":""}>${r}</option>`).join("");
+  renderHead("p");
+  const ar=rowBy[ui.sel], all=partsOf[ui.sel]||[];
+  const allP=ui.allParts?realSorted().flatMap(r=>partsOf[r.name]||[]):[];
+  $("pSummary").innerHTML = ui.allParts ? `<span><b>全部构件</b>${realSorted().length} 个</span><span><b>${gs.length}</b>种零件</span><span><b>${allP.length}</b>件</span><span><b>${allP.filter(isPending).length}</b>件待核</span><span><b>${allP.filter(x=>stateOf(x)==="已改").length}</b>件已改判</span>`
+    : ar&&ar.real ? `<span><b>${esc(ar.name)}</b>${esc(aval(ar,"kind"))} · ${esc(aval(ar,"section"))}</span><span><b>${gs.length}</b>种零件</span><span><b>${all.length}</b>件</span><span><b>${pendOf(ar.name)}</b>件待核</span><span><b>${editOf(ar.name)}</b>件已改判</span>` : "先选一个构件";
+  $("pRows").innerHTML=pVisible().map(g=>{ const p=g.list[0], r=groupRole(g), s=groupState(g), sp=splitOf(g.asm,p);
+    const vals=k=>{ const v=new Set(g.list.map(x=>field(x,k))); return v.size===1?[...v][0]:"不一"; };
+    return `<tr class="${isSel(g)?"sel":""}" data-m="${esc(g.key)}"><td><input type="checkbox" data-rc="${esc(g.key)}" ${ui.rowChecked.has(g.key)?"checked":""} aria-label="选中 ${esc(g.mark)}"></td>
+      <td class="mark">${esc(p.asm)}</td><td class="mark">${esc(g.mark)}${sp?` <span class="badge edit" title="拆型材">C</span>`:""}</td><td>${esc(p.profile)}</td><td class="num">${p.length}</td><td class="num">${g.list.length}</td><td>${esc(p.material)}</td>
+      <td title="${esc([...new Set(g.list.map(roleOf))].join(" / "))}"><i class="dot" style="background:${COLORS[r]||"#999"}"></i>${r==="角色不一致"?`<span class="badge warn">角色不一致</span>`:r}${(()=>{ const n=g.list.filter(isPending).length; return n&&n<g.list.length?` <span class="muted">${n}/${g.list.length} 件待核</span>`:""; })()}</td><td>${optCell(g,"shape")}</td><td>${sp?`<span title="已标拆型材 C，母件不再下料，由下方拆板件下料">拆板</span>`:optCell(g,"process")}</td><td>${esc(vals("remark"))}</td><td><span class="state ${s}">${s}</span></td></tr>`
+      + (sp?sp.map(([suf,lab,spec])=>`<tr class="splitrow"><td></td><td>${esc(p.asm)}</td><td class="mark">${esc(g.mark+suf)}</td><td>${spec}</td><td class="num">${p.length}</td><td class="num">${g.list.length}</td><td>${esc(p.material)}</td>
+      <td>拆板件 · ${lab}</td><td>方块主材</td><td>下料</td><td></td><td><span class="badge mute">拆板件</span></td></tr>`).join(""):""); }).join("")
+    || `<tr><td colspan="12" class="empty">${gs.length?"没有符合筛选的零件。":"先选一个构件。"}</td></tr>`;
+  $("pSel").textContent=`已选 ${ui.rowChecked.size} 行`;
+  $("bulkRole").innerHTML=roleOptions("");
+  renderDetail(); renderLog(); renderLegend();
+}
+function renderDetail(){
+  const box=$("detail");
+  if(!partsOf[ui.sel]||!ui.mark){ box.innerHTML=`<div class="empty">在三维视图或零件表中选一个零件。按 <kbd>J</kbd> 直接跳到下一个待核零件。</div>`; return; }
+  const g=groups(ui.sel).find(x=>x.mark===ui.mark); if(!g){ box.innerHTML=""; return; }
+  const p=(ui.inst&&g.list.find(x=>x.id===ui.inst))||g.list[0], r=roleOf(p), s=stateOf(p);
+  box.innerHTML=`<div><div class="dmark">${esc(g.mark)}</div><div class="muted">${esc(ui.sel)} · ${esc(p.profile)} · ${esc(p.material)} · 约 ${p.length} mm · ${g.list.length} 件</div></div>
+    ${g.list.length>1?`<div class="inst">${g.list.map(x=>`<button data-inst="${x.id}" class="${x.id===p.id?"on":""}" title="${esc(roleOf(x))}">${x.id.slice(-4)}${roleOf(x)!==r?" ≠":""}</button>`).join("")}</div>`:""}
+    <div class="field"><span>零件角色</span><select id="roleSel">${roleOptions(r)}</select></div>
+    <div class="field"><span>应用到</span><select id="applyTo"><option value="mark">本构件同编号 ${g.list.length} 件</option><option value="inst">仅当前这一件</option></select></div>
+    <div class="why ${s==="待核"?"warn":""}"><b>${s==="待核"?"待核原因":"自动判定依据"}</b>${esc(p.reason||"—")}${s==="待核"?`<div class="muted">识别不明确，暂按“${esc(p.role)}”计；确认无误即采用，或在上面改成正确的角色。</div>`:""}${s==="已改"?`<div class="muted">自动结果为“${esc(p.role)}”，已人工改判。</div>`:""}</div>
+    <div class="derived">${[["shape","外形"],["process","工序"],["remark","备注"]].map(([k,l])=>{ const v=field(p,k), ov=st.over[p.id]&&st.over[p.id][k]!==undefined;
+      return k==="remark" ? `<label>${l}<input data-ov="${k}" value="${esc(v)}" class="${ov?"over":""}"></label>`
+        : `<label>${l}<input class="tin ${ov?"over":""} ${optAllowed(k,p,v)?"":"bad"}" data-teamin data-opts="${k}" data-ov="${k}" value="${esc(v)}" data-prev="${esc(v)}" placeholder="（空）" autocomplete="off" title="${optAllowed(k,p,v)?"":"不在可选列表，请重新选择"}"></label>`; }).join("")}</div>
+    <div class="muted">外形、工序随角色带出（衬垫板一律“不下”），只能从列表中选（可输入关键字筛选）；备注取模型里填写的内容。</div>
+    <div class="dact"><button class="btn primary" id="okBtn">确认无误 <kbd>Enter</kbd></button><button class="btn warn" id="next2">下一个待核 <kbd>J</kbd></button></div>`;
+}
+function renderLog(){
+  $("logTitle").textContent=`本次修改（${st.log.length}）`;
+  $("log").innerHTML=st.log.slice(0,30).map((e,i)=>{ const c=e.items[0], p=byId[c.id];
+    return `<li><span>${esc(p.asm)} · ${esc(p.mark)}${e.items.length>1?` ×${e.items.length}`:""}：${esc(c.from)} → <b>${esc(c.to)}</b></span><button data-undo="${i}">撤销</button></li>`; }).join("")||`<li class="muted">还没有修改。</li>`;
+}
+function renderLegend(){
+  const ps=partsOf[ui.sel]; if(!ps){ $("legend").innerHTML=""; $("sceneTitle").textContent="—"; return; }
+  $("legend").innerHTML=[...new Set(ps.map(p=>isPending(p)?"待核":roleOf(p)))].map(r=>`<span><i class="dot" style="background:${COLORS[r]||"#999"}"></i>${r}</span>`).join("");
+  const r=rowBy[ui.sel]; $("sceneTitle").innerHTML=`<b>${esc(r.name)}</b> · ${esc(aval(r,"kind"))} · ${esc(aval(r,"section"))} · ${ps.length} 件`;
+}
+
+// ---------- WebGL viewer (depth-tested, pick by id buffer)
+const cv=$("cv"), gl=cv.getContext("webgl",{antialias:true,preserveDrawingBuffer:false});
+const view={yaw:-0.75,pitch:0.45,zoom:1,panX:0,panY:0};
+let scene=null, dirty=true;
+function sh(type,src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+function prog(vs,fs){ const p=gl.createProgram(); gl.attachShader(p,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(p); return p; }
+const P = gl && prog(`attribute vec3 a_p;attribute vec3 a_n;attribute vec3 a_c;uniform mat4 u_m;uniform mat3 u_r;varying vec3 v_c;varying vec3 v_n;
+  void main(){gl_Position=u_m*vec4(a_p,1.0);v_c=a_c;v_n=u_r*a_n;}`,
+  `precision mediump float;varying vec3 v_c;varying vec3 v_n;void main(){vec3 n=normalize(v_n);vec3 l=normalize(vec3(-0.35,0.55,-0.76));
+  float d=abs(dot(n,l));gl_FragColor=vec4(v_c*(0.5+0.55*d),1.0);}`);
+const PL = gl && prog(`attribute vec3 a_p;uniform mat4 u_m;void main(){gl_Position=u_m*vec4(a_p,1.0);gl_Position.z-=0.0006*gl_Position.w;}`,
+  `precision mediump float;uniform vec4 u_c;void main(){gl_FragColor=u_c;}`);
+const PK = gl && prog(`attribute vec3 a_p;attribute vec3 a_id;uniform mat4 u_m;varying vec3 v_id;void main(){gl_Position=u_m*vec4(a_p,1.0);v_id=a_id;}`,
+  `precision mediump float;varying vec3 v_id;void main(){gl_FragColor=vec4(v_id,1.0);}`);
+const hex=h=>{ const n=parseInt(h.slice(1),16); return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]; };
+const cssCache={};
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{ for (const k in cssCache) delete cssCache[k]; recolor(); });
+function cssColor(name){ return cssCache[name] || (cssCache[name]=readCssColor(name)); }
+function readCssColor(name){ const c=document.createElement("canvas").getContext("2d"); c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue(name).trim(); const m=c.fillStyle; return m.startsWith("#")?hex(m):[0.95,0.96,0.97]; }
+function soloPart(){
+  if (ui.view!=="parts"||!ui.solo||!ui.mark) return null;
+  const list=(partsOf[ui.sel]||[]).filter(p=>p.mark===ui.mark); return list.find(p=>p.id===ui.inst)||list[0]||null; }
+function buildScene(asm){
+  if(!gl) return null;
+  const sp=soloPart();
+  const list= sp ? [sp] : (partsOf[asm]||[]).filter(p=> ui.view==="list"
+      ? !(ui.pvHide && groupOf(p)==="other")
+      : !(ui.hideMain && MAIN.has(roleOf(p))));
+  let nv=0, ne=0; list.forEach(p=>{ nv+=p.pos.length/3; ne+=p.edges.length/3; });
+  const pos=new Float32Array(nv*3), nrm=new Float32Array(nv*3), ids=new Float32Array(nv*3), edges=new Float32Array(ne*3), ranges=[];
+  let o=0, e=0, size=1;
+  for (const p of list){ pos.set(p.pos,o*3); nrm.set(p.nrm,o*3); const k=p.idx+1, idc=[(k&255)/255,(k>>8&255)/255,(k>>16&255)/255];
+    for (let i=0;i<p.pos.length/3;i++) ids.set(idc,(o+i)*3); ranges.push([p,o,p.pos.length/3]); o+=p.pos.length/3; edges.set(p.edges,e*3); e+=p.edges.length/3; }
+  if (sp){ // centre the single part so it fills the view
+    const lo=[1e9,1e9,1e9], hi=[-1e9,-1e9,-1e9]; for (let i=0;i<pos.length;i++){ const a=i%3; lo[a]=Math.min(lo[a],pos[i]); hi[a]=Math.max(hi[a],pos[i]); }
+    const c=lo.map((v,a)=>(v+hi[a])/2); for (let i=0;i<pos.length;i++) pos[i]-=c[i%3]; for (let i=0;i<edges.length;i++) edges[i]-=c[i%3]; }
+  for (let i=0;i<pos.length;i++) size=Math.max(size,Math.abs(pos[i]));
+  const buf=a=>{ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW); return b; };
+  return {pos:buf(pos),nrm:buf(nrm),ids:buf(ids),edges:buf(edges),col:gl.createBuffer(),cols:new Float32Array(nv*3),nv,ne,ranges,size,posArr:pos};
+}
+function recolor(){
+  if(!scene) return; const bg=cssColor("--scene");
+  for (const [p,o,n] of scene.ranges){ const r=roleOf(p), sel=ui.mark&&p.mark===ui.mark&&ui.view==="parts", pend=isPending(p);
+    let c, dim;
+    if (ui.view==="list"){
+      // Assembly review: the focused group keeps its colour, everything else is one flat grey.
+      const group = groupOf(p);
+      if (ui.focus!==null && group!==ui.focus) c=hex(GREY);
+      else { c=hex(group==="other"&&ui.focus===null?OTHER_COLOR:groupColor(group)); if (group==="other"&&ui.focus===null) c=c.map((v,i)=>v*0.55+bg[i]*0.45); }
+      if (ui.focus==="other" && group==="other") c=hex("#8a96a0");
+    } else {
+      c=sel?[0.11,0.6,0.84]:hex(pend?COLORS["待核"]:(COLORS[r]||"#999999"));
+      dim=(ui.mark&&!sel)||(ui.onlyPending&&!pend&&!sel);
+    }
+    if (dim) c=c.map((v,i)=>v*0.3+bg[i]*0.7);
+    for (let i=0;i<n;i++) scene.cols.set(c,(o+i)*3); }
+  gl.bindBuffer(gl.ARRAY_BUFFER,scene.col); gl.bufferData(gl.ARRAY_BUFFER,scene.cols,gl.DYNAMIC_DRAW); dirty=true;
+}
+function matrices(){
+  const W=cv.width,H=cv.height, cy=Math.cos(view.yaw), sy=Math.sin(view.yaw), cp=Math.cos(view.pitch), sp=Math.sin(view.pitch);
+  const half=scene.size*1.15/view.zoom, ax=Math.min(W,H)/W/half, ay=Math.min(W,H)/H/half, dz=1/(scene.size*2.2);
+  const px=view.panX*2/W*(window.devicePixelRatio||1), py=-view.panY*2/H*(window.devicePixelRatio||1);
+  // rows: X=x*cy-y*sy ; Y=(x*sy+y*cy)*sp+z*cp ; depth=(x*sy+y*cy)*cp-z*sp
+  const m=[cy*ax, sy*sp*ay, sy*cp*dz, 0,  -sy*ax, cy*sp*ay, cy*cp*dz, 0,  0, cp*ay, -sp*dz, 0,  px, py, 0, 1];
+  const r=[cy, sy*sp, sy*cp,  -sy, cy*sp, cy*cp,  0, cp, -sp];
+  return {m,r};
+}
+function attr(p,name,buf,size){ const l=gl.getAttribLocation(p,name); gl.bindBuffer(gl.ARRAY_BUFFER,buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,size,gl.FLOAT,false,0,0); return l; }
+function render(){
+  if(!dirty||!gl) return; dirty=false;
+  const bg=cssColor("--scene"); gl.viewport(0,0,cv.width,cv.height); gl.clearColor(bg[0],bg[1],bg[2],1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  if(!scene||!scene.nv) return;
+  const {m,r}=matrices(); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  gl.useProgram(P); const a1=attr(P,"a_p",scene.pos,3), a2=attr(P,"a_n",scene.nrm,3), a3=attr(P,"a_c",scene.col,3);
+  gl.uniformMatrix4fv(gl.getUniformLocation(P,"u_m"),false,m); gl.uniformMatrix3fv(gl.getUniformLocation(P,"u_r"),false,r);
+  gl.drawArrays(gl.TRIANGLES,0,scene.nv); [a1,a2,a3].forEach(l=>gl.disableVertexAttribArray(l));
+  gl.useProgram(PL); const b1=attr(PL,"a_p",scene.edges,3); gl.uniformMatrix4fv(gl.getUniformLocation(PL,"u_m"),false,m);
+  const ink=cssColor("--ink"); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform4f(gl.getUniformLocation(PL,"u_c"),ink[0],ink[1],ink[2],0.28); gl.drawArrays(gl.LINES,0,scene.ne); gl.disable(gl.BLEND); gl.disableVertexAttribArray(b1);
+}
+let fb=null, fbW=0, fbH=0;
+function pick(x,y){
+  if(!scene||!scene.nv) return null; const W=cv.width,H=cv.height;
+  if(!fb||fbW!==W||fbH!==H){ fb=gl.createFramebuffer(); const tx=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tx); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST); const rb=gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER,rb); gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,W,H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tx,0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb); fbW=W; fbH=H; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.viewport(0,0,W,H); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const {m}=matrices(); gl.useProgram(PK); const a1=attr(PK,"a_p",scene.pos,3), a2=attr(PK,"a_id",scene.ids,3);
+  gl.uniformMatrix4fv(gl.getUniformLocation(PK,"u_m"),false,m); gl.drawArrays(gl.TRIANGLES,0,scene.nv);
+  const px=new Uint8Array(4); gl.readPixels(x,H-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px); gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  [a1,a2].forEach(l=>gl.disableVertexAttribArray(l)); dirty=true;
+  const k=px[0]+(px[1]<<8)+(px[2]<<16); return k?parts[k-1]:null;
+}
+function resize(){ const r=cv.getBoundingClientRect(), d=window.devicePixelRatio||1; cv.width=Math.max(1,Math.round(r.width*d)); cv.height=Math.max(1,Math.round(r.height*d)); dirty=true; }
+function mountViewer(){ const host = ui.view==="list" ? $("listScene") : $("partsScene"); const stage=$("stage"); if (stage.parentNode!==host) host.insertBefore(stage,host.firstChild); resize(); }
+const sceneCache=new Map(), SCENE_CACHE_MAX=24;
+function loadScene(force){
+  if (!rowBy[ui.sel]||!rowBy[ui.sel].real){ scene=null; dirty=true; return; }
+  const sp=soloPart(), key=[ui.sel,ui.view,ui.pvHide,ui.hideMain,sp?sp.id:""].join("|");
+  if (force && sceneCache.has(key)) dropScene(key);
+  scene=sceneCache.get(key);
+  if (scene) sceneCache.delete(key); else scene=buildScene(ui.sel);
+  sceneCache.set(key,scene);   // most recent last
+  while (sceneCache.size>SCENE_CACHE_MAX) dropScene(sceneCache.keys().next().value);
+  recolor(); dirty=true;
+}
+function dropScene(key){ const sc=sceneCache.get(key); sceneCache.delete(key); if(sc&&gl) ["pos","nrm","ids","edges","col"].forEach(k=>gl.deleteBuffer(sc[k])); }
+function resetView(){ Object.assign(view,{yaw:-0.75,pitch:0.45,zoom:1,panX:0,panY:0}); dirty=true; fitView(); }
+// Solo view: turn to face the part's largest face (summed triangle area per normal), then tilt a little to show thickness.
+function orientToPart(){
+  const p=soloPart(); if(!p) return; const P=p.pos, acc=new Map();
+  for (let i=0;i+8<P.length;i+=9){
+    const ax=P[i+3]-P[i],ay=P[i+4]-P[i+1],az=P[i+5]-P[i+2], bx=P[i+6]-P[i],by=P[i+7]-P[i+1],bz=P[i+8]-P[i+2];
+    let nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx; const a=Math.hypot(nx,ny,nz); if(a<1e-9) continue; nx/=a; ny/=a; nz/=a;
+    if (nz<-1e-6||(Math.abs(nz)<=1e-6&&(ny<-1e-6||(Math.abs(ny)<=1e-6&&nx<0)))){ nx=-nx; ny=-ny; nz=-nz; }
+    const k=[nx,ny,nz].map(v=>v.toFixed(2)).join(","), e=acc.get(k)||{a:0,n:[nx,ny,nz]}; e.a+=a; acc.set(k,e); }
+  let best=null; for (const e of acc.values()) if(!best||e.a>best.a) best=e; if(!best) return;
+  const [nx,ny,nz]=best.n, pitch=Math.asin(Math.max(-1,Math.min(1,nz)));
+  view.yaw=Math.atan2(-nx,-ny)+0.35; view.pitch=Math.max(-1.45,Math.min(1.45,pitch+(pitch>1.1?-0.35:0.25)));
+}
+// Zoom and pan so the visible model, as seen from the current angle, fits the free area of the scene
+// (below the toolbar, above the legend and the hint).
+function fitView(){
+  if (!scene||!scene.nv||!scene.posArr) return;
+  const r=cv.getBoundingClientRect(); if (!r.width||!r.height) return;
+  const cy=Math.cos(view.yaw), sy=Math.sin(view.yaw), cp=Math.cos(view.pitch), sp=Math.sin(view.pitch), P=scene.posArr;
+  let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+  for (let i=0;i<P.length;i+=3){ const x=P[i],y=P[i+1],z=P[i+2], u=x*cy-y*sy, v=(x*sy+y*cy)*sp+z*cp;
+    if(u<u0)u0=u; if(u>u1)u1=u; if(v<v0)v0=v; if(v>v1)v1=v; }
+  const host=cv.closest(".scene"); let top=12, bottom=r.height-12;
+  const tools=host&&host.querySelector(".stools"); if (tools){ top=Math.max(top,tools.getBoundingClientRect().bottom-r.top+8); }
+  for (const el of host?host.querySelectorAll(".legend,.hint"):[]){ if (el.offsetHeight&&el.textContent.trim()) bottom=Math.min(bottom,el.getBoundingClientRect().top-r.top-8); }
+  if (bottom-top<80){ top=12; bottom=r.height-12; }   // tiny viewport: ignore overlays
+  const left=16, right=r.width-16, k=Math.min((right-left)/Math.max(u1-u0,1e-6),(bottom-top)/Math.max(v1-v0,1e-6))*0.96;
+  view.zoom=k*2*scene.size*1.15/Math.min(r.width,r.height);
+  view.panX=(left+right)/2-r.width/2-(u0+u1)/2*k; view.panY=(top+bottom)/2-r.height/2+(v0+v1)/2*k; dirty=true;
+}
+let drag=null;
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+cv.addEventListener("pointerdown",e=>{ cv.setPointerCapture(e.pointerId); drag={x:e.clientX,y:e.clientY,b:e.button,moved:false}; });
+cv.addEventListener("pointermove",e=>{ if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>2) drag.moved=true;
+  if (drag.b===2||e.shiftKey){ view.panX+=dx; view.panY+=dy; } else { view.yaw+=dx*0.008; view.pitch=Math.max(-1.55,Math.min(1.55,view.pitch+dy*0.008)); }
+  drag.x=e.clientX; drag.y=e.clientY; dirty=true; });
+cv.addEventListener("pointerup",e=>{ const moved=drag&&drag.moved; drag=null; if(moved||e.button!==0) return;
+  const r=cv.getBoundingClientRect(), d=window.devicePixelRatio||1, p=pick(Math.round((e.clientX-r.left)*d),Math.round((e.clientY-r.top)*d));
+  if (ui.view==="list"){ const g=p?groupOf(p):null; ui.focus = g===null||ui.focus===g ? null : g; recolor(); renderPreview(); return; }
+  if (p) selectMark(p.mark,p.id); else if (!ui.solo) { ui.mark=null; ui.inst=null; renderParts(); recolor(); } });
+cv.addEventListener("wheel",e=>{ e.preventDefault(); view.zoom=Math.max(0.05,Math.min(400,view.zoom*(e.deltaY<0?1.12:1/1.12))); dirty=true; },{passive:false});
+cv.addEventListener("dblclick",resetView);
+(function loop(){ render(); requestAnimationFrame(loop); })();
+
+// ---------- navigation & actions
+// ================= 单据预览 =================
+// 规则照搬 I:\装焊任务单生成器 classification_rules；正式版服务器直接调用那套代码，这里只为预览。
+const MAIN_SHEET_FACTORY = {"传统线":"三厂","三厂箱型线":"三厂","H钢智能线":"一厂","PEC流水线1线":"一厂","箱型中线":"一厂","箱型南线":"一厂"};
+const LINE_RECEIVERS = new Set(["H钢智能线","PEC流水线1线","三厂箱型线","传统线","箱型中线","箱型南线"]);
+const NO_DELIVERY = new Set(["挂钩","钢筋","套筒","成品槽","外协","不下","型材","角钢","圆管"]);
+const CUT_SHAPES = new Set(["异形","方块","异形主材"]);
+const DEFAULT_FACTORY = "三厂";   // 批次未指定厂时的兜底，同生成器
+const lineCfg = name => LINE_CFG.find(x=>x[0]===name) || [name,"",false];
+const teamCell = al => al.length===1 ? al[0].team : al.map(a=>a.team+a.n).join("");
+const HOME_KEY = "batch-home-proto-v2";
+function homeBatch(){ try { const h=JSON.parse(localStorage.getItem(HOME_KEY)); return h ? {h, b:h.batches.find(x=>x.real)} : null; } catch(e) { return null; } }
+
+// 一种零件 = 同一构件内同一编号；单数 = 每个构件里的件数。拆型材 C 时主材换成拆出的板。
+function docParts(){
+  const out=[];
+  for (const r of rows.filter(x=>x.real)) {
+    const g=new Map(); for (const p of partsOf[r.name]||[]) (g.get(p.mark)||g.set(p.mark,[]).get(p.mark)).push(p);
+    for (const [mark,list] of g) {
+      const p=list[0], base={asm:r, unit:list.length, material:p.material, length:p.length};
+      const sp=splitOf(r.name,p);
+      if (sp) sp.forEach(([suf,,spec])=>out.push({...base, mark:mark+suf, spec, remark:"", process:"下料", shape:"方块主材"}));
+      else out.push({...base, mark, spec:p.profile, remark:field(p,"remark"), process:field(p,"process"), shape:field(p,"shape")});
+    }
+  }
+  return out;
+}
+// 版式与公司模板（中船 1#楼外框 4 层梁 2026.12.08）逐列对齐：抬头、表头文字（含模板里的空白表头）、合计行都照模板。
+// 列：[键, 模板表头, 取值, 数值列, 空白表头的含义]
+const COMPANY_LIST = "大东吴建筑科技有限公司", COMPANY_TASK = "浙江大东吴绿集钢构有限公司";   // 配置项
+const dmy = d => d ? `${d.slice(8,10)}.${d.slice(5,7)}.${d.slice(0,4)}` : "";
+const md = d => d ? `${+d.slice(5,7)}月${+d.slice(8,10)}日` : "";
+function buildDocs(){
+  const asms=rows, parts2=docParts(), sheets=[], hb=homeBatch(), b=hb&&hb.b;
+  const proj=b?b.proj:"", area=b?b.area:"", upDate=b?b.upAt.slice(0,10):"", designer=b?uname(b.up):"", planner=b?uname(b.plan):"";
+  const C=(k,l,num,hint)=>[k,l,r=>r[k],!!num,hint||l];
+  const prow=(x,qty)=>({part:x.mark, spec:x.spec, len:x.length, qty, uw:null, tw:null, mat:x.material, remark:x.remark, proc:x.process, shape:x.shape});
+  const listTitle=(name,span)=>[[{t:COMPANY_LIST,span,c:"t1"}],[{t:name,span,c:"t2"}],[{t:`工程名称:${proj}     工程区域：${area}      编制人：${designer}            日期：${dmy(upDate)}`,span,c:"m l"}]];
+  // 对比结果（linggoujian 数据对比）
+  const cmp=[]; for (const r of asms.filter(x=>x.real)) { cmp.push({asm:r.name, part:"", spec:r.spec, len:r.length, uw:null, unit:1, qty:r.qty, tw:null});
+    parts2.filter(x=>x.asm===r).forEach(x=>cmp.push({asm:r.name, part:x.mark, spec:x.spec, len:x.length, uw:null, unit:x.unit, qty:x.unit*r.qty, tw:null, mat:x.material, asm2:r.name, remark:x.remark})); }
+  const cmpCols=[C("asm","构件名称"),C("part","零件名称"),C("spec","规格"),C("len","长度",1),C("uw","单重",1),C("unit","单数",1),C("qty","数量",1),C("tw","总重",1),C("mat","材质"),C("asm2","构件名称"),C("a1","单面积",1),C("a2","总面积",1),C("remark","备注")];
+  sheets.push({grp:"原表", name:"对比结果", note:"linggoujian 数据对比", cols:cmpCols, rows:cmp, title:[[{t:`工程号：0             工程名：${proj}          日期：${dmy(upDate)}`,span:cmpCols.length,c:"m l"}]]});
+  // 构件清单
+  const asmCols=[C("asm","构件名称"),C("spec","规格"),C("len","长度",1),C("qty","数量",1),C("uw","单重",1),C("tw","总重",1),C("team","班组"),C("line","流水线"),C("ctype","构件类型"),C("x1","",0,"（空列）"),C("s1","单喷涂表面积",1),C("s2","总喷涂表面积",1),C("paint","总油漆用量",1),C("tmp","临时备注"),C("ctype2","构件类型"),C("team2","班组")];
+  sheets.push({grp:"原表", name:"构件清单", cols:asmCols, title:listTitle("构件清单",asmCols.length),
+    rows:asms.map(r=>({asm:r.name, spec:r.spec, len:r.length||null, qty:r.qty, uw:r.weight??null, tw:r.weight!=null?+(r.weight*r.qty).toFixed(2):null, team:teamCell(allocOf(r)), line:lineOf(r), ctype:ctypeOf(r), sample:!r.real}))});
+  // 零件清单
+  const partCols=[C("asm","构件名称"),C("part","零件名称"),C("spec","规格"),C("len","长度",1),C("qty","数量",1),C("uw","单重",1),C("tw","总重",1),C("mat","材质"),C("remark","备注"),C("proc","",0,"工序"),C("shape","",0,"形状"),C("team","",0,"班组"),C("line","",0,"流水线"),
+    C("a1","单面积",1),C("a2","总面积",1),C("tmp","临时备注"),C("fx","发现场"),C("src","材料来源"),C("code1","编码分析"),C("code2","材料编码"),C("unit","单数",1)];
+  sheets.push({grp:"原表", name:"零件清单", cols:partCols, title:listTitle("零件清单",partCols.length),
+    rows:parts2.map(x=>({asm:x.asm.name, ...prow(x,x.unit*x.asm.qty), team:teamCell(allocOf(x.asm)), line:lineOf(x.asm), unit:x.unit}))});
+  sheets.push({grp:"原表", name:"构件毛重清单", cols:[C("asm","构件名称"),C("spec","规格"),C("len","长度",1),C("qty","数量",1),C("uw","单重",1),C("tw","总重",1),C("remark","备注")],
+    rows:asms.map(r=>({asm:r.name, spec:r.spec, len:r.length||null, qty:r.qty, uw:null, tw:null, sample:!r.real}))});
+  // 主材下料单 / 激光型材：模板表头后四列空白（工序、形状、装焊班组、流水线班组）
+  const mainCols=[C("asm","构件名称"),C("part","零件名称"),C("spec","规格"),C("len","长度",1),C("qty","数量",1),C("uw","单重",1),C("tw","总重",1),C("mat","材质"),C("remark","备注"),C("proc","",0,"工序"),C("shape","",0,"形状"),C("team","",0,"装焊班组"),C("line","",0,"流水线班组")];
+  const mains={};
+  for (const x of parts2) { if (x.shape!=="方块主材") continue; const ln=lineOf(x.asm), f=MAIN_SHEET_FACTORY[ln]||lineCfg(ln)[1]||DEFAULT_FACTORY;
+    for (const a of allocOf(x.asm)) (mains[f]=mains[f]||[]).push({asm:x.asm.name, ...prow(x,x.unit*a.n), team:a.team, line:ln}); }
+  for (const f of ["一厂","三厂"]) if (mains[f]) sheets.push({grp:"下料", name:f+"主材下料单", cols:mainCols, rows:mains[f]});
+  const prof={"激光H钢下料":[],"激光工角槽下料":[]};
+  for (const x of parts2) { if (!["型材","角钢","圆管"].includes(x.process)) continue; const ln=lineOf(x.asm), sh=ln==="型材"?"激光H钢下料":ln==="角钢"?"激光工角槽下料":null; if(!sh) continue;
+    for (const a of allocOf(x.asm)) prof[sh].push({asm:x.asm.name, ...prow(x,x.unit*a.n), team:a.team, line:ln}); }
+  for (const k in prof) if (prof[k].length) sheets.push({grp:"下料", name:k, note:"模板里没有这张，表头沿用主材下料单", cols:mainCols, rows:prof[k]});
+  // 配件下料单：模板表头后两列空白（工序、形状）
+  const cutCols=[C("part","零件名称"),C("spec","规格"),C("len","长度",1),C("qty","数量",1),C("uw","单重",1),C("tw","总重",1),C("mat","材质"),C("remark","备注"),C("proc","",0,"工序"),C("shape","",0,"形状")];
+  const cut={};
+  for (const x of parts2) { if (!CUT_SHAPES.has(x.shape)) continue;
+    for (const a of allocOf(x.asm)) { const f=FACTORY_OF[a.team]||"", m=(cut[f]=cut[f]||new Map()), q=x.unit*a.n, o=m.get(x.mark); if (o) o.qty+=q; else m.set(x.mark, prow(x,q)); } }
+  for (const f of ["一厂","三厂",""]) if (cut[f]) sheets.push({grp:"下料", name:f+"配件下料单", note:f?"":"班组不分厂（发现场、外协等）", cols:cutCols, rows:[...cut[f].values()]});
+  // 配件配送单：列照装焊任务单生成器（12 列）；接收方是班组，异形主材直接送流水线（装焊班组为空，流水线班组写该线）
+  const delCols=[C("part","零件名称"),C("spec","规格"),C("len","长度",1),C("qty","数量",1),C("uw","单重",1),C("tw","总重",1),C("mat","材质"),C("remark","备注"),C("proc","工序"),C("shape","形状"),C("team","装焊班组"),C("line","流水线班组")];
+  const del={};
+  for (const x of parts2) {
+    if (NO_DELIVERY.has(x.process)) continue;
+    if (!(CUT_SHAPES.has(x.shape) || (x.shape==="方块主材" && x.remark==="班组"))) continue;
+    const ln=lineOf(x.asm);
+    const recv = x.shape==="异形主材" && LINE_RECEIVERS.has(ln) ? [[ln, x.unit*x.asm.qty, lineCfg(ln)[1]]] : allocOf(x.asm).map(a=>[a.team, x.unit*a.n, FACTORY_OF[a.team]||""]);
+    for (const [who,q,f] of recv) { const m=(del[f]=del[f]||new Map()), key=x.mark+"\u0001"+who, o=m.get(key);
+      if (o) o.qty+=q; else m.set(key, {...prow(x,q), team:LINE_RECEIVERS.has(who)?"":who, line:LINE_RECEIVERS.has(who)?who:ln}); } }
+  for (const f of ["一厂","三厂",""]) if (del[f]) sheets.push({grp:"配送", name:f+"配件配送单", note:f?"":"班组不分厂（发现场、外协等）", cols:delCols, rows:[...del[f].values()],
+    title:[[{t:`${proj}${area}配送单`,span:delCols.length,c:"t2"}]]});
+  // 任务单：抬头、合计、说明照模板
+  const task=[];
+  for (const r of asms) { const ln=lineOf(r); if (lineCfg(ln)[2]) continue;
+    for (const a of allocOf(r)) task.push({asm:r.name, spec:r.spec, len:r.length||null, qty:a.n, uw:r.weight??null, tw:r.weight!=null?+(r.weight*a.n).toFixed(2):null, team:a.team, proc:ln==="手工组立"?"组焊装焊":"装焊", remark:"", sample:!r.real}); }
+  const taskNo = b&&b.taskNo ? b.taskNo : hb&&hb.h.taskNext ? hb.h.taskNext+"（生成时分配）" : "（首次生成时填初始编号）";
+  sheets.push({grp:"任务", name:"任务单", task:true, cols:[C("asm","构件名称"),C("spec","规格"),C("len","长度",1),C("qty","数量",1),C("uw","单重",1),C("tw","总重",1),C("team","制作班组"),C("proc","工序"),C("remark","备注")], rows:task,
+    title:[[{t:COMPANY_TASK,span:9,c:"t1"}],[{t:"生产任务单",span:9,c:"t2"}],
+      [{t:`工程名称：${proj}`,span:4,c:"m l"},{t:"任务单编号",span:2,c:"m"},{t:taskNo,span:3,c:"m"}],
+      [{t:`工程区域:${area}`,span:6,c:"m l"},{t:`编制人： ${planner}`,span:3,c:"m"}],
+      [{t:"下发日期",span:1,c:"m"},{t:md(new Date().toISOString().slice(0,10))+"（生成当天）",span:3,c:"m"},{t:"要求完成日期",span:2,c:"m"},{html:`<input type="date" class="duein" id="dueIn" value="${getDue()}" title="计划在这里填写">`,span:3,c:"m"}]],
+    footer:list=>[[{t:"",span:9}],[{t:"合计",c:"m"},{t:"",span:2},{t:fmtN(list.reduce((s,r)=>s+(+r.qty||0),0)),c:"num"},{t:""},{t:list.some(r=>r.tw!=null)?fmtN(list.reduce((s,r)=>s+(r.tw||0),0)):"",c:"num"},{t:"",span:3}],[{t:"说明",c:"m l"},{t:"",span:8}]]});
+  return sheets;
+}
+const fmtN = v => v==null||v==="" ? "" : String(typeof v==="number" ? +v.toFixed(2) : v);
+// 要求完成日期：计划在单据预览里填，存在批次记录上（原型：批次首页的本地数据）
+function getDue(){ const hb=homeBatch(); if (hb&&hb.b) return hb.b.due||""; try { return localStorage.getItem("planner-proto-due")||""; } catch(e) { return ""; } }
+function setDue(v){ const hb=homeBatch(); if (hb&&hb.b) { hb.b.due=v; try { localStorage.setItem(HOME_KEY, JSON.stringify(hb.h)); } catch(e) {} } else try { localStorage.setItem("planner-proto-due", v); } catch(e) {} }
+// 生成前检查，同生成器 validate_for_generate：班组件数要等于构件数量；示例行不计
+function docBlockers(){
+  const out=[];
+  for (const r of rows.filter(x=>x.real)) { const n=assigned(r); if (n!==r.qty) out.push(`${r.name} 班组分配 ${n} 件 ≠ 构件数量 ${r.qty}`); }
+  keyIssues().forEach(k=>out.push(`${k.asm} · ${k.item}：${k.val}（关键识别项待核）`));
+  return out;
+}
+let docCache=null;
+function dBase(){ const sh=docCache&&docCache.find(x=>x.name===ui.doc); return sh?sh.rows:[]; }
+function renderDocs(){
+  docCache=buildDocs();
+  if (!ui.doc || !docCache.some(x=>x.name===ui.doc)) ui.doc="任务单";
+  const sh=docCache.find(x=>x.name===ui.doc);
+  let grp=""; $("docList").innerHTML=docCache.map(x=>{ const g=x.grp!==grp?`<div class="grp">${grp=x.grp}</div>`:""; return `${g}<button data-doc="${esc(x.name)}" aria-current="${x.name===ui.doc}">${esc(x.name)}<span class="n">${x.rows.length}</span></button>`; }).join("");
+  const hb=homeBatch(), b=hb&&hb.b;
+  const taskNo = b&&b.taskNo ? b.taskNo : hb&&hb.h.taskNext ? `生成时分配 ${hb.h.taskNext}` : "首次生成时在批次首页填初始编号";
+  $("docMeta").innerHTML=[["工程名称",b?b.proj:"—"],["工程区域",b?b.area:"—"],["深化上传",b?b.upAt:"—"],["任务单编号",taskNo]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")
+    + `<dt>要求完成日期</dt><dd><input type="date" class="duein" id="dueSide" value="${getDue()}"></dd>`;
+  const bl=docBlockers(), state=$("batchState").textContent;
+  $("docIssues").innerHTML = [
+    ...bl.map(t=>`<div class="e">✕ ${esc(t)}</div>`),
+    state!=="已确认" ? `<div class="w">批次还没确认，这里是按当前复核结果实时生成的预览</div>` : "",
+    `<div class="i">版式照公司模板。单重、总重、面积要等导出器补读 Tekla 属性后才有；构件类型代码由后端识别（规则待定），现可在构件清单里手选${sh.note?"；"+esc(sh.note):""}</div>`,
+  ].join("");
+  $("docDownload").disabled = bl.length>0;
+  COLS.d = sh.cols;
+  $("docTitle").textContent = sh.name;
+  const list=applyCols("d", sh.rows), anyF=Object.keys(colF.d).length, n=sh.cols.length;
+  const cells = row => `<tr class="xt">${row.map(c=>`<td colspan="${c.span||1}" class="${c.c||""}">${c.html??esc(c.t)}</td>`).join("")}</tr>`;
+  $("dHead").innerHTML = (sh.title||[]).map(cells).join("")
+    + `<tr class="xh">${sh.cols.map(([k,l,,num,hint])=>{ const on=colF.d[k]||(colS.d&&colS.d[0]===k), mark=colS.d&&colS.d[0]===k?(colS.d[1]>0?"↑":"↓"):"▾";
+      return `<th title="${esc(hint)}">${esc(l)}<button class="fbtn ${on?"on":""}" data-colf="d:${k}" aria-label="筛选${esc(hint)}">${mark}</button></th>`; }).join("")}</tr>`
+    + (anyF?`<tr><th colspan="${n}" class="xf"><button class="clearall" data-clearf="d">清除全部列筛选（${anyF} 列）</button></th></tr>`:"");
+  $("dBody").innerHTML = (list.length ? list.slice(0,800).map(r=>`<tr class="${r.sample?"sample":""}">${sh.cols.map(([k,,get,num])=>`<td class="${num?"num":""}">${esc(fmtN(get(r)))}</td>`).join("")}</tr>`).join("")
+    : `<tr><td colspan="${n}" class="empty">${sh.rows.length?"没有符合筛选的行":"这张单据没有行"}</td></tr>`)
+    + (sh.footer ? sh.footer(list).map(cells).join("") : "");
+  const qsum=list.reduce((s,r)=>s+(+r.qty||0),0);
+  $("docSum").textContent=`${list.length} 行${list.length!==sh.rows.length?`（共 ${sh.rows.length}）`:""}`;
+  $("docFoot").innerHTML=`<span>合计数量 <b>${fmtN(qsum)}</b></span>${list.length>800?`<span class="muted">只显示前 800 行</span>`:""}`;
+}
+document.addEventListener("change",e=>{ if (e.target.id==="dueIn"||e.target.id==="dueSide"){ setDue(e.target.value); renderDocs(); toast(e.target.value?`要求完成日期：${e.target.value}`:"已清空要求完成日期"); } });
+const USER_NAMES={"jh-a":"计划员 A","jh-b":"计划员 B","jh-c":"计划员 C","sh-a":"深化员 A","sh-b":"深化员 B"};
+const uname=id=>USER_NAMES[id]||id;
+
+function setView(v){ if (v==="parts" && !(rowBy[ui.sel]&&rowBy[ui.sel].real)){ const f=realSorted()[0]; if(f){ ui.sel=f.name; ui.mark=null; ui.focus=null; resetView(); } } ui.view=v; $("viewList").hidden=v!=="list"; $("viewParts").hidden=v!=="parts"; $("viewDocs").hidden=v!=="docs"; $("tabList").setAttribute("aria-selected",v==="list"); $("tabParts").setAttribute("aria-selected",v==="parts"); $("tabDocs").setAttribute("aria-selected",v==="docs");
+  if (v==="docs"){ const ls=$("listScene"); ls.insertBefore($("stage"), ls.firstChild); return refresh(); }   // 画布收进隐藏视图，不挡单据页
+  mountViewer(); loadScene(); refresh(); fitView(); }
+function selectRow(name){ if (ui.view==="parts" && !(rowBy[name]&&rowBy[name].real)) return; if (ui.sel!==name){ ui.sel=name; ui.mark=null; ui.inst=null; ui.focus=null; ui.rowChecked.clear(); ui.role=""; colF.p={}; colS.p=null; loadScene(); resetView(); }
+  if (ui.view!=="list"){ refresh(); return fitView(); }
+  document.querySelectorAll("#lRows tr.sel").forEach(t=>t.classList.remove("sel"));
+  const tr=document.querySelector(`#lRows tr[data-row="${CSS.escape(name)}"]`); tr&&tr.classList.add("sel");
+  renderPreview(); }
+function goParts(asm,mark,inst){ if (ui.sel!==asm){ ui.sel=asm; ui.rowChecked.clear(); ui.role=""; loadScene(); resetView(); } ui.mark=mark||null; ui.inst=inst||null; setView("parts"); if(mark) scrollMark(asm+"\u0001"+mark); }
+function stepRow(dir){
+  const list=lVisible(); if(!list.length) return;
+  const i=list.findIndex(r=>r.name===ui.sel), j=i<0?0:i+dir;
+  if (j<0||j>=list.length) return toast(j<0?"已经是第一个构件":"已经是最后一个构件");
+  selectRow(list[j].name);
+  const tr=document.querySelector(`tr[data-row="${CSS.escape(list[j].name)}"]`); tr&&tr.scrollIntoView({block:"nearest"});
+}
+function selectMark(mark,inst,asm=ui.sel){
+  const moved = asm!==ui.sel; if (moved){ ui.sel=asm; ui.focus=null; }
+  ui.mark=mark; ui.inst=inst||null;
+  if (moved||ui.solo) loadScene(); else recolor();
+  renderParts(); if (ui.solo) orientToPart(); if (moved||ui.solo) fitView(); scrollMark(asm+"\u0001"+mark); }
+const selectKey = key => { const [a,m]=key.split("\u0001"); selectMark(m,null,a); };
+function scrollMark(key){ const tr=document.querySelector(`tr[data-m="${CSS.escape(key)}"]`); tr&&tr.scrollIntoView({block:"nearest"}); }
+function nextPending(dir=1){
+  const pend=parts.filter(isPending).sort((a,b)=>(a.asm+" "+a.mark).localeCompare(b.asm+" "+b.mark,"zh",{numeric:true}));
+  if(!pend.length){ toast("没有待核零件了"); return; }
+  const cur=pend.findIndex(p=>p.asm===ui.sel&&p.mark===ui.mark), p=pend[(cur+dir+pend.length)%pend.length];
+  goParts(p.asm,p.mark,p.id);
+}
+function refresh(){ renderHeader(); if (ui.view==="list") renderList(); else if (ui.view==="docs") renderDocs(); else { renderAsms(); renderParts(); } }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,2600); }
+function sheet(html){ $("sheetBody").innerHTML=html; $("sheet").hidden=false; }
+
+// allocation popover
+function placePop(anchor){ const b=anchor.getBoundingClientRect(), pop=$("pop"); pop.hidden=false;
+  pop.style.left=Math.max(8,Math.min(innerWidth-310,b.left))+"px"; pop.style.top=Math.max(8,Math.min(innerHeight-pop.offsetHeight-8,b.bottom+4))+"px"; }
+function saveAlloc(name, al){ const merged={}; al.forEach(a=>{ if(a.team&&a.n>0) merged[a.team]=(merged[a.team]||0)+a.n; });
+  const list=Object.entries(merged).map(([team,n])=>({team,n})); if(list.length) st.alloc[name]=list; else delete st.alloc[name]; save(); refresh(); }
+// team search box: shared suggestion list positioned under the active input
+let suggFor=null, suggHi=0;
+const teamInput=(attrs,value)=>`<input class="tin ${value&&!TEAMSET.has(value)?"bad":""}" data-teamin ${attrs} value="${esc(value||"")}" placeholder="输入班组名搜索" autocomplete="off" aria-label="装焊班组">`;
+const curPart = () => { const g=ui.mark&&groups(ui.sel).find(x=>x.mark===ui.mark); return g&&((ui.inst&&g.list.find(x=>x.id===ui.inst))||g.list[0]); };
+const suggItems = inp => inp.dataset.opts ? optionsFor(inp.dataset.opts,curPart()).map(o=>[o.value,o.label||o.value]) : TEAMS.map(t=>[t,`${t} · ${FACTORY_OF[t]||"不分厂"}`]);
+const suggValid = inp => new Set(suggItems(inp).map(x=>x[0]));
+function showSugg(inp,all){
+  // Option fields list everything until the user starts typing.
+  if (all) inp.dataset.all="1"; suggFor=inp; const q=(all||inp.dataset.all)?"":inp.value.trim();
+  const list=suggItems(inp).map(([v,l])=>[fuzzy(q,l),v,l]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,60);
+  suggHi=Math.min(suggHi,Math.max(0,list.length-1));
+  const box=$("sugg"); box.innerHTML=list.length?list.map(([,v,l],k)=>`<div data-sg="${esc(v)}" class="${k===suggHi?"hi":""}">${esc(l)}</div>`).join(""):`<div class="none">${inp.dataset.opts?"没有匹配的选项（不允许自定义）":"没有匹配的班组"}</div>`;
+  const b=inp.getBoundingClientRect(); box.hidden=false; box.style.left=b.left+"px"; box.style.top=(b.bottom+2)+"px"; box.style.minWidth=b.width+"px";
+}
+function hideSugg(){ $("sugg").hidden=true; suggFor=null; suggHi=0; }
+function pickSugg(team){ if(!suggFor) return; const inp=suggFor; inp.value=team; inp.classList.remove("bad"); if (inp.dataset.ov){ hideSugg(); return applyOv(inp); } inp.dispatchEvent(new Event("input",{bubbles:true})); hideSugg();
+  const next=inp.closest(".prow")&&inp.closest(".prow").querySelector('input[data-pk="n"]'); next&&(next.focus(),next.select()); }
+document.addEventListener("focusin",e=>{ if (e.target.matches("[data-teamin]")){ const t=e.target; suggHi=0;
+  if (t.dataset.opts){ showSugg(t,true); const k=suggItems(t).findIndex(x=>x[0]===t.value); if(k>=0){ suggHi=k; showSugg(t,true); } t.select(); } else showSugg(t); } });
+document.addEventListener("input",e=>{ if (e.target.matches("[data-teamin]")){ const t=e.target, v=t.value.trim(); suggHi=0; delete t.dataset.all; t.classList.toggle("bad", t.dataset.opts ? !suggValid(t).has(v) : (!!v && !TEAMSET.has(v))); showSugg(t); } });
+document.addEventListener("focusout",e=>{ if (e.target.matches("[data-teamin]")) setTimeout(()=>{ if (document.activeElement!==suggFor) hideSugg(); },120); });
+$("sugg").addEventListener("mousedown",e=>{ const d=e.target.closest("[data-sg]"); if(d){ e.preventDefault(); pickSugg(d.dataset.sg); } });
+document.addEventListener("keydown",e=>{
+  if (!suggFor || $("sugg").hidden || e.target!==suggFor) return;
+  const items=[...$("sugg").querySelectorAll("[data-sg]")];
+  if (e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); e.stopImmediatePropagation(); suggHi=(suggHi+(e.key==="ArrowDown"?1:-1)+items.length)%Math.max(1,items.length); showSugg(suggFor); }
+  else if (e.key==="Enter" && items.length && (suggFor.dataset.opts || !TEAMSET.has(suggFor.value.trim()))){ e.preventDefault(); e.stopImmediatePropagation(); pickSugg(items[suggHi].dataset.sg); }
+  else if (e.key==="Escape"){ e.stopImmediatePropagation(); hideSugg(); }
+},true);
+
+function openAlloc(name, anchor){
+  const r=rowBy[name]; $("pop").onchange=null; $("pop").oninput=null;
+  const al=allocOf(r).map(a=>({...a}));
+  const used=()=>al.reduce((s,a)=>s+(a.n||0),0);
+  if (!al.length) al.push({team:"",n:r.qty});
+  const leftText=left=>left>0?`还剩 <b>${left}</b> 件未分配`:left<0?`超出 ${-left} 件，请减少件数`:"已全部分配";
+  const draw=focusRow=>{ const left=r.qty-used();
+    $("pop").innerHTML=`<h4>${esc(name)} · 共 ${r.qty} 件</h4>
+      ${al.map((a,i)=>`<div class="prow">${teamInput(`data-pi="${i}" data-pk="team"`,a.team)}<input type="number" min="1" max="${r.qty}" value="${a.n}" data-pi="${i}" data-pk="n" aria-label="件数" ${r.qty===1?"disabled":""}><button data-pdel="${i}" aria-label="删除这一行">✕</button></div>`).join("")}
+      <div id="pleft" class="${left<0?"over":"muted"}">${leftText(left)}</div>
+      <div class="dact"><button class="btn sm" id="padd" ${r.qty===1?"hidden":""}>添加班组</button><button class="btn sm" id="pcancel">取消</button><button class="btn primary sm" id="psave" ${left<0?"disabled":""}>保存 <kbd>Enter</kbd></button></div>`;
+    if (focusRow!==undefined){ const x=$("pop").querySelectorAll("[data-teamin]")[focusRow]; x&&setTimeout(()=>x.focus(),0); }
+  };
+  const status=()=>{ const left=r.qty-used(); $("pleft").className=left<0?"over":"muted"; $("pleft").innerHTML=leftText(left); $("psave").disabled=left<0; };
+  // Update the draft without re-rendering, so a click that blurs a field still lands on its button.
+  $("pop").oninput=e=>{ const t=e.target, i=+t.dataset.pi; if (Number.isNaN(i)) return;
+    if (t.dataset.pk==="team") al[i].team=t.value.trim(); else { al[i].n=Math.max(0,parseInt(t.value)||0); status(); } };
+  $("pop").onclick=e=>{ const t=e.target;
+    if (t.id==="padd"){ const left=r.qty-used(); al.push({team:"",n:Math.max(1,left)}); draw(al.length-1); }
+    else if (t.dataset.pdel!==undefined){ al.splice(+t.dataset.pdel,1); if(!al.length) al.push({team:"",n:r.qty}); draw(); }
+    else if (t.id==="pcancel"){ $("pop").hidden=true; hideSugg(); }
+    else if (t.id==="psave"||t.closest&&t.closest("#psave")){
+      const rowsUsed=al.filter(a=>a.team||a.n), bad=rowsUsed.filter(a=>!TEAMSET.has(a.team));
+      if (bad.length){ toast(bad[0].team?`没有找到班组“${bad[0].team}”，请从候选中选择`:"有一行还没选班组"); return; }
+      saveAlloc(name,rowsUsed); $("pop").hidden=true; hideSugg(); toast(`${name} 班组分配已保存`); } };
+  draw(al.findIndex(a=>!a.team)>=0?al.findIndex(a=>!a.team):undefined); placePop(anchor);
+}
+function renderBulk(){
+  const box=$("lBulk"), n=ui.lChecked.size;
+  if (!n){ box.hidden=true; return; }
+  const sel=[...ui.lChecked].map(k=>rowBy[k]), pcs=sel.reduce((s,r)=>s+r.qty,0), left=sel.reduce((s,r)=>s+Math.max(0,r.qty-assigned(r)),0);
+  const keep=$("bulkTeam")?$("bulkTeam").value:"";
+  box.hidden=false;
+  box.innerHTML=`<span>已选 <b>${n}</b> 个构件，共 <b>${pcs}</b> 件，未分配 <b>${left}</b> 件</span><span>整件分配给</span>
+    ${teamInput('id="bulkTeam"',keep)}<button class="btn primary sm" id="bulkGo">分配</button>
+    <button class="btn sm" id="bulkClear">清除选中构件的分配</button>
+    <span>拆型材</span><button class="btn sm" id="splitSet">标记 C</button><button class="btn sm" id="splitClear">清除</button>
+    <button class="btn sm" id="bulkNone">取消选择</button>`;
+}
+function bulkAssign(){ const team=$("bulkTeam").value.trim();
+  if (!TEAMSET.has(team)) return toast(team?`没有找到班组“${team}”，请从候选中选择`:"先输入并选择班组");
+  let n=0; ui.lChecked.forEach(name=>{ const r=rowBy[name], left=r.qty-assigned(r); if(left>0){ const al=allocOf(r).slice(), f=al.find(a=>a.team===team); f?f.n+=left:al.push({team,n:left}); st.alloc[name]=al; n+=left; } });
+  ui.lChecked.clear(); save(); hideSugg(); refresh(); toast(n?`${n} 件分配给 ${team}`:"选中构件已全部分配，没有剩余件数"); }
+// inline edit of 截面 / 形态 / 牛腿
+function openEdit(name,k,anchor){
+  const r=rowBy[name], cur=aval(r,k);
+  const ctl = k==="corbels"||k==="brackets" ? `<input type="number" min="0" id="ev" value="${cur??0}" class="ctl" style="width:80px">` : `<select id="ev" class="ctl">${(k==="section"?SECTIONS:FORMS).map(o=>`<option ${o===cur?"selected":""}>${o}</option>`).join("")}</select>`;
+  const lab={section:"主材截面",form:"主材形态",corbels:"牛腿数",brackets:"承托板组数"}[k];
+  $("pop").innerHTML=`<h4>${esc(name)} · ${lab}</h4><div class="muted">自动结果：${esc(r[k]??"—")}</div>${ctl}
+    <div class="dact"><button class="btn sm" id="erestore">恢复自动</button><button class="btn sm" id="pcancel">取消</button><button class="btn primary sm" id="esave">保存</button></div>`;
+  $("pop").onchange=null;
+  $("pop").onclick=e=>{ const t=e.target;
+    if (t.id==="pcancel"){ $("pop").hidden=true; }
+    if (t.id==="erestore"){ if(st.asmOver[name]){ delete st.asmOver[name][k]; if(!Object.keys(st.asmOver[name]).length) delete st.asmOver[name]; } save(); $("pop").hidden=true; refresh(); }
+    if (t.id==="esave"){ let v=$("ev").value; if(k==="corbels"||k==="brackets") v=parseInt(v)||0; if (v===r[k]) { if(st.asmOver[name]) delete st.asmOver[name][k]; } else { st.asmOver[name]=st.asmOver[name]||{}; st.asmOver[name][k]=v; } save(); $("pop").hidden=true; refresh(); toast(`${name} ${lab}已改为 ${v}`); } };
+  const b=anchor.getBoundingClientRect(), pop=$("pop"); pop.hidden=false; pop.style.left=Math.max(8,Math.min(innerWidth-310,b.left))+"px"; pop.style.top=Math.min(innerHeight-pop.offsetHeight-8,b.bottom+4)+"px";
+}
+
+document.addEventListener("click",e=>{
+  const t=e.target, c=x=>t.closest(x);
+  // The popover re-renders its own content on click, so judge "inside" by the event path, not the (possibly detached) target.
+  if (!e.target.matches||!e.target.matches("[data-teamin]")) { if (!e.composedPath().includes($("sugg"))) hideSugg(); }
+  const inPop = e.composedPath().includes($("pop"));
+  if (inPop) return;
+  if (!c("[data-alloc]") && !c("[data-aedit]") && !c("[data-colf]")) $("pop").hidden=true;
+  if (c("#tabList")) return setView("list");
+  if (c("#tabParts")) return setView("parts");
+  if (c("#tabDocs")) return setView("docs");
+  if (c("[data-doc]")) { ui.doc=c("[data-doc]").dataset.doc; colF.d={}; colS.d=null; return renderDocs(); }
+  if (c("#docDownload")) return toast(docBlockers().length ? "还有阻断项，不能生成单据" : "原型不生成文件；正式版由服务器按装焊任务单生成器输出同名工作簿");
+  if (c("[data-lf]")){ ui.lFilter=c("[data-lf]").dataset.lf; return renderList(); }
+  if (c("[data-colf]")){ e.stopPropagation(); const [t,k]=c("[data-colf]").dataset.colf.split(":"); return openColFilter(t,k,c("[data-colf]")); }
+  if (c("[data-clearf]")){ const t=c("[data-clearf]").dataset.clearf; colF[t]={}; colS[t]=null; return t==="l"?renderList():t==="d"?renderDocs():renderParts(); }
+  if (c("[data-alloc]")){ e.stopPropagation(); return openAlloc(c("[data-alloc]").dataset.alloc, c("[data-alloc]")); }
+  if (c("[data-aedit]")){ const b=c("[data-aedit]"); return openEdit(b.dataset.aedit,b.dataset.k,b); }
+  if (c("[data-split]")){ const n=c("[data-split]").dataset.split; if (st.split[n]) delete st.split[n]; else st.split[n]="C"; save(); renderList(); return toast(st.split[n]?`${n} 标记为拆型材 C`:`${n} 取消拆型材`); }
+  if (c("#splitSet")||c("#splitClear")){ const on=!!c("#splitSet"), k=ui.lChecked.size; ui.lChecked.forEach(n=>{ if(on) st.split[n]="C"; else delete st.split[n]; }); ui.lChecked.clear(); save(); renderList(); return toast(on?`${k} 个构件标记为拆型材 C`:`已清除 ${k} 个构件的拆型材标记`); }
+  if (c("[data-goparts]")) return goParts(c("[data-goparts]").dataset.goparts);
+  if (c("#bulkGo")) return bulkAssign();
+  if (c("#bulkClear")){ ui.lChecked.forEach(name=>delete st.alloc[name]); const k=ui.lChecked.size; ui.lChecked.clear(); save(); refresh(); return toast(`已清除 ${k} 个构件的班组分配`); }
+  if (c("#bulkNone")){ ui.lChecked.clear(); return renderList(); }
+  if (c("[data-focus]")){ const k=c("[data-focus]").dataset.focus; ui.focus = ui.focus===k ? null : k; recolor(); return renderPreview(); }
+  if (t.dataset.lchk!==undefined){ t.checked?ui.lChecked.add(t.dataset.lchk):ui.lChecked.delete(t.dataset.lchk); $("lSel").textContent=`已选 ${ui.lChecked.size} 个构件`; renderBulk(); return; }
+  if (t.dataset.rc!==undefined){ t.checked?ui.rowChecked.add(t.dataset.rc):ui.rowChecked.delete(t.dataset.rc); $("pSel").textContent=`已选 ${ui.rowChecked.size} 行`; return; }
+  if (c("select")||c("input")) return;
+  if (c("tr[data-row]")) return selectRow(c("tr[data-row]").dataset.row);
+  if (c("[data-rf]")){ ui.rFilter=c("[data-rf]").dataset.rf; return renderAsms(); }
+  if (c("[data-ra]")) return selectRow(c("[data-ra]").dataset.ra);
+  if (c("[data-sf]")){ ui.sFilter=c("[data-sf]").dataset.sf; return renderParts(); }
+  if (c("tr[data-m]")) return selectKey(c("tr[data-m]").dataset.m);
+  if (t.dataset.inst){ ui.inst=t.dataset.inst; if (ui.solo){ loadScene(); orientToPart(); fitView(); } return renderDetail(); }
+  if (t.dataset.undo!==undefined) return undo(+t.dataset.undo);
+  if (c("#okBtn")) return confirmCurrent();
+  if (c("#next2")) return nextPending();
+  if (t.id==="sheetClose"||t===$("sheet")) { $("sheet").hidden=true; return; }
+  if (t.id==="lockBtn"){ $("sheet").hidden=true; $("batchState").textContent="已确认"; toast("批次已确认并锁定（原型）");
+    const hb=homeBatch(); if (hb&&hb.b&&["待复核","复核中"].includes(hb.b.stage)) { hb.b.stage="已确认"; hb.b.pendKey=0; hb.b.noTeam=0; hb.b.log.push([new Date().toISOString().slice(0,16).replace("T"," "), `${uname(hb.b.plan)} 确认复核`]); try { localStorage.setItem(HOME_KEY, JSON.stringify(hb.h)); } catch(e) {} }
+    if (ui.view==="docs") renderDocs(); }
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if (t.dataset.ctype!==undefined){ const v=t.value; if (v===autoCtype(rowBy[t.dataset.ctype])) delete st.ctype[t.dataset.ctype]; else st.ctype[t.dataset.ctype]=v; save(); renderList(); toast(`${t.dataset.ctype} 构件类型代码：${v||"未识别"}`); return; }
+  if (t.dataset.line!==undefined){ st.line[t.dataset.line]=t.value; save(); renderList(); toast(`${t.dataset.line} 流水线确认为 ${t.value}`); return; }
+  if (t.id==="pAsm"){ t.blur(); if (t.value==="__ALL__"){ ui.allParts=true; ui.rowChecked.clear(); return refresh(); } ui.allParts=false; ui.rowChecked.clear(); if (t.value===ui.sel) return refresh(); return selectRow(t.value); }
+  if (t.id==="asmPendOnly"){ ui.rFilter=t.checked?"pending":"all"; t.blur(); return; }
+  if (t.id==="lKind"){ ui.lKind=t.value; return renderList(); }
+  if (t.id==="lSection"){ ui.lSection=t.value; return renderList(); }
+  if (t.id==="lSamples"){ ui.lSamples=t.checked; return refresh(); }
+  if (t.id==="lAll"){ ui.lChecked=t.checked?new Set(lVisible().map(r=>r.name)):new Set(); return renderList(); }
+  if (t.id==="rowAll"){ ui.rowChecked=t.checked?new Set(pVisible().map(g=>g.key)):new Set(); return renderParts(); }
+  if (t.id==="roleFilter"){ ui.role=t.value; return renderParts(); }
+  if (t.id==="roleSel"){ const g=groups(ui.sel).find(x=>x.mark===ui.mark), scope=$("applyTo").value;
+    const list=scope==="inst"?g.list.filter(x=>x.id===(ui.inst||g.list[0].id)):g.list; const n=setRole(list,t.value);
+    if (ui.hideMain) loadScene(true); else recolor(); refresh(); if(n) toast(`${ui.mark} ${n} 件改为 ${t.value}`); return; }
+  if (t.dataset.ov && t.dataset.opts){ if (!suggValid(t).has(t.value.trim())){ t.value=t.dataset.prev; t.classList.toggle("bad",!suggValid(t).has(t.value)); toast("只能从列表中选择，已恢复原值"); } return; }
+  if (t.dataset.ov){ const g=groups(ui.sel).find(x=>x.mark===ui.mark); for (const p of g.list){ st.over[p.id]=st.over[p.id]||{}; st.over[p.id][t.dataset.ov]=t.value; } save(); renderParts(); }
+});
+$("lSearch").addEventListener("input",e=>{ ui.lq=e.target.value.trim(); renderList(); });
+$("asmPrev").onclick=()=>stepAsm(-1);
+$("soloBtn").onclick=e=>{ ui.solo=!ui.solo; e.currentTarget.setAttribute("aria-pressed",ui.solo); e.currentTarget.textContent=ui.solo?"显示整个构件":"单独看此零件";
+  if (ui.solo&&!ui.mark) toast("先在表格或三维里选一个零件"); loadScene(); if (ui.solo) orientToPart(); fitView(); };
+$("asmNext").onclick=()=>stepAsm(1);
+$("pSearch").addEventListener("input",e=>{ ui.pq=e.target.value.trim(); renderParts(); });
+function applyOv(inp){
+  const k=inp.dataset.ov, v=inp.value.trim(), g=groups(ui.sel).find(x=>x.mark===ui.mark); if(!g) return;
+  for (const p of g.list){ const auto=({shape:shapeOf,process:processOf})[k](p); st.over[p.id]=st.over[p.id]||{};
+    if (v===auto) delete st.over[p.id][k]; else st.over[p.id][k]=v; if(!Object.keys(st.over[p.id]).length) delete st.over[p.id]; }
+  save(); renderParts(); toast(`${ui.mark} ${k==="shape"?"外形":"工序"}改为 ${v||"（空）"}`); }
+function confirmCurrent(){ if(!ui.mark||ui.view!=="parts") return; const g=groups(ui.sel).find(x=>x.mark===ui.mark);
+  if (groupRole(g)==="角色不一致"){ toast("同编号各件角色不一致：先在“零件角色”里统一"); return; }
+  g.list.forEach(p=>st.ok.add(p.id)); save(); renderParts(); renderHeader(); toast(`${ui.mark} 已确认无误`); }
+$("lLineBtn").onclick=()=>{ if(!ui.lChecked.size) return toast("先勾选构件"); const v=$("lLine").value; ui.lChecked.forEach(n=>st.line[n]=v); const k=ui.lChecked.size; ui.lChecked.clear(); save(); refresh(); toast(`${k} 个构件流水线设为 ${v}`); };
+$("bulkRoleBtn").onclick=()=>{ if(!ui.rowChecked.size) return toast("先勾选零件行"); const role=$("bulkRole").value;
+  const n=setRole(tableGroups().filter(g=>ui.rowChecked.has(g.key)).flatMap(g=>g.list),role); ui.rowChecked.clear(); recolor(); refresh(); toast(`批量改判 ${n} 件为 ${role}`); };
+$("bulkOkBtn").onclick=()=>{ if(!ui.rowChecked.size) return toast("先勾选零件行"); const list=tableGroups().filter(g=>ui.rowChecked.has(g.key)&&groupRole(g)!=="角色不一致").flatMap(g=>g.list);
+  list.forEach(p=>st.ok.add(p.id)); ui.rowChecked.clear(); save(); refresh(); toast(`${list.length} 件标记为无误`); };
+$("nextBtn").onclick=()=>nextPending();
+$("resetView").onclick=resetView;
+$("pvReset").onclick=resetView;
+$("pvPrev").onclick=()=>stepRow(-1);
+$("pvNext").onclick=()=>stepRow(1);
+$("pvHide").onclick=e=>{ ui.pvHide=!ui.pvHide; e.currentTarget.setAttribute("aria-pressed",ui.pvHide); e.currentTarget.textContent=ui.pvHide?"显示全部零件":"只看主材、牛腿和承托板"; if(ui.pvHide&&ui.focus==="other") ui.focus=null; loadScene(); renderPreview(); fitView(); };
+$("hideMain").onclick=e=>{ ui.hideMain=!ui.hideMain; e.currentTarget.setAttribute("aria-pressed",ui.hideMain); e.currentTarget.textContent=ui.hideMain?"显示主材":"隐藏主材"; loadScene(); fitView(); };
+$("onlyPending").onclick=e=>{ ui.onlyPending=!ui.onlyPending; e.currentTarget.setAttribute("aria-pressed",ui.onlyPending); recolor(); };
+$("confirmBtn").onclick=()=>{ const keys=keyIssues(), roleLeft=parts.filter(p=>isPending(p)&&!p.main).length, real=rows.filter(r=>r.real), un=real.reduce((s,r)=>s+Math.max(0,r.qty-assigned(r)),0);
+  const roleNote = roleLeft ? `<p class="muted">另有 <b>${roleLeft}</b> 件零件角色待核：允许确认，单据按当前角色（同编号零件的角色，否则附件）出。</p>` : "";
+  sheet(`<h3>确认批次</h3>${keys.length||un?`<p>确认前必须处理：</p><ul style="margin:0;padding-left:18px;line-height:1.8">${keys.map(k=>`<li>${esc(k.asm)} · ${esc(k.item)}：<b>${esc(k.val)}</b></li>`).join("")}${un?`<li>未分配装焊班组 <b>${un}</b> 件</li>`:""}</ul>${roleNote}<p class="muted">示例行不计入。</p><div class="dact"><button class="btn" id="sheetClose">返回</button></div>`
+    :`<p>关键识别项已清零，班组已分配。确认后批次锁定，可以生成单据。</p>${roleNote}<div class="dact"><button class="btn" id="sheetClose">返回</button><button class="btn primary" id="lockBtn">确认并锁定</button></div>`}`); };
+document.addEventListener("keydown",e=>{
+  if (!$("pop").hidden){
+    if (e.key==="Escape"){ $("pop").hidden=true; e.preventDefault(); }
+    else if (e.key==="Enter" && $("psave") && !$("psave").disabled){ e.preventDefault(); $("psave").click(); }
+    else if (e.key==="Enter" && $("fOk")){ e.preventDefault(); $("fOk").click(); }
+    return;
+  }
+  if (e.target.id==="bulkTeam" && e.key==="Enter"){ e.preventDefault(); return bulkAssign(); }
+  if (ui.view==="parts" && ["ArrowDown","ArrowUp","PageDown","PageUp"].includes(e.key) && !e.target.matches("input:not([type=checkbox]),select,textarea")){ e.preventDefault();
+    return e.key.startsWith("Page") ? stepAsm(e.key==="PageDown"?1:-1) : stepPart(e.key==="ArrowDown"?1:-1); }
+  if (ui.view==="list" && (e.key==="ArrowDown"||e.key==="ArrowUp") && !e.target.matches("input:not([type=checkbox]),select,textarea")){ e.preventDefault(); return stepRow(e.key==="ArrowDown"?1:-1); }
+  if (e.target.matches("input,select,textarea")) return;
+  if (ui.view!=="parts" && e.key!=="Escape") return;
+  if (e.key==="j"||e.key==="J"){ nextPending(1); e.preventDefault(); }
+  else if (e.key==="k"||e.key==="K"){ nextPending(-1); e.preventDefault(); }
+  else if (e.key==="Enter"){ confirmCurrent(); }
+  else if (e.key==="Escape"){ $("sheet").hidden=true; $("pop").hidden=true; }
+});
+new ResizeObserver(resize).observe(cv);
+$("loading").hidden=true;
+if(!gl){ $("loading").hidden=false; $("loading").textContent="当前浏览器不支持 WebGL，无法显示三维。"; }
+const first=rows.filter(r=>r.real).sort((a,b)=>(b.units||[]).length-(a.units||[]).length)[0]||rows[0];
+ui.sel=first.name; loadScene(); setView(location.hash==="#docs" ? "docs" : "list");
+})();
+</script>
+</body>
+</html>

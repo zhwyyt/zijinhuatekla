@@ -123,6 +123,7 @@ node tools/export_part_feature_workbook.mjs outputs/t3-main-material-review-2026
   - `trials/`：独立的几何试验，不在批跑链上
 
   `tools/` 中的同名脚本只保留命令行，参数不变。`classifiers/`、`pipeline/`、`adapters/`、`geom/` 以及 `reports/` 中的 Excel 与图纸模块属于旧 bundle 主线，已冻结。
+- `prototypes/desktop-app/`：团队桌面端的 HTML 原型源码和构建脚本（`feat/desktop-app` 分支），用法见[交接记录](docs/verification/2026-12-14-desktop-app-handoff.md)。
 - `docs/design/`：当前设计与验收要求；`docs/verification/`：验证证据与历史记录。
 - `cache/`、`outputs/` 及根目录 CAD/Excel：被忽略的本地业务现场，不是版本基线。
 - 零件出图单独保留在 `I:\tmp\zijinhuatekla-part-drawing-engine`、`codex/offline-part-drawing-engine`，后续独立开发。

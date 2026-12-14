@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>深化导出</title>
+<style>
+/* 深化端导出：取 Tekla 选中构件 → 预览并校对构件类型 → 上传。与计划复核工作台同一套钢灰色调。 */
+:root{
+  --bg:#e9edf0; --panel:#ffffff; --sunk:#f3f6f8; --ink:#16212a; --muted:#5a6a76; --line:#d3dbe1;
+  --accent:#1d6a86; --accent-ink:#ffffff; --warn:#b8720b; --warn-bg:#fff3dc; --bad:#b3372f; --bad-bg:#fce9e7; --ok:#2c7d55; --ok-bg:#e5f4ec; --edit:#6247b0; --edit-bg:#efeafc;
+  --f-body:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+  --f-mono:"Cascadia Mono","Consolas","Microsoft YaHei",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1519; --panel:#172027; --sunk:#131b21; --ink:#e2e9ee; --muted:#93a3ae; --line:#2a3640;
+  --accent:#4eb0cf; --accent-ink:#0b1216; --warn:#e6a83f; --warn-bg:#33270f; --bad:#f07a6e; --bad-bg:#3a1a17; --ok:#5cc08d; --ok-bg:#16301f; --edit:#a993f1; --edit-bg:#261f3d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1519; --panel:#172027; --sunk:#131b21; --ink:#e2e9ee; --muted:#93a3ae; --line:#2a3640;
+  --accent:#4eb0cf; --accent-ink:#0b1216; --warn:#e6a83f; --warn-bg:#33270f; --bad:#f07a6e; --bad-bg:#3a1a17; --ok:#5cc08d; --ok-bg:#16301f; --edit:#a993f1; --edit-bg:#261f3d; color-scheme:dark}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+*{box-sizing:border-box}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.app{height:100%;display:grid;grid-template-rows:auto auto 1fr auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;gap:10px}
+header,.form,.foot{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:8px 14px}
+.brand h1{margin:0;font-size:16px;font-weight:600}
+.brand small{color:var(--muted);font-size:12px}
+.tekla{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 12px;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:default}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 14px;padding:10px 14px}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.form input,.form select{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:4px 7px;font-size:13px;color:var(--ink)}
+.form input.bad{border-color:var(--bad)}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:var(--sunk);border-radius:999px;padding:2px 10px;font-size:12px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip .n{font-variant-numeric:tabular-nums;opacity:.8;margin-left:4px}
+.chip.bad{border-color:color-mix(in srgb,var(--bad) 50%,var(--line));color:var(--bad)}
+.chip.bad[aria-pressed="true"]{background:var(--bad);color:#fff}
+.ctl{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:3px 6px;font-size:12px}
+.bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 12px;background:color-mix(in srgb,var(--accent) 9%,var(--panel));border-bottom:1px solid var(--line);font-size:12.5px}
+.table-wrap{overflow:auto;flex:1}
+table{border-collapse:collapse;width:100%;font-size:13px}
+thead th{position:sticky;top:0;background:var(--sunk);text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+tbody td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:hover{background:var(--sunk)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mark{font-family:var(--f-mono)}
+.badge{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.warn{background:var(--warn-bg);color:var(--warn)} .badge.bad{background:var(--bad-bg);color:var(--bad)} .badge.edit{background:var(--edit-bg);color:var(--edit)} .badge.mute{background:var(--sunk);color:var(--muted);font-weight:500}
+.muted{color:var(--muted)}
+.typesel{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:2px 4px;font-size:12.5px;max-width:170px}
+.typesel.need{border-color:var(--bad);background:var(--bad-bg)}
+.x{border:0;background:none;color:var(--muted);padding:0 4px}
+.x:hover{color:var(--bad)}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 14px}
+.sum{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);flex:1}
+.sum b{color:var(--ink);font-variant-numeric:tabular-nums}
+.why{font-size:12px;color:var(--bad)}
+.sheet{position:fixed;inset:0;background:rgba(10,16,20,.35);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.sheet>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;width:min(640px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.sheet h3{margin:0;font-size:15px}
+.cfg td{padding:3px 6px} .cfg input,.cfg select{border:1px solid var(--line);border-radius:4px;background:var(--panel);padding:2px 5px;font-size:12.5px;width:100%}
+.steps{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.steps div{display:flex;gap:8px;align-items:center}
+.bar{height:8px;border-radius:5px;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.dact{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.th{display:inline-flex;align-items:center;gap:4px}
+.fbtn{border:1px solid transparent;background:none;border-radius:4px;padding:0 3px;line-height:1.2;color:var(--muted);font-size:11px}
+.fbtn:hover{border-color:var(--line);background:var(--panel)}
+.fbtn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.clearall{border:0;background:none;color:var(--accent);font-size:12px;padding:0}
+.pop{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;width:300px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:8px}
+.pop h4{margin:0;font-size:13px}
+.flist{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.flist label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.flist .c{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;padding-left:10px}
+.fsort{display:flex;gap:6px} .fsort button{flex:1}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:7px 14px;border-radius:7px;font-size:13px;z-index:30}
+@media (max-width:760px){html,body{height:auto}.app{height:auto}.table-wrap{max-height:520px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><h1>深化导出</h1><small>从 Tekla 取选中构件 → 预览并校对构件类型 → 上传到服务器识别</small></div>
+    <button class="btn primary" id="getSel">获取选中构件</button>
+    <button class="btn" id="addSel" disabled>追加选中构件</button>
+    <button class="btn" id="cfgBtn">构件类型代号配置</button>
+    <span class="tekla"><span class="dot"></span>已连接 Tekla Structures 2017 · <span class="muted">原型：用示例数据模拟 Tekla 当前选中</span></span>
+  </header>
+
+  <div class="form">
+    <label>项目名称<input id="fProject" placeholder="必填" autocomplete="off"></label>
+    <label>工程区域<input id="fBatch" placeholder="必填，例如 T2-4 层、1#库 钢柱" autocomplete="off"></label>
+    <label>上传时间<input value="点上传时自动记录" disabled></label>
+    <label>计划员<select id="fPlanner"><option value="">请选择</option><option>计划员 A</option><option>计划员 B</option><option>计划员 C</option></select></label>
+    <label>清单模板（列 ↔ Tekla 属性）<select id="fTpl"></select></label>
+    <label>核对用 .xsr（可选，与模型数据逐项核对）<input type="file" id="fXsr" accept=".xsr" style="font-size:12px;padding:2px 4px"></label>
+  </div>
+
+  <div class="pane">
+    <div class="phead">
+      <div class="chips" id="filters"></div>
+      <div class="chips"><input class="ctl" type="search" id="q" placeholder="构件编号 / 代号" aria-label="查找"></div>
+    </div>
+    <div class="bulk" id="bulk" hidden></div>
+    <div class="table-wrap">
+      <table>
+        <thead id="head"></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="sum" id="sum"></div>
+    <span class="why" id="why"></span>
+    <button class="btn primary" id="upload" disabled>上传到服务器</button>
+  </div>
+</div>
+<div class="sheet" id="sheet" hidden><div id="sheetBody"></div></div>
+<div class="toast" id="toast" hidden></div>
+<div class="pop" id="pop" hidden></div>
+
+<script type="application/json" id="export-data">__DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const D=JSON.parse($("export-data").textContent);
+const store={get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
+
+// ---- 配置接口（预留）：正式版从服务器读取，管理员维护
+const CATEGORIES = ["梁","柱","剪力墙","埋件","支撑","桁架","檩条","楼梯"];
+// 清单模板：表头列 ↔ Tekla 属性；先内置公司现有两套报表模板，后续可预置更多套
+const TEMPLATES = [
+  {id:"rpt190305", name:"构零件190305(全净重)", cols:["零件编号","规格","长度","单重","数量","总重","材质","所属构件","单面积","总面积","备注"]},
+  {id:"rpt201221", name:"构零件201221(毛净重加图号)", cols:["零件编号","规格","长度","单重","数量","总重","材质","所属构件","单面积","总面积","单重（毛重）","备注","图号"]},
+];
+// 取代号规则（可配置）：编号按“-”分段，取倒数第二段末尾的字母，最后一段须为流水号；取不出即“编号不规范”
+function codeOf(name){ const seg=String(name).split("-"); if(seg.length<2||!/^\d+$/.test(seg[seg.length-1])) return null; const m=seg[seg.length-2].toUpperCase().match(/[A-Z]+$/); return m?m[0]:null; }
+const S=store.get("export-proto-v1",{});
+const cfg = S.cfg || [{code:"GKZ",type:"框架柱",cat:"柱"},{code:"GKL",type:"框架梁",cat:"梁"}];
+let manual = S.manual || {};          // 构件编号 → {type,cat}（人工选择）
+let rows = [];                        // 当前预览
+let filter="all", q="", checked=new Set();
+const save=()=>store.set("export-proto-v1",{cfg,manual});
+
+// 两次“选中”的模拟：第一次取前一批，追加取其余
+const SEL1 = D.assemblies.filter((a,i)=>a.real||i<D.assemblies.length*0.55), SEL2 = D.assemblies.filter(a=>!SEL1.includes(a));
+
+const cfgBy = c => cfg.find(x=>x.code===c);
+const typeOptions = () => [...cfg.map(x=>({key:`${x.type}|${x.cat}`,label:x.type===x.cat?x.type:`${x.type} · ${x.cat}`})), ...CATEGORIES.map(c=>({key:`${c}（未细分）|${c}`,label:`${c}（未细分）`}))]
+  .filter((o,i,a)=>a.findIndex(y=>y.key===o.key)===i);
+function evalRow(a){
+  const code=codeOf(a.name), m=manual[a.name], c=code&&cfgBy(code);
+  const type = m ? m.type : c ? c.type : null, cat = m ? m.cat : c ? c.cat : null;
+  let state, why="";
+  if (!type) { state = code ? "未知代号" : "编号不规范"; why = code ? `代号 ${code} 不在配置中，请选择类型` : "取不出代号，请选择类型"; }
+  else state = m ? "已手选" : "正常";
+  return {...a, code, type, cat, state, why};
+}
+const NEED = new Set(["未知代号","编号不规范"]);
+const BADGE = {"正常":"ok","已手选":"edit","未知代号":"bad","编号不规范":"bad"};
+function recompute(){ rows = rows.map(r=>evalRow(r)); }
+
+// ---- 列表头筛选/排序（与计划复核工作台同一套交互）。[键, 表头, 取值, 数值列]
+const COLS = [
+  ["name","构件编号",r=>r.name], ["code","代号",r=>r.code], ["type","构件类型",r=>r.type], ["cat","大类",r=>r.cat], ["state","校对",r=>r.state],
+  ["qty","数量",r=>r.qty,true], ["spec","主零件规格",r=>r.spec], ["parts","零件数",r=>r.parts,true],
+];
+const vlist = v => [v===""||v==null ? "（空白）" : String(v)];
+let colF = {}, colS = null;
+const passCols = (r, skip) => COLS.every(([k,,get]) => k===skip || !colF[k] || vlist(get(r)).some(v=>colF[k].has(v)));
+function renderHead(){
+  const n=Object.keys(colF).length;
+  $("head").innerHTML = `<tr><th><input type="checkbox" id="all" aria-label="全选"></th>${COLS.map(([k,l,,num])=>{ const sorted=colS&&colS[0]===k, on=colF[k]||sorted;
+    return `<th class="${num?"num":""}"><span class="th">${l}<button class="fbtn ${on?"on":""}" data-colf="${k}" aria-label="筛选${l}">${sorted?(colS[1]>0?"↑":"↓"):"▾"}</button></span></th>`; }).join("")}<th></th></tr>`
+    + (n?`<tr><th colspan="${COLS.length+2}" style="font-weight:400"><button class="clearall" data-clearf>清除全部列筛选（${n} 列）</button></th></tr>`:"");
+}
+function openColFilter(k, anchor){
+  const [,label,get,num]=COLS.find(c=>c[0]===k), counts=new Map();
+  baseRows().filter(r=>passCols(r,k)).forEach(r=>vlist(get(r)).forEach(v=>counts.set(v,(counts.get(v)||0)+1)));
+  const vals=[...counts.keys()].sort((a,b)=>num?(parseFloat(a)||-1)-(parseFloat(b)||-1):a.localeCompare(b,"zh",{numeric:true})), cur=colF[k];
+  const draw=qq=>{ const shown=vals.filter(v=>!qq||v.toLowerCase().includes(qq.toLowerCase()));
+    $("fl").innerHTML=`<label><input type="checkbox" id="fAll" ${shown.every(v=>!cur||cur.has(v))?"checked":""}> （全选${qq?"搜索结果":""}）</label>`+
+      shown.map(v=>`<label><input type="checkbox" data-fv="${esc(v)}" ${!cur||cur.has(v)?"checked":""}> ${esc(v)}<span class="c">${counts.get(v)}</span></label>`).join(""); };
+  const pop=$("pop");
+  pop.innerHTML=`<h4>${label}</h4><div class="fsort"><button class="btn sm" id="fAsc">升序</button><button class="btn sm" id="fDesc">降序</button></div>
+    <input class="ctl" type="search" id="fq" placeholder="搜索" aria-label="搜索值"><div class="flist" id="fl"></div>
+    <div class="dact"><button class="btn sm" id="fClear">清除此列</button><button class="btn sm" id="fCancel">取消</button><button class="btn primary sm" id="fOk">确定</button></div>`;
+  draw("");
+  pop.onchange=e=>{ e.stopPropagation(); if(e.target.id==="fAll") $("fl").querySelectorAll("[data-fv]").forEach(x=>x.checked=e.target.checked); };
+  pop.oninput=e=>{ if(e.target.id==="fq") draw(e.target.value.trim()); };
+  pop.onclick=e=>{ e.stopPropagation(); const id=e.target.id;
+    if(id==="fCancel") pop.hidden=true;
+    if(id==="fAsc"||id==="fDesc"){ colS=[k,id==="fAsc"?1:-1]; pop.hidden=true; render(); }
+    if(id==="fClear"){ delete colF[k]; if(colS&&colS[0]===k) colS=null; pop.hidden=true; render(); }
+    if(id==="fOk"){ const qq=$("fq").value.trim(), keep=new Set([...$("fl").querySelectorAll("[data-fv]")].filter(x=>x.checked).map(x=>x.dataset.fv));
+      if(!qq && keep.size===vals.length) delete colF[k]; else colF[k]=keep; pop.hidden=true; render(); } };
+  const b=anchor.getBoundingClientRect(); pop.hidden=false;
+  pop.style.left=Math.max(8,Math.min(innerWidth-pop.offsetWidth-8,b.left-120))+"px"; pop.style.top=Math.max(8,Math.min(innerHeight-pop.offsetHeight-8,b.bottom+4))+"px";
+}
+
+function render(){
+  renderHead();
+  const list=visible();
+  const cnt=k=>rows.filter(r=>k==="all"||(k==="need"?NEED.has(r.state):r.cat===k)).length;
+  const cats=CATEGORIES.filter(c=>rows.some(r=>r.cat===c));
+  $("filters").innerHTML = [["all","全部"],["need","待选类型"],...cats.map(c=>[c,c])].map(([k,l])=>
+    `<button class="chip ${k==="need"&&cnt(k)?"bad":""}" data-f="${k}" aria-pressed="${filter===k}">${l}<span class="n">${cnt(k)}</span></button>`).join("");
+  const opts=typeOptions();
+  $("rows").innerHTML = list.map(r=>{ const key=r.type?`${r.type}|${r.cat}`:"";
+    const sel=`<select class="typesel ${NEED.has(r.state)?"need":""}" data-type="${esc(r.name)}" aria-label="${esc(r.name)} 构件类型"><option value="">${NEED.has(r.state)?"请选择类型":"—"}</option>${opts.map(o=>`<option value="${esc(o.key)}" ${o.key===key?"selected":""}>${esc(o.label)}</option>`).join("")}</select>`;
+    const addCfg = r.code && !cfgBy(r.code) && manual[r.name] ? ` <button class="btn sm" data-addcfg="${esc(r.name)}" title="以后代号 ${esc(r.code)} 都按这个类型">把 ${esc(r.code)} 加入配置</button>` : "";
+    return `<tr><td><input type="checkbox" data-chk="${esc(r.name)}" ${checked.has(r.name)?"checked":""} aria-label="选中 ${esc(r.name)}"></td>
+      <td class="mark">${esc(r.name)}${r.real?"":` <span class="badge mute">示例</span>`}</td><td class="mark">${esc(r.code??"—")}</td>
+      <td>${sel}${addCfg}</td><td>${esc(r.cat??"—")}</td>
+      <td><span class="badge ${BADGE[r.state]}" title="${esc(r.why)}">${r.state}</span></td>
+      <td class="num">${r.qty}</td><td>${esc(r.spec)}</td><td class="num">${r.parts??"—"}</td><td><button class="x" data-del="${esc(r.name)}" title="移出本次导出" aria-label="移出 ${esc(r.name)}">✕</button></td></tr>`; }).join("")
+    || `<tr><td colspan="10" class="empty">${rows.length?"没有符合筛选的构件。":"在 Tekla 里选好构件后，点上方“获取选中构件”。"}</td></tr>`;
+  $("all").checked = list.length>0 && list.every(r=>checked.has(r.name));
+  renderBulk(); renderFoot();
+}
+function baseRows(){ const s=q.toLowerCase(); return rows.filter(r=>(filter==="all"||(filter==="need"?NEED.has(r.state):r.cat===filter))&&(!s||r.name.toLowerCase().includes(s)||(r.code||"").toLowerCase().includes(s))); }
+function visible(){
+  const out=baseRows().filter(r=>passCols(r,null));
+  if (!colS) return out;
+  const c=COLS.find(x=>x[0]===colS[0]), get=c[2];
+  return out.sort((x,y)=>{ const a=get(x), b=get(y); return c[3] ? ((a??-1)-(b??-1))*colS[1] : String(a??"").localeCompare(String(b??""),"zh",{numeric:true})*colS[1]; });
+}
+function renderBulk(){
+  const b=$("bulk"); if(!checked.size){ b.hidden=true; return; } b.hidden=false;
+  b.innerHTML=`<span>已选 <b>${checked.size}</b> 个构件</span><span>统一设为</span><select class="typesel" id="bulkType"><option value="">选择类型</option>${typeOptions().map(o=>`<option value="${esc(o.key)}">${esc(o.label)}</option>`).join("")}</select>
+    <button class="btn sm primary" id="bulkGo">应用</button><button class="btn sm" id="bulkAuto">恢复按代号</button><button class="btn sm" id="bulkDel">移出本次导出</button><button class="btn sm" id="bulkNone">取消选择</button>`;
+}
+function formProblems(){ const p=[]; if(!$("fProject").value.trim()) p.push("项目名称"); if(!$("fBatch").value.trim()) p.push("工程区域"); if(!$("fPlanner").value) p.push("计划员"); return p; }
+// 批次首页的数据（原型：同一浏览器的 localStorage；正式版由服务器判断）
+const HOME_KEY="batch-home-proto-v1";
+function homeState(){ try { return JSON.parse(localStorage.getItem(HOME_KEY)); } catch(e) { return null; } }
+function liveBatch(){ const h=homeState(), pj=$("fProject").value.trim(), ar=$("fBatch").value.trim();
+  return h&&pj&&ar ? h.batches.find(b=>b.stage!=="已作废"&&b.proj===pj&&b.area===ar) : null; }
+function renderFoot(){
+  const n=rows.length, pcs=rows.reduce((s,r)=>s+r.qty,0), need=rows.filter(r=>NEED.has(r.state)).length;
+  const byCat=CATEGORIES.map(c=>[c,rows.filter(r=>r.cat===c)]).filter(([,l])=>l.length);
+  $("sum").innerHTML = n ? `<span><b>${n}</b> 个构件编号 · <b>${pcs}</b> 件 · <b>${rows.reduce((s,r)=>s+(r.parts||0),0)}</b> 个零件（识别构件）</span>${byCat.map(([c,l])=>`<span>${c} <b>${l.length}</b></span>`).join("")}` : `<span>还没有获取构件</span>`;
+  const fp=formProblems(), reasons=[]; if(!n) reasons.push("先获取构件"); if(need) reasons.push(`${need} 个构件还没选类型`); if(fp.length) reasons.push(`未填：${fp.join("、")}`);
+  const lb=liveBatch(); if(lb) reasons.push(`该区域已有有效批次（${lb.stage}），需先在批次首页作废`);
+  $("why").textContent=reasons.join("；"); $("upload").disabled=reasons.length>0;
+  ["fProject","fBatch"].forEach(id=>$(id).classList.toggle("bad", n>0 && !$(id).value.trim()));
+}
+function toast(m){ const t=$("toast"); t.textContent=m; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,2600); }
+function setType(names,key){ for (const n of names){ if(!key){ delete manual[n]; continue; } const [type,cat]=key.split("|"); const r=rows.find(x=>x.name===n), c=r&&r.code&&cfgBy(r.code);
+  if (c && c.type===type && c.cat===cat) delete manual[n]; else manual[n]={type,cat}; } save(); recompute(); render(); }
+function addSelection(list,append){
+  const have=new Set(rows.map(r=>r.name)); const add=list.filter(a=>!have.has(a.name));
+  rows = (append?rows:[]).concat(add.map(evalRow)); if(!append) checked.clear();
+  $("addSel").disabled=false; render(); toast(`${append?"追加":"获取"} ${add.length} 个构件${append&&add.length<list.length?`（${list.length-add.length} 个已在列表中）`:""}`);
+}
+
+// ---- 构件类型代号配置（预留接口：正式版保存到服务器）
+function openCfg(){
+  let draft=cfg.map(x=>({...x}));
+  const draw=()=>{ $("sheetBody").innerHTML=`<h3>构件类型代号配置</h3>
+    <div class="muted" style="font-size:12.5px">取代号规则：构件编号按“-”分段，取倒数第二段末尾的字母（例：T2-4<b>GKL</b>-1 → GKL）。编号不规范的构件在预览里直接选类型。原型：配置只保存在本浏览器。</div>
+    <table class="cfg"><thead><tr><th>代号</th><th>构件类型</th><th>大类</th><th></th></tr></thead><tbody>
+    ${draft.map((x,i)=>`<tr><td><input data-ci="${i}" data-ck="code" value="${esc(x.code)}" style="font-family:var(--f-mono)"></td><td><input data-ci="${i}" data-ck="type" value="${esc(x.type)}"></td>
+      <td><select data-ci="${i}" data-ck="cat">${CATEGORIES.map(c=>`<option ${c===x.cat?"selected":""}>${c}</option>`).join("")}</select></td><td><button class="x" data-cdel="${i}" aria-label="删除">✕</button></td></tr>`).join("")}
+    </tbody></table>
+    <div class="dact" style="justify-content:space-between"><button class="btn sm" id="cAdd">添加一行</button><span><button class="btn" id="cCancel">取消</button> <button class="btn primary" id="cSave">保存</button></span></div>`; };
+  draw(); $("sheet").hidden=false;
+  $("sheetBody").oninput=e=>{ const t=e.target; if(t.dataset.ci!==undefined) draft[+t.dataset.ci][t.dataset.ck]= t.dataset.ck==="code"?t.value.trim().toUpperCase():t.value; };
+  $("sheetBody").onchange=$("sheetBody").oninput;
+  $("sheetBody").onclick=e=>{ const t=e.target;
+    if (t.id==="cAdd"){ draft.push({code:"",type:"",cat:"梁"}); draw(); }
+    if (t.dataset.cdel!==undefined){ draft.splice(+t.dataset.cdel,1); draw(); }
+    if (t.id==="cCancel") $("sheet").hidden=true;
+    if (t.id==="cSave"){ const ok=draft.filter(x=>x.code&&x.type); const dup=ok.map(x=>x.code).filter((c,i,a)=>a.indexOf(c)!==i);
+      if (dup.length) return toast(`代号重复：${[...new Set(dup)].join("、")}`);
+      cfg.splice(0,cfg.length,...ok); save(); recompute(); render(); $("sheet").hidden=true; toast("配置已保存，预览已按新配置重新校对"); } };
+}
+
+// ---- 上传（原型：模拟进度）
+function upload(){
+  const steps=["读取构件和零件几何","按模板读取清单属性","压缩数据","上传到服务器","服务器排队识别"];
+  $("sheetBody").innerHTML=`<h3>上传：${esc($("fProject").value)} · ${esc($("fBatch").value)}</h3><div class="steps">${steps.map((s,i)=>`<div id="st${i}"><span class="badge mute">等待</span>${s}</div>`).join("")}</div><div class="bar"><i id="upBar"></i></div><div class="dact" id="upAct"></div>`;
+  $("sheet").hidden=false; let i=0;
+  const tick=()=>{ if(i>0) $("st"+(i-1)).firstChild.outerHTML=`<span class="badge ok">完成</span>`;
+    $("upBar").style.width=(i/steps.length*100)+"%";
+    if(i===steps.length){ addToHome(); $("upAct").innerHTML=`<span class="muted" style="margin-right:auto">已上传 ${rows.length} 个构件，交给 ${esc($("fPlanner").value)} 复核。批次首页已出现这个区域，正在识别。</span><button class="btn" id="upClose">关闭</button><a class="btn primary" href="批次首页原型.html" style="text-decoration:none">打开批次首页</a>`; renderFoot(); return; }
+    $("st"+i).firstChild.outerHTML=`<span class="badge edit">进行中</span>`; i++; setTimeout(tick,i===4?900:500); };
+  tick();
+}
+
+function addToHome(){
+  const h=homeState(); if(!h||!Array.isArray(h.batches)) return;   // 没打开过首页就不写，首页会用示例数据
+  const d=new Date(), pad=n=>String(n).padStart(2,"0"), tm=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const planners={"计划员 A":"jh-a","计划员 B":"jh-b","计划员 C":"jh-c"}, up=/^sh-/.test(h.user)?h.user:"sh-a";
+  const asm=rows.length, parts=rows.reduce((s,r)=>s+(r.parts||r.qty*15),0), id=Math.max(0,...h.batches.map(b=>b.id))+1;
+  h.batches.push({id, proj:$("fProject").value.trim(), area:$("fBatch").value.trim(), stage:"识别中", prog:0, asm, parts, pend:null, noTeam:null,
+    up, plan:planners[$("fPlanner").value]||"jh-a", upAt:tm, log:[[tm,`上传 ${asm} 个构件 / ${parts} 个零件`]]});
+  h.sel=id; try { localStorage.setItem(HOME_KEY, JSON.stringify(h)); } catch(e) {}
+}
+// 从批次首页“重新上传”过来时预填项目、区域、计划员
+try { const pf=JSON.parse(sessionStorage.getItem("export-prefill")); if(pf){ $("fProject").value=pf.proj; $("fBatch").value=pf.area; $("fPlanner").value=pf.planner; sessionStorage.removeItem("export-prefill"); } } catch(e) {}
+
+// ---- events
+$("fTpl").innerHTML=TEMPLATES.map(t=>`<option value="${t.id}" title="${esc(t.cols.join("、"))}">${esc(t.name)} · ${t.cols.length} 列</option>`).join("");
+$("getSel").onclick=()=>addSelection(SEL1,false);
+$("addSel").onclick=()=>addSelection(SEL2,true);
+$("cfgBtn").onclick=openCfg;
+$("upload").onclick=upload;
+$("q").addEventListener("input",e=>{ q=e.target.value.trim(); render(); });
+["fProject","fBatch","fPlanner"].forEach(id=>$(id).addEventListener("input",renderFoot));
+$("fPlanner").addEventListener("change",renderFoot);
+$("fXsr").addEventListener("change",e=>{ const f=e.target.files[0]; if(f) toast(`已选 ${f.name}：上传后服务器按表头解析，与模型数据逐项核对（原型不解析）`); });
+document.addEventListener("change",e=>{ const t=e.target;
+  if (t.dataset.type!==undefined) return setType([t.dataset.type],t.value);
+  if (t.dataset.chk!==undefined){ t.checked?checked.add(t.dataset.chk):checked.delete(t.dataset.chk); return render(); }
+  if (t.id==="all"){ const v=visible(); v.forEach(r=>t.checked?checked.add(r.name):checked.delete(r.name)); return render(); } });
+document.addEventListener("click",e=>{ const t=e.target;
+  const cf=t.closest("[data-colf]"); if (cf) return openColFilter(cf.dataset.colf, cf);
+  if (t.closest("[data-clearf]")) { colF={}; colS=null; return render(); }
+  if (t.dataset.f){ filter=t.dataset.f; return render(); }
+  if (t.dataset.del!==undefined){ rows=rows.filter(r=>r.name!==t.dataset.del); checked.delete(t.dataset.del); return render(); }
+  if (t.dataset.addcfg!==undefined){ const r=rows.find(x=>x.name===t.dataset.addcfg), m=manual[r.name];
+    cfg.push({code:r.code,type:m.type.replace("（未细分）",""),cat:m.cat}); for (const x of rows) if (x.code===r.code && manual[x.name] && manual[x.name].type===m.type) delete manual[x.name];
+    delete manual[r.name]; save(); recompute(); render(); const n=rows.filter(x=>x.code===r.code).length; const ty=m.type.replace("（未细分）",""); return toast(`代号 ${r.code} → ${ty}${ty===m.cat?"":`（${m.cat}）`} 已加入配置，${n} 个构件按此带出`); }
+  if (t.id==="bulkGo"){ const v=$("bulkType").value; if(!v) return toast("先选择类型"); const k=checked.size; setType([...checked],v); checked.clear(); render(); return toast(`${k} 个构件设为 ${v.split("|")[0]}`); }
+  if (t.id==="bulkAuto"){ setType([...checked],""); checked.clear(); return render(); }
+  if (t.id==="bulkDel"){ rows=rows.filter(r=>!checked.has(r.name)); const k=checked.size; checked.clear(); render(); return toast(`已移出 ${k} 个构件`); }
+  if (t.id==="bulkNone"){ checked.clear(); return render(); }
+  if (t.id==="upClose"||t===$("sheet")) $("sheet").hidden=true; });
+document.addEventListener("mousedown",e=>{ if(!$("pop").hidden && !e.target.closest("#pop") && !e.target.closest("[data-colf]")) $("pop").hidden=true; });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ $("sheet").hidden=true; $("pop").hidden=true; } });
+render();
+</script>
+</body>
+</html>

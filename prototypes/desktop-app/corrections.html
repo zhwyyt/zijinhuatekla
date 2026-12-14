@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>改判汇总</title>
+<style>
+/* 改判汇总：识别结果被计划改判的统计、证据和归因，供规则负责人（及 Claude Code 通过接口）分析。与其他页面同一套钢灰色调。 */
+:root{
+  --bg:#e9edf0; --panel:#ffffff; --sunk:#f3f6f8; --ink:#16212a; --muted:#5a6a76; --line:#d3dbe1;
+  --accent:#1d6a86; --accent-ink:#ffffff; --warn:#b8720b; --warn-bg:#fff3dc; --bad:#b3372f; --bad-bg:#fce9e7; --ok:#2c7d55; --ok-bg:#e5f4ec; --edit:#6247b0; --edit-bg:#efeafc;
+  --f-body:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+  --f-mono:"Cascadia Mono","Consolas","Microsoft YaHei",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1519; --panel:#172027; --sunk:#131b21; --ink:#e2e9ee; --muted:#93a3ae; --line:#2a3640;
+  --accent:#4eb0cf; --accent-ink:#0b1216; --warn:#e6a83f; --warn-bg:#33270f; --bad:#f07a6e; --bad-bg:#3a1a17; --ok:#5cc08d; --ok-bg:#16301f; --edit:#a993f1; --edit-bg:#261f3d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1519; --panel:#172027; --sunk:#131b21; --ink:#e2e9ee; --muted:#93a3ae; --line:#2a3640;
+  --accent:#4eb0cf; --accent-ink:#0b1216; --warn:#e6a83f; --warn-bg:#33270f; --bad:#f07a6e; --bad-bg:#3a1a17; --ok:#5cc08d; --ok-bg:#16301f; --edit:#a993f1; --edit-bg:#261f3d; color-scheme:dark}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+*{box-sizing:border-box}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.app{height:100%;display:grid;grid-template-rows:auto auto 1fr auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;gap:10px}
+header,.bar,.pane,.api{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:8px 14px}
+.brand h1{margin:0;font-size:16px;font-weight:600}
+.brand small{color:var(--muted);font-size:12px}
+.stats{display:flex;gap:18px;margin-left:auto;font-size:12.5px;color:var(--muted)}
+.stats b{display:block;font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 12px;font-size:12.5px}
+.bar label{display:flex;align-items:center;gap:5px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--sunk);border-radius:999px;padding:2px 10px;font-size:12px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip .n{opacity:.8;margin-left:4px;font-variant-numeric:tabular-nums}
+.ctl{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:3px 6px;font-size:12.5px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 12px;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.sm{padding:2px 8px;font-size:12px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,40%);gap:10px;min-height:0}
+.pane{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.phead h2{margin:0;font-size:13px;font-weight:600}
+.table-wrap{overflow:auto;flex:1;min-height:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+thead th{position:sticky;top:0;background:var(--sunk);text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+tbody td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--sunk)}
+tbody tr.sel{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono{font-family:var(--f-mono);font-size:12.5px}
+.arrow{color:var(--muted);padding:0 4px}
+.to{font-weight:600}
+.badge{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.warn{background:var(--warn-bg);color:var(--warn)} .badge.bad{background:var(--bad-bg);color:var(--bad)} .badge.edit{background:var(--edit-bg);color:var(--edit)} .badge.mute{background:var(--sunk);color:var(--muted);font-weight:500}
+.muted{color:var(--muted)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.th{display:inline-flex;align-items:center;gap:4px}
+.fbtn{border:1px solid transparent;background:none;border-radius:4px;padding:0 3px;line-height:1.2;color:var(--muted);font-size:11px}
+.fbtn:hover{border-color:var(--line);background:var(--panel)}
+.fbtn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.clearall{border:0;background:none;color:var(--accent);font-size:12px;padding:0}
+.pop{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;width:300px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:8px}
+.pop h4{margin:0;font-size:13px}
+.flist{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.flist label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.flist .c{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;padding-left:10px}
+.fsort{display:flex;gap:6px} .fsort button{flex:1}
+.dact{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.detail{overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column}
+.dsec{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.dsec h3{margin:0;font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.04em}
+.big{font-size:15px;font-weight:600}
+.cause{display:flex;gap:6px;flex-wrap:wrap}
+.cause button{border:1px solid var(--line);background:var(--sunk);border-radius:6px;padding:3px 10px;font-size:12.5px}
+.cause button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.hint{font-size:12px;color:var(--muted)}
+textarea{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:6px 8px;min-height:52px;resize:vertical;font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;word-break:break-all}
+.inst{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.api{padding:0}
+.api summary{padding:8px 14px;cursor:pointer;font-size:13px;font-weight:600}
+.api .body{padding:0 14px 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.api table td{white-space:normal;cursor:default}
+.api tbody tr{cursor:default}
+pre{margin:0;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:var(--f-mono);font-size:12px;overflow:auto;max-height:260px}
+code{font-family:var(--f-mono);font-size:12px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:7px 14px;border-radius:7px;font-size:13px;z-index:30}
+@media (max-width:1000px){html,body{height:auto}.app{height:auto}.main{grid-template-columns:1fr}.table-wrap{max-height:460px}.api .body{grid-template-columns:1fr}.stats{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><h1>改判汇总</h1><small>计划对识别结果的改判 · 按“原结果 → 改成”归组 · 归因后再改规则，计划改判不直接改规则</small></div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="bar">
+    <div class="chips" id="fields"></div>
+    <label>批次<select class="ctl" id="fBatch"></select></label>
+    <label>规则版本<select class="ctl" id="fVer"></select></label>
+    <label>归因<select class="ctl" id="fCause"><option value="">全部</option><option value="__none">未归因</option></select></label>
+    <label><input type="checkbox" id="fSample" checked>含示例历史</label>
+  </div>
+
+  <div class="main">
+    <div class="pane">
+      <div class="phead"><h2>改判分组</h2><span class="muted" id="gCount"></span></div>
+      <div class="table-wrap"><table><thead id="gHead"></thead><tbody id="gBody"></tbody></table></div>
+    </div>
+    <div class="pane">
+      <div class="detail" id="detail"></div>
+    </div>
+  </div>
+
+  <details class="api" id="api">
+    <summary>接口（给 Claude Code 取改判和原始数据）</summary>
+    <div class="body">
+      <div>
+        <table>
+          <thead><tr><th>接口</th><th>返回</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET /api/v1/corrections?since=&amp;field=&amp;from=&amp;to=&amp;batch=&amp;rule_version=&amp;cause=</code></td><td>改判明细：原结果、改成、谁、何时、批次、规则版本、当时的证据字段</td></tr>
+            <tr><td><code>GET /api/v1/corrections/groups</code></td><td>按“字段 + 原结果 → 改成”汇总的次数、涉及批次、归因</td></tr>
+            <tr><td><code>GET /api/v1/parts/{batch}/{part_id}/snapshot</code></td><td>该零件导出时的原始 Feature Snapshot 和几何（与识别输入同一份）</td></tr>
+            <tr><td><code>GET /api/v1/batches/{batch}/export</code></td><td>整批原始导出包（压缩），用于本地回放识别</td></tr>
+            <tr><td><code>PUT /api/v1/correction-groups/{key}/attribution</code></td><td>写回归因和说明（数据问题 / 特征缺失 / 评分问题 / 新类型 / 不改规则）</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">令牌只发给规则负责人（读改判、原始数据，写归因）；Claude Code 用 curl 或一个包装这些接口的 MCP 服务调用。规则改动按项目约定：先归因，补失败案例、期望标签、证据字段和回归测试。</p>
+      </div>
+      <div>
+        <div class="phead" style="padding:0 0 6px;border:0"><span class="muted" id="apiTitle">当前分组的接口返回示例</span><button class="btn sm" id="copyJson">复制 JSON</button></div>
+        <pre id="apiJson"></pre>
+      </div>
+    </div>
+  </details>
+</div>
+<div class="pop" id="pop" hidden></div>
+
+<script type="application/json" id="corr-data">__DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const D=JSON.parse($("corr-data").textContent);
+const store={get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }};
+const RULE_NOW="r2026.12.10";
+const CAUSES=[["data","数据问题"],["feature","特征缺失"],["score","评分问题"],["newtype","新类型"],["keep","不改规则"]];
+const CAUSE_HINT={data:"模型缺件、Excel 错号、编号漂移、制造口径与建模口径不一致 → 进 Data Quality Gate，不改分类规则",
+  feature:"导出数据缺几何、孔、切割、焊接、空间关系 → 先补 Feature Snapshot / 导出器字段",
+  score:"特征已足够，权重、阈值或证据优先级不合理 → 调评分并加回归案例",
+  newtype:"现有类别表达不了真实角色或工艺 → 补类别定义、验收样例和测试",
+  keep:"个别情况或人工偏好，规则不动"};
+const FIELD_LABEL={role:"零件角色",shape:"外形",process:"工序",section:"主材截面",form:"主材形态"};
+const partBy=Object.fromEntries(D.parts.map(p=>[p.id,p])), asmBy=Object.fromEntries(D.assemblies.map(a=>[a.name,a]));
+
+// ---- 本批实时：读计划复核工作台的改判（原型；正式版由服务器在每次改判时记录）
+const MAIN=new Set(["整体型材段","箱型柱壁","腹板","上翼缘","下翼缘","十字柱柱身","十字柱端部翼缘"]);
+function autoProcess(p,role){ if (role==="焊接垫板") return "不下"; if (!MAIN.has(role)&&(p.family==="直型材"||p.family==="整体 H 型钢")) return "型材";
+  return "下料"+(p.holes&&p.holes!=="无孔"?"割孔":"")+(p.bevel==="有剖口"?"坡口":""); }
+const NO_SHAPE=new Set(["型材","角钢","圆管","成品槽","挂钩","钢筋","套筒","外协","不下"]);
+function autoShape(p,role){ return NO_SHAPE.has(autoProcess(p,role)) ? "" : MAIN.has(role) ? "方块主材" : (p.shape||""); }
+function liveCorrections(){
+  const S=store.get("planner-proto-v2",{}), H=store.get("batch-home-proto-v2",null), hb=H&&H.batches.find(b=>b.real);
+  const batch=hb?`${hb.proj} · ${hb.area}`:D.batch, by=hb?({"jh-a":"计划员 A","jh-b":"计划员 B","jh-c":"计划员 C"}[hb.plan]||hb.plan):"计划员", out=[];
+  // 待核兜底角色：同编号兄弟的角色，否则附件（与工作台一致）
+  const sib={}; for (const p of D.parts) if (p.role!=="待核") (sib[p.asm+"|"+p.mark]=sib[p.asm+"|"+p.mark]||new Set()).add(p.role);
+  const fallback=p=>{ if (p.role!=="待核") return p.role; const s=sib[p.asm+"|"+p.mark]; return s&&s.size===1?[...s][0]:"附件"; };
+  for (const [id,role] of Object.entries(S.roles||{})) { const p=partBy[id]; if (!p) continue;
+    const from=p.role==="待核"?`待核（暂按${fallback(p)}）`:p.role; if (role!==fallback(p)||p.role==="待核") out.push(mk("live",batch,by,"role",p,from,role)); }
+  for (const id of S.ok||[]) { const p=partBy[id]; if (p&&p.role==="待核"&&!(S.roles||{})[id]) out.push(mk("live",batch,by,"role",p,`待核（暂按${fallback(p)}）`,fallback(p))); }
+  for (const [id,ov] of Object.entries(S.over||{})) { const p=partBy[id]; if (!p) continue; const role=(S.roles||{})[id]??fallback(p);
+    if (ov.process!==undefined && ov.process!==autoProcess(p,role)) out.push(mk("live",batch,by,"process",p,autoProcess(p,role),ov.process));
+    if (ov.shape!==undefined && ov.shape!==autoShape(p,role)) out.push(mk("live",batch,by,"shape",p,autoShape(p,role)||"（空）",ov.shape||"（空）")); }
+  for (const [name,ov] of Object.entries(S.asmOver||{})) { const a=asmBy[name]; if (!a) continue;
+    for (const k of ["section","form"]) if (ov[k]!==undefined && ov[k]!==a[k]) out.push(mk("live",batch,by,k,{asm:name,mark:name,id:name,asmOnly:true},a[k]??"（空）",ov[k])); }
+  return out;
+}
+let seq=0;
+const NOW=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`)(new Date());   // 原型：工作台未记改判时间，按打开时间计
+function mk(src,batch,by,field,p,from,to,at,ver){ return {id:`c${++seq}`, src, batch, by, field, asm:p.asm, mark:p.mark, part:p.asmOnly?null:p.id, from, to, at:at||NOW, ver:ver||RULE_NOW}; }
+
+// ---- 示例历史：用真实零件的证据造几组跨批次改判，只为演示汇总（页面上标“示例”）
+function sampleCorrections(){
+  const out=[], pick=(f,n)=>D.parts.filter(f).slice(0,n);
+  const B=["科创园 T2 塔楼 · T2-2 层","科创园 T2 塔楼 · T2-3 层","物流仓库二期 · 1#库 屋面檩条"], W=["计划员 B","计划员 A","计划员 C"];
+  const add=(list,field,from,to,times)=>list.forEach((p,i)=>{ for (let k=0;k<times;k++){ const b=(i+k)%3; out.push(mk("sample",B[b],W[b],field,p,typeof from==="function"?from(p):from,to,`2026-12-${String(5+(i*3+k)%9).padStart(2,"0")} ${String(9+(i+k)%8).padStart(2,"0")}:${String((i*17+k*7)%60).padStart(2,"0")}`, b===1?"r2026.12.01":RULE_NOW)); } });
+  add(pick(p=>/判据均未命中/.test(p.reason)&&p.family==="直板",7),"role","附件","焊接垫板",2);
+  add(pick(p=>/判据均未命中/.test(p.reason)&&p.family==="轮廓板",5),"role","附件","加劲板",2);
+  add(pick(p=>p.role==="连接板",4),"role","连接板","发现场连接板",1);
+  add(pick(p=>/牛腿截面未定/.test(p.reason),6),"role","待核（暂按附件）","牛腿加劲板",1);
+  add(pick(p=>p.holes&&p.holes!=="无孔"&&p.bevel==="有剖口",4),"process",p=>autoProcess(p,p.role),"下料割孔",1);
+  add(pick(p=>p.family==="轮廓板"&&p.shape==="方块",3),"shape","方块","异形",2);
+  D.assemblies.filter(a=>a.form==="未知").forEach((a,i)=>{ for (let k=0;k<3;k++) out.push(mk("sample",B[k],W[k],"form",{asm:a.name,mark:a.name,id:a.name,asmOnly:true},"未知","同截面",`2026-12-0${6+k} 10:1${k}`,RULE_NOW)); });
+  return out;
+}
+
+const all=[...liveCorrections(), ...sampleCorrections()];
+const attr=store.get("corrections-proto-v1",{});   // 分组键 → {cause, note}
+const saveAttr=()=>store.set("corrections-proto-v1",attr);
+const gkey=c=>`${c.field}|${c.from}|${c.to}`;
+const ui={field:"", sel:null, inst:null};
+
+function filtered(){
+  const b=$("fBatch").value, v=$("fVer").value, cs=$("fCause").value, sm=$("fSample").checked;
+  return all.filter(c=>(!ui.field||c.field===ui.field)&&(!b||c.batch===b)&&(!v||c.ver===v)&&(sm||c.src==="live")
+    &&(!cs||(cs==="__none"?!attr[gkey(c)]?.cause:attr[gkey(c)]?.cause===cs)));
+}
+function groups(){
+  const m=new Map();
+  for (const c of filtered()) { const k=gkey(c); let g=m.get(k); if(!g){ g={key:k, field:c.field, from:c.from, to:c.to, items:[]}; m.set(k,g); } g.items.push(c); }
+  return [...m.values()].map(g=>({...g, n:g.items.length, batches:new Set(g.items.map(c=>c.batch)).size, last:g.items.map(c=>c.at).sort().at(-1),
+    live:g.items.some(c=>c.src==="live"), cause:attr[g.key]?.cause||""}));
+}
+
+// ---- 通用列筛选（与其他页面同一套交互）
+const T={};
+function table(id,cols,{rows,onRender}){ T[id]={cols,rows,onRender,colF:{},colS:null}; }
+const vlist=v=>[v===""||v==null?"（空白）":String(v)];
+const pass=(t,r,skip)=>t.cols.every(([k,,get])=>k===skip||!t.colF[k]||vlist(get(r)).some(v=>t.colF[k].has(v)));
+function applyT(id){ const t=T[id]; let out=t.rows().filter(r=>pass(t,r,null));
+  if (t.colS){ const c=t.cols.find(x=>x[0]===t.colS[0]); out=out.slice().sort((a,b)=>{ const x=c[2](a), y=c[2](b); return (c[3]?(x??-1)-(y??-1):String(x??"").localeCompare(String(y??""),"zh",{numeric:true}))*t.colS[1]; }); }
+  return out; }
+function headT(id){ const t=T[id], n=Object.keys(t.colF).length;
+  return `<tr>${t.cols.map(([k,l,,num])=>{ const sorted=t.colS&&t.colS[0]===k, on=t.colF[k]||sorted;
+    return `<th class="${num?"num":""}"><span class="th">${l}<button class="fbtn ${on?"on":""}" data-colf="${id}:${k}" aria-label="筛选${l}">${sorted?(t.colS[1]>0?"↑":"↓"):"▾"}</button></span></th>`; }).join("")}</tr>`
+    + (n?`<tr><th colspan="${t.cols.length}" style="font-weight:400"><button class="clearall" data-clearf="${id}">清除全部列筛选（${n} 列）</button></th></tr>`:""); }
+function openFilter(id,k,anchor){
+  const t=T[id], [,label,get,num]=t.cols.find(c=>c[0]===k), counts=new Map();
+  t.rows().filter(r=>pass(t,r,k)).forEach(r=>vlist(get(r)).forEach(v=>counts.set(v,(counts.get(v)||0)+1)));
+  const vals=[...counts.keys()].sort((a,b)=>num?(parseFloat(a)||-1)-(parseFloat(b)||-1):a.localeCompare(b,"zh",{numeric:true})), cur=t.colF[k];
+  const draw=q=>{ const shown=vals.filter(v=>!q||v.toLowerCase().includes(q.toLowerCase()));
+    $("fl").innerHTML=`<label><input type="checkbox" id="fAll" ${shown.every(v=>!cur||cur.has(v))?"checked":""}> （全选${q?"搜索结果":""}）</label>`+shown.map(v=>`<label><input type="checkbox" data-fv="${esc(v)}" ${!cur||cur.has(v)?"checked":""}> ${esc(v)}<span class="c">${counts.get(v)}</span></label>`).join(""); };
+  const pop=$("pop");
+  pop.innerHTML=`<h4>${label}</h4><div class="fsort"><button class="btn sm" id="fAsc">升序</button><button class="btn sm" id="fDesc">降序</button></div><input class="ctl" type="search" id="fq" placeholder="搜索" aria-label="搜索值"><div class="flist" id="fl"></div><div class="dact"><button class="btn sm" id="fClear">清除此列</button><button class="btn sm" id="fCancel">取消</button><button class="btn primary sm" id="fOk">确定</button></div>`;
+  draw("");
+  pop.onchange=e=>{ if(e.target.id==="fAll") $("fl").querySelectorAll("[data-fv]").forEach(x=>x.checked=e.target.checked); };
+  pop.oninput=e=>{ if(e.target.id==="fq") draw(e.target.value.trim()); };
+  pop.onclick=e=>{ const b=e.target.id;
+    if(b==="fCancel") pop.hidden=true;
+    if(b==="fAsc"||b==="fDesc"){ t.colS=[k,b==="fAsc"?1:-1]; pop.hidden=true; t.onRender(); }
+    if(b==="fClear"){ delete t.colF[k]; if(t.colS&&t.colS[0]===k) t.colS=null; pop.hidden=true; t.onRender(); }
+    if(b==="fOk"){ const q=$("fq").value.trim(), keep=new Set([...$("fl").querySelectorAll("[data-fv]")].filter(x=>x.checked).map(x=>x.dataset.fv));
+      if(!q&&keep.size===vals.length) delete t.colF[k]; else t.colF[k]=keep; pop.hidden=true; t.onRender(); } };
+  const r=anchor.getBoundingClientRect(); pop.hidden=false;
+  pop.style.left=Math.max(8,Math.min(innerWidth-pop.offsetWidth-8,r.left-120))+"px"; pop.style.top=Math.max(8,Math.min(innerHeight-pop.offsetHeight-8,r.bottom+4))+"px";
+}
+
+const CAUSE_NAME=Object.fromEntries(CAUSES);
+table("g",[["field","字段",g=>FIELD_LABEL[g.field]],["from","原结果",g=>g.from],["to","改成",g=>g.to],["n","次数",g=>g.n,1],["batches","涉及批次",g=>g.batches,1],
+  ["last","最近",g=>g.last],["cause","归因",g=>CAUSE_NAME[g.cause]||"未归因"]],{rows:groups,onRender:()=>render()});
+table("i",[["batch","批次",c=>c.batch],["asm","构件",c=>c.asm],["mark","零件",c=>c.mark],["by","改判人",c=>c.by],["at","时间",c=>c.at],["ver","规则版本",c=>c.ver]],
+  {rows:()=>{ const g=groups().find(x=>x.key===ui.sel); return g?g.items:[]; }, onRender:()=>renderDetail()});
+
+function render(){
+  const f=filtered(), gs=groups();
+  $("fields").innerHTML=[["","全部"],...Object.entries(FIELD_LABEL)].map(([k,l])=>`<button class="chip" data-field="${k}" aria-pressed="${ui.field===k}">${l}<span class="n">${all.filter(c=>(!k||c.field===k)&&($("fSample").checked||c.src==="live")).length}</span></button>`).join("");
+  const none=gs.filter(g=>!g.cause).length;
+  $("stats").innerHTML=`<span><b>${f.length}</b>次改判</span><span><b>${gs.length}</b>组</span><span><b>${none}</b>组未归因</span><span><b>${f.filter(c=>c.src==="live").length}</b>本批实时</span>`;
+  const list=applyT("g");
+  if (!ui.sel || !gs.some(g=>g.key===ui.sel)) ui.sel=list[0]?.key||null;
+  $("gHead").innerHTML=headT("g");
+  $("gBody").innerHTML=list.length?list.map(g=>`<tr data-g="${esc(g.key)}" class="${g.key===ui.sel?"sel":""}"><td>${FIELD_LABEL[g.field]}</td><td>${esc(g.from)}</td><td class="to">${esc(g.to)}</td>
+    <td class="num">${g.n}</td><td class="num">${g.batches}</td><td class="muted">${esc(g.last)}</td>
+    <td>${g.cause?`<span class="badge ok">${CAUSE_NAME[g.cause]}</span>`:`<span class="badge warn">未归因</span>`}${g.live?` <span class="badge edit" title="含本次复核的实时改判">本批</span>`:""}${g.items.every(c=>c.src==="sample")?` <span class="badge mute">示例</span>`:""}</td></tr>`).join("")
+    :`<tr><td colspan="7" class="empty">没有改判。去计划复核工作台改几处零件角色、工序或主材形态，这里会出现“本批”分组。</td></tr>`;
+  $("gCount").textContent=`${list.length} 组`;
+  renderDetail();
+}
+function evidence(c){
+  if (!c.part) { const a=asmBy[c.asm]; return a?[["构件",a.name],["类型",a.kind],["主材截面",a.section],["主材形态",a.form],["轴线",a.axis]]:[]; }
+  const p=partBy[c.part]; if(!p) return [];
+  return [["识别依据",p.reason||"—"],["识别角色",p.role],["截面族",p.family],["规格",p.profile],["长度",p.length+" mm"],["孔",p.holes||"—"],["坡口",p.bevel||"—"],["主材",p.main?"是":"否"],["原始数据",`/api/v1/parts/{batch}/${p.id}/snapshot`]];
+}
+function apiItem(c){ const p=c.part&&partBy[c.part];
+  return {id:c.id, batch:c.batch, rule_version:c.ver, field:c.field, target:{assembly:c.asm, part_id:c.part, mark:c.mark}, from:c.from, to:c.to, by:c.by, at:c.at,
+    evidence:p?{reason:p.reason, role:p.role, family:p.family, profile:p.profile, length:p.length, holes:p.holes, bevel:p.bevel, main:p.main}:asmBy[c.asm]||null,
+    snapshot_url:p?`/api/v1/parts/{batch}/${p.id}/snapshot`:null, sample:c.src==="sample"}; }
+function renderDetail(){
+  const g=groups().find(x=>x.key===ui.sel);
+  if (!g) { $("detail").innerHTML=`<p class="empty">选一组查看明细、证据和归因</p>`; $("apiJson").textContent="[]"; return; }
+  const items=applyT("i"); if (!ui.inst || !g.items.some(c=>c.id===ui.inst)) ui.inst=items[0]?.id;
+  const cur=g.items.find(c=>c.id===ui.inst), a=attr[g.key]||{};
+  $("detail").innerHTML=`
+    <div class="dsec"><span class="muted">${FIELD_LABEL[g.field]}</span><div class="big">${esc(g.from)}<span class="arrow">→</span>${esc(g.to)}</div>
+      <span class="muted">${g.n} 次 · ${g.batches} 个批次 · 规则版本 ${esc([...new Set(g.items.map(c=>c.ver))].join("、"))}</span></div>
+    <div class="dsec"><h3>归因（只有你能写）</h3>
+      <div class="cause">${CAUSES.map(([k,l])=>`<button data-cause="${k}" aria-pressed="${a.cause===k}">${l}</button>`).join("")}</div>
+      <div class="hint">${a.cause?esc(CAUSE_HINT[a.cause]):"先看下面的证据，再判断属于哪一类"}</div>
+      <textarea id="causeNote" placeholder="说明：失败原因、需要补的特征、期望标签……（会随接口返回给 Claude Code）">${esc(a.note||"")}</textarea></div>
+    <div class="dsec"><h3>明细</h3><div class="inst"><table><thead>${headT("i")}</thead><tbody>${items.map(c=>`<tr data-i="${c.id}" class="${c.id===ui.inst?"sel":""}"><td>${esc(c.batch)}${c.src==="sample"?` <span class="badge mute">示例</span>`:""}</td><td class="mono">${esc(c.asm)}</td><td class="mono">${esc(c.mark)}</td><td>${esc(c.by)}</td><td class="muted">${esc(c.at)}</td><td class="muted">${esc(c.ver)}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="dsec"><h3>证据 · ${esc(cur?cur.mark:"")}</h3><dl class="kv">${(cur?evidence(cur):[]).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>`;
+  const payload={group:{key:g.key, field:g.field, from:g.from, to:g.to, count:g.n, attribution:a.cause?{cause:a.cause, note:a.note||""}:null}, items:g.items.map(apiItem)};
+  $("apiTitle").textContent=`GET /api/v1/corrections?field=${g.field}&from=${g.from}&to=${g.to}`;
+  $("apiJson").textContent=JSON.stringify(payload,null,2);
+}
+function toast(m){ const d=document.createElement("div"); d.className="toast"; d.textContent=m; document.body.append(d); setTimeout(()=>d.remove(),2200); }
+
+// ---- 下拉、事件
+$("fBatch").innerHTML=`<option value="">全部</option>`+[...new Set(all.map(c=>c.batch))].map(b=>`<option>${esc(b)}</option>`).join("");
+$("fVer").innerHTML=`<option value="">全部</option>`+[...new Set(all.map(c=>c.ver))].sort().reverse().map(v=>`<option>${esc(v)}</option>`).join("");
+CAUSES.forEach(([k,l])=>$("fCause").insertAdjacentHTML("beforeend",`<option value="${k}">${l}</option>`));
+["fBatch","fVer","fCause","fSample"].forEach(id=>$(id).addEventListener("change",render));
+document.addEventListener("click",e=>{ const c=s=>e.target.closest(s);
+  if (c("[data-colf]")){ const [id,k]=c("[data-colf]").dataset.colf.split(":"); return openFilter(id,k,c("[data-colf]")); }
+  if (c("[data-clearf]")){ const t=T[c("[data-clearf]").dataset.clearf]; t.colF={}; t.colS=null; return t.onRender(); }
+  if (c("[data-field]")){ ui.field=c("[data-field]").dataset.field; return render(); }
+  if (c("[data-g]")){ ui.sel=c("[data-g]").dataset.g; ui.inst=null; T.i.colF={}; T.i.colS=null; return render(); }
+  if (c("[data-i]")){ ui.inst=c("[data-i]").dataset.i; return renderDetail(); }
+  if (c("[data-cause]")){ const k=c("[data-cause]").dataset.cause, a=attr[ui.sel]=attr[ui.sel]||{}; a.cause=a.cause===k?"":k; saveAttr(); render(); return toast(a.cause?`已归因：${CAUSE_NAME[k]}`:"已取消归因"); }
+  if (c("#copyJson")){ const txt=$("apiJson").textContent;
+    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast("已复制，可直接贴给 Claude Code"),()=>{ const r=document.createRange(); r.selectNodeContents($("apiJson")); const s=getSelection(); s.removeAllRanges(); s.addRange(r); toast("已选中，按 Ctrl+C 复制"); }); }
+});
+document.addEventListener("input",e=>{ if (e.target.id==="causeNote"){ const a=attr[ui.sel]=attr[ui.sel]||{}; a.note=e.target.value; saveAttr(); clearTimeout(window._n); window._n=setTimeout(renderApiOnly,300); } });
+function renderApiOnly(){ const g=groups().find(x=>x.key===ui.sel); if(!g) return; const a=attr[g.key]||{};
+  $("apiJson").textContent=JSON.stringify({group:{key:g.key, field:g.field, from:g.from, to:g.to, count:g.n, attribution:a.cause?{cause:a.cause, note:a.note||""}:null}, items:g.items.map(apiItem)},null,2); }
+document.addEventListener("mousedown",e=>{ if(!$("pop").hidden&&!e.target.closest("#pop")&&!e.target.closest("[data-colf]")) $("pop").hidden=true; });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") $("pop").hidden=true; });
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>批次首页</title>
+<style>
+/* 批次首页：所有人可看全部批次，只能按自己的角色操作。与深化导出、计划复核工作台同一套钢灰色调。 */
+:root{
+  --bg:#e9edf0; --panel:#ffffff; --sunk:#f3f6f8; --ink:#16212a; --muted:#5a6a76; --line:#d3dbe1;
+  --accent:#1d6a86; --accent-ink:#ffffff; --warn:#b8720b; --warn-bg:#fff3dc; --bad:#b3372f; --bad-bg:#fce9e7; --ok:#2c7d55; --ok-bg:#e5f4ec; --edit:#6247b0; --edit-bg:#efeafc;
+  --f-body:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+  --f-mono:"Cascadia Mono","Consolas","Microsoft YaHei",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1519; --panel:#172027; --sunk:#131b21; --ink:#e2e9ee; --muted:#93a3ae; --line:#2a3640;
+  --accent:#4eb0cf; --accent-ink:#0b1216; --warn:#e6a83f; --warn-bg:#33270f; --bad:#f07a6e; --bad-bg:#3a1a17; --ok:#5cc08d; --ok-bg:#16301f; --edit:#a993f1; --edit-bg:#261f3d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1519; --panel:#172027; --sunk:#131b21; --ink:#e2e9ee; --muted:#93a3ae; --line:#2a3640;
+  --accent:#4eb0cf; --accent-ink:#0b1216; --warn:#e6a83f; --warn-bg:#33270f; --bad:#f07a6e; --bad-bg:#3a1a17; --ok:#5cc08d; --ok-bg:#16301f; --edit:#a993f1; --edit-bg:#261f3d; color-scheme:dark}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+*{box-sizing:border-box}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.app{height:100%;display:grid;grid-template-rows:auto auto 1fr;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;gap:10px}
+header,.stages,.pane,.drawer{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:8px 14px}
+.brand h1{margin:0;font-size:16px;font-weight:600}
+.brand small{color:var(--muted);font-size:12px}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.who select{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:3px 6px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 12px;white-space:nowrap;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--bad)}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:default}
+.stages{display:flex;gap:0;overflow-x:auto}
+.stage{flex:1;min-width:104px;border:0;background:none;padding:8px 12px;text-align:left;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.stage:last-child{border-right:0}
+.stage b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.stage span{font-size:12px;color:var(--muted)}
+.stage[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 12%,var(--panel));box-shadow:inset 0 -3px 0 var(--accent)}
+.stage.bad b{color:var(--bad)}
+.main{display:grid;grid-template-columns:1fr auto;gap:10px;min-height:0}
+.pane{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.phead{display:flex;align-items:center;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:12.5px}
+.ctl{border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:3px 6px;font-size:12.5px}
+.phead label{display:flex;align-items:center;gap:5px;color:var(--muted)}
+.table-wrap{overflow:auto;flex:1}
+table{border-collapse:collapse;width:100%;font-size:13px}
+thead th{position:sticky;top:0;background:var(--sunk);text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+tbody td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--sunk)}
+tbody tr.sel{background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+tbody tr.void td,tbody tr.void td.hot{color:var(--muted);font-weight:400} tbody tr.void td.area{text-decoration:line-through}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.area{font-weight:600}
+.badge{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.warn{background:var(--warn-bg);color:var(--warn)} .badge.bad{background:var(--bad-bg);color:var(--bad)} .badge.edit{background:var(--edit-bg);color:var(--edit)} .badge.mute{background:var(--sunk);color:var(--muted);font-weight:500} .badge.run{background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent)}
+.muted{color:var(--muted)}
+.zero{color:var(--muted)}
+.hot{color:var(--warn);font-weight:600}
+.mini{display:inline-block;width:70px;height:6px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);overflow:hidden;vertical-align:middle;margin-left:6px}
+.mini i{display:block;height:100%;background:var(--accent)}
+.lock{font-size:12px;color:var(--muted)}
+.acts{display:flex;gap:4px}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.drawer{width:340px;min-height:0;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.drawer h2{margin:0;font-size:15px}
+.drawer h3{margin:0;font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.04em}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-variant-numeric:tabular-nums}
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
+.tl li{display:grid;grid-template-columns:12px 1fr;gap:8px}
+.tl li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);margin-top:5px}
+.tl li.bad::before{background:var(--bad)}
+.tl time{display:block;color:var(--muted);font-size:11.5px}
+.note{font-size:12px;color:var(--muted);background:var(--sunk);border-radius:6px;padding:7px 9px}
+.note.bad{background:var(--bad-bg);color:var(--bad)}
+.docs{display:flex;flex-direction:column;gap:5px}
+.sheet{position:fixed;inset:0;background:rgba(10,16,20,.35);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.sheet>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;width:min(460px,100%);display:flex;flex-direction:column;gap:10px}
+.sheet h3{margin:0;font-size:15px}
+.sheet textarea{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:6px 8px;min-height:70px;resize:vertical}
+.dact{display:flex;gap:8px;justify-content:flex-end}
+.th{display:inline-flex;align-items:center;gap:4px}
+.fbtn{border:1px solid transparent;background:none;border-radius:4px;padding:0 3px;line-height:1.2;color:var(--muted);font-size:11px}
+.fbtn:hover{border-color:var(--line);background:var(--panel)}
+.fbtn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.clearall{border:0;background:none;color:var(--accent);font-size:12px;padding:0}
+.pop{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;width:300px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:8px}
+.pop h4{margin:0;font-size:13px}
+.flist{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.flist label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.flist .c{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;padding-left:10px}
+.fsort{display:flex;gap:6px} .fsort button{flex:1}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:7px 14px;border-radius:7px;font-size:13px;z-index:30}
+@media (max-width:900px){html,body{height:auto}.app{height:auto}.main{grid-template-columns:1fr}.drawer{width:auto}.table-wrap{max-height:480px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><h1>批次首页</h1><small>一个工程区域同时只有一个有效批次 · 所有人可看，只能按自己的角色操作</small></div>
+    <a class="btn primary" id="newUpload" href="深化导出原型.html">新建上传</a>
+    <span class="who">当前用户（原型：切换模拟登录）<select id="user"></select><button class="btn sm" id="reset" title="恢复示例数据">重置示例</button></span>
+  </header>
+
+  <div class="stages" id="stages"></div>
+
+  <div class="main">
+    <div class="pane">
+      <div class="phead">
+        <label>项目<select class="ctl" id="fProj"></select></label>
+        <input class="ctl" type="search" id="q" placeholder="工程区域 / 人员" aria-label="查找">
+        <label><input type="checkbox" id="mine">只看与我有关</label>
+        <label><input type="checkbox" id="showVoid">显示已作废</label>
+        <span class="muted" id="count" style="margin-left:auto"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="head"></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+    <aside class="drawer" id="drawer"></aside>
+  </div>
+</div>
+<div class="pop" id="pop" hidden></div>
+<div class="sheet" id="sheet" hidden><div id="sheetBody"></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const KEY = "batch-home-proto-v2";
+
+// 服务器上的简单用户表；以后换成 OA 账号。角色只决定能做什么，不限制能看什么。
+const USERS = [
+  {id:"sh-a", name:"深化员 A", role:"深化"}, {id:"sh-b", name:"深化员 B", role:"深化"},
+  {id:"jh-a", name:"计划员 A", role:"计划"}, {id:"jh-b", name:"计划员 B", role:"计划"}, {id:"jh-c", name:"计划员 C", role:"计划"},
+  {id:"gy-a", name:"工艺员 A", role:"工艺"},
+];
+const uname = id => USERS.find(u=>u.id===id)?.name ?? id;
+
+const STAGES = [
+  {k:"上传中",  cls:"run"}, {k:"识别中", cls:"run"}, {k:"识别失败", cls:"bad"},
+  {k:"待复核",  cls:"warn"}, {k:"复核中", cls:"edit"}, {k:"已确认", cls:"ok"}, {k:"单据已出", cls:"ok"},
+];
+const STAGE_CLS = Object.fromEntries([...STAGES.map(s=>[s.k,s.cls]), ["已作废","mute"]]);
+
+const t = (d,h,m) => `2026-12-${String(d).padStart(2,"0")} ${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+const SAMPLE = () => [
+  {id:1, proj:"科创园 T2 塔楼", area:"T2-4 层", stage:"复核中", asm:4, parts:327, pendKey:1, pendRole:20, noTeam:4, up:"sh-a", plan:"jh-a", upAt:t(14,9,12),
+   log:[[t(14,9,12),"深化员 A 上传 4 个构件 / 327 个零件"],[t(14,9,13),"服务器识别完成，用时 1 分 02 秒"],[t(14,9,40),"计划员 A 开始复核"]], real:true},
+  {id:2, proj:"科创园 T2 塔楼", area:"T2-3 层", stage:"单据已出", asm:612, parts:9480, pendKey:0, pendRole:6, noTeam:0, up:"sh-a", plan:"jh-a", upAt:t(10,14,5),
+   log:[[t(10,14,5),"深化员 A 上传 612 个构件 / 9480 个零件"],[t(10,16,48),"服务器识别完成"],[t(11,8,30),"计划员 A 开始复核"],[t(12,17,2),"计划员 A 确认复核"],[t(12,17,5),"生成任务单、下料单、配送单、数据对比"]]},
+  {id:3, proj:"科创园 T2 塔楼", area:"T2-5 层", stage:"识别中", asm:655, parts:10233, pendKey:null, pendRole:null, noTeam:null, up:"sh-b", plan:"jh-b", upAt:t(14,10,20), prog:0.38,
+   log:[[t(14,10,20),"深化员 B 上传 655 个构件 / 10233 个零件"],[t(14,10,21),"开始识别"]]},
+  {id:4, proj:"科创园 T2 塔楼", area:"T2-2 层", stage:"已确认", asm:688, parts:11020, pendKey:0, pendRole:3, noTeam:0, up:"sh-b", plan:"jh-b", upAt:t(9,9,0),
+   log:[[t(9,9,0),"深化员 B 上传 688 个构件 / 11020 个零件"],[t(9,11,40),"服务器识别完成"],[t(9,13,0),"计划员 B 开始复核"],[t(13,16,20),"计划员 B 确认复核"]]},
+  {id:5, proj:"科创园 T2 塔楼", area:"T2-2 层", stage:"已作废", asm:680, parts:10950, pendKey:9, pendRole:212, noTeam:680, up:"sh-b", plan:"jh-b", upAt:t(8,15,30),
+   voidBy:"jh-b", voidWhy:"漏选 8 根柱，请重新导出",
+   log:[[t(8,15,30),"深化员 B 上传 680 个构件 / 10950 个零件"],[t(8,18,2),"服务器识别完成"],[t(9,8,40),"计划员 B 作废：漏选 8 根柱，请重新导出", "bad"]]},
+  {id:6, proj:"物流仓库二期", area:"1#库 屋面檩条", stage:"待复核", asm:420, parts:2150, pendKey:5, pendRole:38, noTeam:420, up:"sh-a", plan:"jh-c", upAt:t(13,17,40),
+   log:[[t(13,17,40),"深化员 A 上传 420 个构件 / 2150 个零件"],[t(13,18,25),"服务器识别完成"]]},
+  {id:7, proj:"物流仓库二期", area:"1#库 钢柱", stage:"识别失败", asm:96, parts:1830, pendKey:null, pendRole:null, noTeam:null, up:"sh-b", plan:"jh-c", upAt:t(14,8,50),
+   fail:"导出包缺少 23 个零件的几何文件（上传中断）",
+   log:[[t(14,8,50),"深化员 B 上传 96 个构件 / 1830 个零件"],[t(14,8,52),"识别失败：导出包缺少 23 个零件的几何文件（上传中断）","bad"]]},
+  {id:8, proj:"物流仓库二期", area:"2#库 钢柱", stage:"上传中", asm:102, parts:1912, pendKey:null, pendRole:null, noTeam:null, up:"sh-a", plan:"jh-c", upAt:t(14,11,5), prog:0.62,
+   log:[[t(14,11,5),"深化员 A 开始上传"]]},
+];
+
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
+if (!S || !Array.isArray(S.batches)) S = {batches:SAMPLE(), user:"jh-a", sel:1};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const now = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
+const me = () => USERS.find(u=>u.id===S.user);
+const live = b => b.stage!=="已作废";
+const liveFor = (proj, area) => S.batches.find(b=>live(b) && b.proj===proj && b.area===area);
+
+// 末尾数字加一并保持位数：ZH-0009 → ZH-0010
+function nextNo(no){ const m=String(no).match(/^(.*?)(\d+)$/); return m ? m[1]+String(+m[2]+1).padStart(m[2].length,"0") : no; }
+function toast(msg){ const d=document.createElement("div"); d.className="toast"; d.textContent=msg; document.body.append(d); setTimeout(()=>d.remove(),2200); }
+
+// 权限：谁能对这个批次做什么。没有的动作根本不显示；只读的人看到原因。
+function actions(b){
+  const u=me(), a=[], isUp=b.up===u.id, isPlan=b.plan===u.id;
+  if (u.role==="深化" && isUp) {
+    if (b.stage==="识别失败") a.push(["retry","重新识别"]);
+    if (["上传中","识别中","识别失败","待复核"].includes(b.stage)) a.push(["void","作废"]);
+    if (b.stage==="已作废" && !liveFor(b.proj,b.area)) a.push(["reup","重新上传"]);
+  }
+  if (u.role==="计划" && isPlan) {
+    if (b.stage==="待复核") a.push(["open","开始复核"]);
+    if (b.stage==="复核中") a.push(["open","继续复核"], ["confirm","确认复核"]);
+    if (b.stage==="已确认") a.push(["docs","生成单据"]);
+    if (live(b)) a.push(["transfer","转交"], ["void","作废"]);
+  }
+  if (["待复核","复核中","已确认","单据已出"].includes(b.stage) && !a.some(x=>x[0]==="open")) a.push(["view","查看"]);
+  return a;
+}
+function readOnlyWhy(b){
+  const u=me();
+  if (u.role==="计划" && b.plan!==u.id && ["待复核","复核中"].includes(b.stage)) return `只读：这个区域由 ${uname(b.plan)} 复核`;
+  if (u.role==="深化" && ["待复核","复核中"].includes(b.stage)) return "只读：深化只负责上传，复核由计划完成";
+  if (u.role==="工艺") return "只读：工艺功能还没开放";
+  return "";
+}
+function confirmBlock(b){
+  const r=[]; if (b.pendKey) r.push(`${b.pendKey} 个关键识别项待核`); if (b.noTeam) r.push(`${b.noTeam} 个构件未分班组`); return r;
+}
+
+// ---- 列表头筛选/排序（与计划复核工作台同一套交互）。[键, 表头, 筛选取值, 数值列, 排序取值]
+const COLS = [
+  ["proj","项目",b=>b.proj], ["area","工程区域",b=>b.area], ["stage","阶段",b=>b.stage],
+  ["asm","构件",b=>b.asm,true], ["parts","零件",b=>b.parts,true], ["pendKey","关键项待核",b=>b.pendKey,true], ["pendRole","角色待核",b=>b.pendRole,true], ["noTeam","未分班组",b=>b.noTeam,true],
+  ["up","深化",b=>uname(b.up)], ["plan","计划",b=>uname(b.plan)], ["upAt","上传日期",b=>b.upAt.slice(0,10),false,b=>b.upAt],
+];
+const vlist = v => [v===""||v==null ? "（空白）" : String(v)];
+let colF = {}, colS = null;   // colF: 键 → 保留的值集合；colS: [键, 1 升序 / -1 降序]，默认按上传时间倒序
+const passCols = (b, skip) => COLS.every(([k,,get]) => k===skip || !colF[k] || vlist(get(b)).some(v=>colF[k].has(v)));
+function renderHead(){
+  const n=Object.keys(colF).length;
+  $("head").innerHTML = `<tr>${COLS.map(([k,l,,num])=>{ const sorted=colS&&colS[0]===k, on=colF[k]||sorted;
+    return `<th class="${num?"num":""}"><span class="th">${l}<button class="fbtn ${on?"on":""}" data-colf="${k}" aria-label="筛选${l}">${sorted?(colS[1]>0?"↑":"↓"):"▾"}</button></span></th>`; }).join("")}<th>操作</th></tr>`
+    + (n?`<tr><th colspan="${COLS.length+1}" style="font-weight:400"><button class="clearall" data-clearf>清除全部列筛选（${n} 列）</button></th></tr>`:"");
+}
+function openColFilter(k, anchor){
+  const [,label,get,num]=COLS.find(c=>c[0]===k), counts=new Map();
+  baseRows().filter(b=>passCols(b,k)).forEach(b=>vlist(get(b)).forEach(v=>counts.set(v,(counts.get(v)||0)+1)));
+  const vals=[...counts.keys()].sort((a,b)=>num?(parseFloat(a)||-1)-(parseFloat(b)||-1):a.localeCompare(b,"zh",{numeric:true})), cur=colF[k];
+  const draw=q=>{ const shown=vals.filter(v=>!q||v.toLowerCase().includes(q.toLowerCase()));
+    $("fl").innerHTML=`<label><input type="checkbox" id="fAll" ${shown.every(v=>!cur||cur.has(v))?"checked":""}> （全选${q?"搜索结果":""}）</label>`+
+      shown.map(v=>`<label><input type="checkbox" data-fv="${esc(v)}" ${!cur||cur.has(v)?"checked":""}> ${esc(v)}<span class="c">${counts.get(v)}</span></label>`).join(""); };
+  const pop=$("pop");
+  pop.innerHTML=`<h4>${label}</h4><div class="fsort"><button class="btn sm" id="fAsc">升序</button><button class="btn sm" id="fDesc">降序</button></div>
+    <input class="ctl" type="search" id="fq" placeholder="搜索" aria-label="搜索值"><div class="flist" id="fl"></div>
+    <div class="dact"><button class="btn sm" id="fClear">清除此列</button><button class="btn sm" id="fCancel">取消</button><button class="btn primary sm" id="fOk">确定</button></div>`;
+  draw("");
+  pop.onchange=e=>{ if(e.target.id==="fAll") $("fl").querySelectorAll("[data-fv]").forEach(x=>x.checked=e.target.checked); };
+  pop.oninput=e=>{ if(e.target.id==="fq") draw(e.target.value.trim()); };
+  pop.onclick=e=>{ const id=e.target.id;
+    if(id==="fCancel") pop.hidden=true;
+    if(id==="fAsc"||id==="fDesc"){ colS=[k,id==="fAsc"?1:-1]; pop.hidden=true; render(); }
+    if(id==="fClear"){ delete colF[k]; if(colS&&colS[0]===k) colS=null; pop.hidden=true; render(); }
+    if(id==="fOk"){ const q=$("fq").value.trim(), keep=new Set([...$("fl").querySelectorAll("[data-fv]")].filter(x=>x.checked).map(x=>x.dataset.fv));
+      if(!q && keep.size===vals.length) delete colF[k]; else colF[k]=keep; pop.hidden=true; render(); } };
+  const r=anchor.getBoundingClientRect(); pop.hidden=false;
+  pop.style.left=Math.max(8,Math.min(innerWidth-pop.offsetWidth-8,r.left-120))+"px"; pop.style.top=Math.max(8,Math.min(innerHeight-pop.offsetHeight-8,r.bottom+4))+"px";
+}
+
+function visible(){
+  const out=baseRows().filter(b=>passCols(b,null));
+  if (!colS) return out.sort((x,y)=>y.upAt.localeCompare(x.upAt));
+  const c=COLS.find(x=>x[0]===colS[0]), get=c[4]||c[2];
+  return out.sort((x,y)=>{ const a=get(x), b=get(y);
+    if (c[3]) return ((a??-1)-(b??-1))*colS[1];
+    return String(a).localeCompare(String(b),"zh",{numeric:true})*colS[1]; });
+}
+function baseRows(){
+  const p=$("fProj").value, q=$("q").value.trim().toLowerCase(), mine=$("mine").checked, sv=$("showVoid").checked, st=S.stage;
+  return S.batches.filter(b=>
+    (!p || b.proj===p) && (sv || live(b) || st==="已作废") && (!st || b.stage===st) &&
+    (!mine || b.up===S.user || b.plan===S.user) &&
+    (!q || [b.area,b.proj,uname(b.up),uname(b.plan)].some(x=>x.toLowerCase().includes(q)))
+  );
+}
+
+function renderStages(){
+  const p=$("fProj").value, base=S.batches.filter(b=>!p||b.proj===p);
+  const items=[{k:"",label:"全部有效",n:base.filter(live).length}, ...STAGES.map(s=>({k:s.k,label:s.k,n:base.filter(b=>b.stage===s.k).length,bad:s.k==="识别失败"})), {k:"已作废",label:"已作废",n:base.filter(b=>!live(b)).length}];
+  $("stages").innerHTML = items.map(i=>`<button class="stage${i.bad&&i.n?" bad":""}" data-stage="${i.k}" aria-pressed="${(S.stage||"")===i.k}"><b>${i.n}</b><span>${i.label}</span></button>`).join("");
+}
+
+function numCell(v, warn){ return v==null ? `<td class="num zero">—</td>` : `<td class="num ${v===0?"zero":warn?"hot":""}">${v.toLocaleString()}</td>`; }
+function stageCell(b){
+  let extra="";
+  if (b.prog!=null && (b.stage==="上传中"||b.stage==="识别中")) extra=`<span class="mini"><i style="width:${Math.round(b.prog*100)}%"></i></span> <span class="muted">${Math.round(b.prog*100)}%</span>`;
+  if (b.stage==="复核中") extra=` <span class="lock" title="同一区域只允许一个计划编辑">🔒 ${esc(uname(b.plan))}</span>`;
+  return `<td><span class="badge ${STAGE_CLS[b.stage]}">${b.stage}</span>${extra}</td>`;
+}
+function renderRows(){
+  const vs=visible();
+  $("count").textContent=`${vs.length} 个批次`;
+  $("rows").innerHTML = vs.length ? vs.map(b=>{
+    const acts=actions(b).map(([k,l])=>`<button class="btn sm${k==="void"?" danger":k==="confirm"||k==="docs"||k==="open"||k==="reup"?" primary":""}" data-act="${k}" data-id="${b.id}">${l}</button>`).join("");
+    return `<tr data-id="${b.id}" class="${b.id===S.sel?"sel":""} ${live(b)?"":"void"}">
+      <td>${esc(b.proj)}</td><td class="area">${esc(b.area)}</td>${stageCell(b)}
+      ${numCell(b.asm)}${numCell(b.parts)}${numCell(b.pendKey,true)}${numCell(b.pendRole)}${numCell(b.noTeam,true)}
+      <td>${esc(uname(b.up))}</td><td>${esc(uname(b.plan))}</td><td class="muted">${b.upAt}</td>
+      <td><div class="acts">${acts||`<span class="muted">—</span>`}</div></td></tr>`;
+  }).join("") : `<tr><td colspan="12" class="empty">没有符合条件的批次</td></tr>`;
+}
+
+function renderDrawer(){
+  const b=S.batches.find(x=>x.id===S.sel);
+  if (!b) { $("drawer").innerHTML=`<p class="muted">点一行查看批次详情</p>`; return; }
+  const ro=readOnlyWhy(b), blk=b.stage==="复核中"?confirmBlock(b):[];
+  $("drawer").innerHTML = `
+    <div><h2>${esc(b.area)}</h2><span class="muted">${esc(b.proj)}</span> <span class="badge ${STAGE_CLS[b.stage]}">${b.stage}</span></div>
+    ${b.fail?`<div class="note bad">识别失败：${esc(b.fail)}</div>`:""}
+    ${b.voidWhy?`<div class="note bad">${esc(uname(b.voidBy))} 作废：${esc(b.voidWhy)}</div>`:""}
+    ${ro?`<div class="note">${esc(ro)}</div>`:""}
+    ${blk.length&&b.plan===S.user?`<div class="note">还不能确认：${esc(blk.join("，"))}</div>`:""}
+    <dl class="kv">
+      <dt>构件 / 零件</dt><dd>${b.asm} / ${b.parts.toLocaleString()}</dd>
+      <dt>关键项待核</dt><dd>${b.pendKey??"识别后才有"}${b.pendKey?" <span class=\"muted\">（主材截面/形态等，须清零）</span>":""}</dd>
+      <dt>角色待核</dt><dd>${b.pendRole??"识别后才有"}${b.pendRole?" <span class=\"muted\">（允许带着确认）</span>":""}</dd>
+      <dt>未分班组构件</dt><dd>${b.noTeam??"识别后才有"}</dd>
+      <dt>深化</dt><dd>${esc(uname(b.up))}</dd>
+      <dt>计划（唯一复核人）</dt><dd>${esc(uname(b.plan))}</dd>
+      <dt>清单模板</dt><dd>构零件201221（毛净重加图号）</dd>
+      <dt>要求完成日期</dt><dd>${b.due?esc(b.due):`<span class="muted">计划在单据预览里填写</span>`}</dd>
+      <dt>任务单编号</dt><dd>${b.taskNo?esc(b.taskNo):`<span class="muted">生成单据时分配</span>`}</dd>
+    </dl>
+    ${b.stage==="单据已出"?`<div><h3>单据</h3><div class="docs">${b.real?`<a class="btn sm primary" href="计划复核工作台原型.html#docs">打开单据预览</a>`:""}<button class="btn sm" data-doc="1">${esc(b.area)}-生产单据.xlsx</button></div></div>`:""}
+    <div><h3>记录</h3><ol class="tl">${[...b.log].reverse().map(([tm,txt,c])=>`<li class="${c||""}"><div><time>${tm}</time>${esc(txt)}</div></li>`).join("")}</ol></div>`;
+}
+
+function render(){ renderStages(); renderHead(); renderRows(); renderDrawer(); save(); }
+
+function ask(title, body, okLabel, needText, onOk){
+  $("sheetBody").innerHTML=`<h3>${esc(title)}</h3><div>${body}</div>${needText?`<textarea id="askTxt" placeholder="${esc(needText)}"></textarea>`:""}<div class="dact"><button class="btn" id="askNo">取消</button><button class="btn primary" id="askOk">${esc(okLabel)}</button></div>`;
+  $("sheet").hidden=false;
+  const ok=$("askOk"), txt=$("askTxt");
+  if (txt) { ok.disabled=true; txt.addEventListener("input",()=>ok.disabled=!txt.value.trim()); txt.focus(); }
+  $("askNo").onclick=()=>$("sheet").hidden=true;
+  ok.onclick=()=>{ $("sheet").hidden=true; onOk(txt?.value.trim()); };
+}
+
+function act(k, b){
+  const u=me();
+  if (k==="open") {
+    if (b.stage==="待复核") { b.stage="复核中"; b.log.push([now(),`${u.name} 开始复核`]); render(); }
+    if (b.real) location.href="计划复核工作台原型.html"; else toast("原型只有 T2-4 层接了真实数据，其余批次用示例数字");
+  } else if (k==="view") {
+    if (b.real) location.href="计划复核工作台原型.html"; else toast("只读查看：原型只有 T2-4 层接了真实数据");
+  } else if (k==="confirm") {
+    const blk=confirmBlock(b);
+    if (blk.length) return toast("还不能确认："+blk.join("，"));
+    ask(`确认复核：${b.area}`, `确认后这个批次不能再修改，发现问题只能作废后让深化重新上传。${b.pendRole?`<br><br>还有 ${b.pendRole} 个零件角色待核，单据按当前角色出。`:""}`, "确认", "", ()=>{ b.stage="已确认"; b.log.push([now(),`${u.name} 确认复核`]); render(); });
+  } else if (k==="docs") {
+    // 任务单编号：第一次生成时填初始编号，之后自动递增（全公司一个序列，正式版存服务器）
+    const first=!S.taskNext;
+    $("sheetBody").innerHTML=`<h3>生成单据：${esc(b.area)}</h3>
+      ${first?`<div>这是第一次生成单据，请填任务单初始编号，以后每次生成自动加一。</div><input class="ctl" id="tnIn" placeholder="例如 ZH-0001（末尾须是数字）" autocomplete="off">`
+             :`<div>任务单编号：<b>${esc(S.taskNext)}</b>（自动递增）</div>`}
+      <div>要求完成日期：${b.due?`<b>${esc(b.due)}</b>`:`<span class="muted">未填（在单据预览的任务单抬头里填写）</span>`}</div>
+      <div class="muted">按装焊任务单生成器的规则生成：主材下料单、激光型材下料、配件下料单、配件配送单（按厂）、任务单，并附数据对比。</div>
+      <div class="dact"><button class="btn" id="tnNo">取消</button><button class="btn primary" id="tnOk" ${first?"disabled":""}>生成</button></div>`;
+    $("sheet").hidden=false;
+    if (first) { const inp=$("tnIn"); inp.focus(); inp.oninput=()=>$("tnOk").disabled=!/\d$/.test(inp.value.trim()); }
+    $("tnNo").onclick=()=>$("sheet").hidden=true;
+    $("tnOk").onclick=()=>{ const no=first?$("tnIn").value.trim():S.taskNext; $("sheet").hidden=true;
+      b.taskNo=no; S.taskNext=nextNo(no); b.stage="单据已出"; b.log.push([now(),`${u.name} 生成单据，任务单编号 ${no}`]); render();
+      if (b.real) { toast(`任务单编号 ${no}，打开单据预览`); setTimeout(()=>location.href="计划复核工作台原型.html#docs",700); }
+      else toast(`任务单编号 ${no}；原型只有 T2-4 层能预览单据`); };
+  } else if (k==="void") {
+    const late = b.stage==="已确认"||b.stage==="单据已出";
+    ask(`作废批次：${b.area}`, `作废后这个批次只保留记录，${esc(uname(b.up))} 可以为同一区域重新上传。${late?`<br><br><b style="color:var(--bad)">这个批次已${b.stage==="单据已出"?"出单据":"确认"}，作废后已下发的单据失效，请通知车间收回。</b>`:""}`, "作废", "作废原因（必填，深化会看到）", why=>{
+      b.stage="已作废"; b.voidBy=u.id; b.voidWhy=why; delete b.prog; b.log.push([now(),`${u.name} 作废：${why}`,"bad"]); render();
+    });
+  } else if (k==="transfer") {
+    const others=USERS.filter(x=>x.role==="计划"&&x.id!==b.plan);
+    $("sheetBody").innerHTML=`<h3>转交复核：${esc(b.area)}</h3><div class="muted">转交后由对方负责复核和出单，你只能查看。已做的复核结果保留。</div>
+      <select class="ctl" id="tTo"><option value="">选择计划员</option>${others.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>
+      <textarea id="tWhy" placeholder="转交说明（可选）"></textarea>
+      <div class="dact"><button class="btn" id="tNo">取消</button><button class="btn primary" id="tOk" disabled>转交</button></div>`;
+    $("sheet").hidden=false;
+    $("tTo").onchange=()=>$("tOk").disabled=!$("tTo").value;
+    $("tNo").onclick=()=>$("sheet").hidden=true;
+    $("tOk").onclick=()=>{ const to=$("tTo").value, why=$("tWhy").value.trim(); $("sheet").hidden=true;
+      b.log.push([now(),`${u.name} 转交给 ${uname(to)}${why?"："+why:""}`]); b.plan=to; render(); toast(`已转交给 ${uname(to)}`); };
+  } else if (k==="retry") {
+    b.stage="识别中"; b.prog=0; delete b.fail; b.log.push([now(),`${u.name} 重新提交识别`]); render(); toast("已重新排队识别");
+  } else if (k==="reup") {
+    toast(`打开深化导出，工程区域预填「${b.area}」`);
+    try { sessionStorage.setItem("export-prefill", JSON.stringify({proj:b.proj, area:b.area, planner:uname(b.plan)})); } catch(e) {}
+    setTimeout(()=>location.href="深化导出原型.html", 600);
+  }
+}
+
+$("user").innerHTML = USERS.map(u=>`<option value="${u.id}">${u.name}（${u.role}）</option>`).join("");
+$("user").value = S.user;
+$("user").addEventListener("change", e=>{ S.user=e.target.value; syncHeader(); render(); });
+function syncHeader(){ $("newUpload").hidden = me().role!=="深化"; }
+const projs=[...new Set(S.batches.map(b=>b.proj))];
+$("fProj").innerHTML=`<option value="">全部项目</option>`+projs.map(p=>`<option>${esc(p)}</option>`).join("");
+["fProj","q","mine","showVoid"].forEach(id=>$(id).addEventListener("input",render));
+$("stages").addEventListener("click", e=>{ const s=e.target.closest("[data-stage]"); if(!s) return; S.stage=s.dataset.stage||""; render(); });
+$("head").addEventListener("click", e=>{
+  const f=e.target.closest("[data-colf]"); if(f){ e.stopPropagation(); return openColFilter(f.dataset.colf, f); }
+  if (e.target.closest("[data-clearf]")) { colF={}; colS=null; render(); }
+});
+document.addEventListener("mousedown", e=>{ if(!$("pop").hidden && !e.target.closest("#pop") && !e.target.closest("[data-colf]")) $("pop").hidden=true; });
+$("rows").addEventListener("click", e=>{
+  const btn=e.target.closest("[data-act]");
+  if (btn) { act(btn.dataset.act, S.batches.find(b=>b.id===+btn.dataset.id)); return; }
+  const tr=e.target.closest("tr[data-id]"); if(!tr) return; S.sel=+tr.dataset.id; render();
+});
+$("drawer").addEventListener("click", e=>{ if(e.target.closest("[data-doc]")) toast("原型不生成文件"); });
+$("reset").addEventListener("click", ()=>{ const u=S.user; S={batches:SAMPLE(), user:u, sel:1}; render(); toast("已恢复示例数据"); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ $("sheet").hidden=true; $("pop").hidden=true; } });
+
+// 模拟上传/识别推进；识别完成后进入待复核
+setInterval(()=>{
+  let changed=false;
+  for (const b of S.batches) {
+    if ((b.stage==="上传中"||b.stage==="识别中") && b.prog!=null) {
+      b.prog=Math.min(1, b.prog+0.02); changed=true;
+      if (b.prog>=1) {
+        if (b.stage==="上传中") { b.stage="识别中"; b.prog=0; b.log.push([now(),`上传完成：${b.asm} 个构件 / ${b.parts} 个零件`]); }
+        else { b.stage="待复核"; delete b.prog; b.pendKey=Math.round(b.asm*0.01); b.pendRole=Math.round(b.parts*0.02); b.noTeam=b.asm; b.log.push([now(),"服务器识别完成"]); toast(`${b.area} 识别完成，等待 ${uname(b.plan)} 复核`); }
+      }
+    }
+  }
+  if (changed) render();
+}, 1500);
+
+syncHeader(); render();
+</script>
+</body>
+</html>
