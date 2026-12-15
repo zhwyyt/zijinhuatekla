@@ -17,7 +17,7 @@
 - 用户确认：流水线不是型材/角钢的构件里的型材零件另行领料，新增“型材下料单”；工序统一写“型材”。原型单据预览已加这张单，T2-4 批次 3 行、合计 13 件，Playwright 无页面错误，见[验证记录](docs/verification/2026-12-15-profile-cutting-sheet.md)。
 - 用户确认：构件类型代码未识别时拦住确认，须人工选定。原型已把它列入关键项；规则未定前自动识别全为空，本批 4 个构件都要人工选。同一记录有实测。
 
-- 后端技术选型已定：C# 外壳（.NET Framework 4.8）内嵌 WebView2；Python FastAPI；PostgreSQL；先做 Windows 单机版，跑通后迁到 Windows Server；桌面端代码另开新仓库；型材下料单规则改在生成器仓库。结构草案、数据量风险和待定项见[后端方案](docs/design/2026-12-15-desktop-backend-design.md)。T2-4 批次 4 个构件的原始导出 182 MB（gzip 后 14 MB），中间产物约 400 MB，700 构件批次必须实测。
+- 后端技术选型已定：C# 外壳（.NET Framework 4.8）内嵌 WebView2；Python FastAPI；PostgreSQL；先做 Windows 单机版，跑通后迁到 Windows Server；桌面端代码另开新仓库 `I:\zijinhua-desk`；型材下料单规则改在生成器仓库。结构草案、数据量风险和待定项见[后端方案](docs/design/2026-12-15-desktop-backend-design.md)。T2-4 批次数据偏大，是因为导出器带出了螺栓高精度实体（占 89%）。对照实验删掉这个字段后，识别结果完全一致，原始导出从 182 MB 降到 34 MB，运行目录从 583 MB 降到 72 MB，见[对照实验](docs/verification/2026-12-15-bolt-solid-ab.md)。
 
 ## 上一轮（2026-12-14）
 
@@ -33,6 +33,6 @@
 
 ## 下一步
 
-1. 定新仓库名称，搭服务器骨架和表结构，先实现给 Claude Code 的只读改判接口。
+1. 在 `I:\zijinhua-desk` 搭服务器骨架和表结构，先实现给 Claude Code 的只读改判接口。
 2. 用 600–700 构件的真实批次实测导出和识别的耗时与磁盘占用。
 3. 与深化商定构件类型代码自动识别规则；未定前每个构件都要人工选。
