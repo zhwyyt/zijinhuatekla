@@ -156,7 +156,7 @@ const STAGE_CLS = Object.fromEntries([...STAGES.map(s=>[s.k,s.cls]), ["已作废
 
 const t = (d,h,m) => `2026-12-${String(d).padStart(2,"0")} ${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
 const SAMPLE = () => [
-  {id:1, proj:"科创园 T2 塔楼", area:"T2-4 层", stage:"复核中", asm:4, parts:327, pendKey:1, pendRole:20, noTeam:4, up:"sh-a", plan:"jh-a", upAt:t(14,9,12),
+  {id:1, proj:"科创园 T2 塔楼", area:"T2-4 层", stage:"复核中", asm:4, parts:327, pendKey:5, pendRole:20, noTeam:4, up:"sh-a", plan:"jh-a", upAt:t(14,9,12),
    log:[[t(14,9,12),"深化员 A 上传 4 个构件 / 327 个零件"],[t(14,9,13),"服务器识别完成，用时 1 分 02 秒"],[t(14,9,40),"计划员 A 开始复核"]], real:true},
   {id:2, proj:"科创园 T2 塔楼", area:"T2-3 层", stage:"单据已出", asm:612, parts:9480, pendKey:0, pendRole:6, noTeam:0, up:"sh-a", plan:"jh-a", upAt:t(10,14,5),
    log:[[t(10,14,5),"深化员 A 上传 612 个构件 / 9480 个零件"],[t(10,16,48),"服务器识别完成"],[t(11,8,30),"计划员 A 开始复核"],[t(12,17,2),"计划员 A 确认复核"],[t(12,17,5),"生成任务单、下料单、配送单、数据对比"]]},
@@ -311,7 +311,7 @@ function renderDrawer(){
     ${blk.length&&b.plan===S.user?`<div class="note">还不能确认：${esc(blk.join("，"))}</div>`:""}
     <dl class="kv">
       <dt>构件 / 零件</dt><dd>${b.asm} / ${b.parts.toLocaleString()}</dd>
-      <dt>关键项待核</dt><dd>${b.pendKey??"识别后才有"}${b.pendKey?" <span class=\"muted\">（主材截面/形态等，须清零）</span>":""}</dd>
+      <dt>关键项待核</dt><dd>${b.pendKey??"识别后才有"}${b.pendKey?" <span class=\"muted\">（主材截面/形态、构件类型代码等，须清零）</span>":""}</dd>
       <dt>角色待核</dt><dd>${b.pendRole??"识别后才有"}${b.pendRole?" <span class=\"muted\">（允许带着确认）</span>":""}</dd>
       <dt>未分班组构件</dt><dd>${b.noTeam??"识别后才有"}</dd>
       <dt>深化</dt><dd>${esc(uname(b.up))}</dd>

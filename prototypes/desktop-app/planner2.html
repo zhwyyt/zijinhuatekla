@@ -410,6 +410,7 @@ function keyIssues(){
   for (const r of rows.filter(x=>x.real)) {
     if (UNSURE.has(aval(r,"section"))) out.push({asm:r.name, item:"主材截面", val:aval(r,"section")??"空"});
     if (UNSURE.has(aval(r,"form"))) out.push({asm:r.name, item:"主材形态", val:aval(r,"form")??"空"});
+    if (!ctypeOf(r)) out.push({asm:r.name, item:"构件类型代码", val:"未识别"});   // 用户 2026-12-15：未识别须人工选定后才能确认
   }
   for (const p of parts) if (p.main && isPending(p)) out.push({asm:p.asm, item:"主材零件 "+p.mark, val:"角色待核"});
   return out;
@@ -918,10 +919,11 @@ function buildDocs(){
   for (const x of parts2) { if (x.shape!=="方块主材") continue; const ln=lineOf(x.asm), f=MAIN_SHEET_FACTORY[ln]||lineCfg(ln)[1]||DEFAULT_FACTORY;
     for (const a of allocOf(x.asm)) (mains[f]=mains[f]||[]).push({asm:x.asm.name, ...prow(x,x.unit*a.n), team:a.team, line:ln}); }
   for (const f of ["一厂","三厂"]) if (mains[f]) sheets.push({grp:"下料", name:f+"主材下料单", cols:mainCols, rows:mains[f]});
-  const prof={"激光H钢下料":[],"激光工角槽下料":[]};
-  for (const x of parts2) { if (!["型材","角钢","圆管"].includes(x.process)) continue; const ln=lineOf(x.asm), sh=ln==="型材"?"激光H钢下料":ln==="角钢"?"激光工角槽下料":null; if(!sh) continue;
+  // 构件流水线不是型材/角钢时，型材类零件另行领料，进“型材下料单”（用户 2026-12-15 确认）
+  const prof={"激光H钢下料":[],"激光工角槽下料":[],"型材下料单":[]};
+  for (const x of parts2) { if (!["型材","角钢","圆管"].includes(x.process)) continue; const ln=lineOf(x.asm), sh=ln==="型材"?"激光H钢下料":ln==="角钢"?"激光工角槽下料":"型材下料单";
     for (const a of allocOf(x.asm)) prof[sh].push({asm:x.asm.name, ...prow(x,x.unit*a.n), team:a.team, line:ln}); }
-  for (const k in prof) if (prof[k].length) sheets.push({grp:"下料", name:k, note:"模板里没有这张，表头沿用主材下料单", cols:mainCols, rows:prof[k]});
+  for (const k in prof) if (prof[k].length) sheets.push({grp:"下料", name:k, note:k==="型材下料单"?"另行领料：构件流水线不是型材/角钢的型材零件。模板里没有这张，表头沿用主材下料单":"模板里没有这张，表头沿用主材下料单", cols:mainCols, rows:prof[k]});
   // 配件下料单：模板表头后两列空白（工序、形状）
   const cutCols=[C("part","零件名称"),C("spec","规格"),C("len","长度",1),C("qty","数量",1),C("uw","单重",1),C("tw","总重",1),C("mat","材质"),C("remark","备注"),C("proc","",0,"工序"),C("shape","",0,"形状")];
   const cut={};
